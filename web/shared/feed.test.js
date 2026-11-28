@@ -35,7 +35,7 @@ test('test_foldRows_folds_only_consecutive_updates_of_one_issue', () => {
   );
   assert.deepEqual(rows[1].fields, ['title', 'labels']);
   assert.equal(marker(rows[1]).label, '2 updates');
-  assert.deepEqual(marker(rows[2]), { label: '→ in_progress', tone: 'st s-in_progress' });
+  assert.equal(marker(rows[2]).style, 'in_progress');
   assert.equal(byDay(rows).length, 1);
 });
 

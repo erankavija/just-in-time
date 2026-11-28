@@ -7,15 +7,29 @@ import { barSpan, buildLanes, containerRows, DAY, timeTicks, weeklyCompletions }
 
 const HOUR = 3_600_000;
 
-test('test_barSpan_without_a_claim_starts_at_first_ready_then_created_and_is_inferred', () => {
+test('test_barSpan_of_a_closed_issue_without_a_claim_starts_at_first_ready_then_created_and_is_inferred', () => {
   const [claimed, ready, created] = makeSnapshot([
-    { id: 'c', created: 50, ready: 40, claimed: 30, done: 10 },
-    { id: 'r', created: 50, ready: 40, done: 10 },
-    { id: 'n', created: 50, done: 10 },
+    { id: 'c', state: 'done', created: 50, ready: 40, claimed: 30, done: 10 },
+    { id: 'r', state: 'done', created: 50, ready: 40, done: 10 },
+    { id: 'n', state: 'rejected', created: 50, done: 10 },
   ]).issues.map((r) => barSpan(r, NOW));
   assert.deepEqual([claimed.start, claimed.inferred], [NOW - 30 * HOUR, false]);
   assert.deepEqual([ready.start, ready.inferred], [NOW - 40 * HOUR, true]);
   assert.deepEqual([created.start, created.inferred], [NOW - 50 * HOUR, true]);
+});
+
+test('test_barSpan_of_an_unclaimed_open_issue_starts_at_first_ready_and_one_never_ready_has_no_bar', () => {
+  const [waiting, unready] = makeSnapshot([
+    { id: 'w', state: 'ready', created: 50, ready: 40 },
+    { id: 'u', state: 'backlog', created: 50 },
+  ]).issues.map((r) => barSpan(r, NOW));
+  assert.deepEqual([waiting.start, waiting.end, waiting.inferred, waiting.unready], [NOW - 40 * HOUR, NOW, false, false]);
+  assert.deepEqual([unready.start, unready.unready], [NOW - 50 * HOUR, true]);
+});
+
+test('test_barSpan_of_an_issue_closed_without_completing_ends_at_its_last_update', () => {
+  const [rejected] = makeSnapshot([{ id: 'x', state: 'rejected', created: 50, updated: 30 }]).issues.map((r) => barSpan(r, NOW));
+  assert.deepEqual([rejected.start, rejected.end], [NOW - 50 * HOUR, NOW - 30 * HOUR]);
 });
 
 test('test_barSpan_of_an_open_issue_runs_to_now', () => {
@@ -143,7 +157,7 @@ test('test_containerRows_includes_every_descendant_and_the_edges_between_them', 
     { id: 'other', claimed: 20, done: 10 },
   ]);
   const { rows, edges } = containerRows(fullId('top'), s.issues, s.byId, NOW);
-  assert.deepEqual(new Set(rows.map((r) => r.rec.id)), new Set(['mid', 'deep', 'after'].map(fullId)));
+  assert.deepEqual(new Set(rows.map((r) => r.rec.id)), new Set(['mid', 'deep', 'after', 'gone'].map(fullId)));
   assert.deepEqual(edges, [{ from: fullId('deep'), to: fullId('after') }]);
   rows.slice(1).forEach((r, i) => assert.ok(rows[i].start <= r.start));
 });

@@ -28,6 +28,7 @@ const HOUR = 3_600_000;
  * @property {number|null} [ready]
  * @property {number|null} [claimed]
  * @property {number|null} [done]
+ * @property {number|null} [updated]
  * @property {string[]} [gates]  Required gate keys.
  * @property {Record<string, string>} [gateStatus]  Recorded status per gate key.
  * @property {import('./documents.js').DocumentEntry[]} [docs]
@@ -74,6 +75,7 @@ export function makeSnapshot(specs) {
     first_ready_at: at(s.ready),
     claimed_at: at(s.claimed),
     done_at: at(s.done),
+    updated_at: at(s.updated),
     gates_required: s.gates ?? [],
     gates_status: Object.fromEntries(
       Object.entries(s.gateStatus ?? {}).map(([k, status]) => [k, { status, updated_at: at(1), updated_by: null }]),

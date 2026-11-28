@@ -44,6 +44,8 @@ Every colour, font, text size, letter spacing, spacing, and radius is a token in
 `[web] theme` stylesheet, linked after the bundle, overrides them.
 `web/shared/theme.test.js` fails on a literal of those kinds anywhere else, on
 contrast below WCAG thresholds, and on a token the adopter guide does not list.
+Issue states take their style from one definition, `web/shared/states.js` with
+`states.css`; every view that shows a state, and its legend, uses it.
 
 ## Budget
 

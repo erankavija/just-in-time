@@ -3,9 +3,10 @@
 
 import { DETAIL_WIDTH } from './container.js';
 import { fitColumns, geometryFor } from './layout.js';
-import { chooseLevel, containerLevels, coverage, defaultLevel, hierarchyLevels, OPEN_STATES, openWork, UNGROUPED_KEY } from './model.js';
+import { chooseLevel, containerLevels, coverage, defaultLevel, hierarchyLevels, openWork, UNGROUPED_KEY } from './model.js';
 import { NARROW } from './params.js';
 import { buildScene, layoutScene } from './scene.js';
+import { STATE_STYLES, styleOf } from './states.js';
 
 /** Least height and width of a touch control, in px. */
 const TAP = 36;
@@ -61,6 +62,8 @@ export function prepareOpenWork(snapshot, params, available, titlePx) {
   return {
     work,
     tones: levelTones(snapshot.hierarchy),
+    /** The state style of each open issue, all of which the graph shows as cards or in groups. */
+    styles: work.issues.map((n) => styleOf(n.state, n.blocked)),
     levels,
     level,
     /** The default level the graph moved up from, when its groups did not fit. */
@@ -87,12 +90,13 @@ export const graphArea = (size, selected) => ({
 /** Display name of a level: its declared type names. @param {import('./model.js').Level} level */
 export const levelName = (level) => level.types.join(' / ');
 
-/** Open-state counts of a group's members, furthest along first. @param {import('./model.js').Group} group */
+/** A group's members counted per state style, in legend order. @param {import('./model.js').Group} group */
 export function stateCounts(group) {
-  return [...OPEN_STATES]
-    .reverse()
-    .map((state) => ({ state, count: group.members.filter((m) => m.state === state).length }))
-    .filter((c) => c.count > 0);
+  return STATE_STYLES.map(({ key, label }) => ({
+    style: key,
+    label,
+    count: group.members.filter((m) => styleOf(m.state, m.blocked) === key).length,
+  })).filter((c) => c.count > 0);
 }
 
 /** Short label of an expanded group key. @param {string} key */

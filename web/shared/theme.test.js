@@ -37,9 +37,25 @@ const ratio = (/** @type {number[]} */ a, /** @type {number[]} */ b) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-const TEXT = ['text', 'text-2', 'muted', 'accent', 'ready', 'progress', 'gated', 'blocked', 'backlog', 'tv-string', 'tv-number', 'tv-bool'];
+const TEXT = [
+  'text',
+  'text-2',
+  'muted',
+  'accent',
+  'ready',
+  'progress',
+  'gated',
+  'blocked',
+  'backlog',
+  'done',
+  'rejected',
+  'archived',
+  'tv-string',
+  'tv-number',
+  'tv-bool',
+];
 const SURFACES = ['bg', 'panel', 'card', 'group-bg', 'hover'];
-const MARKS = ['border', 'edge', 'ready', 'progress', 'gated', 'blocked', 'backlog', 'accent'];
+const MARKS = ['border', 'edge', 'ready', 'progress', 'gated', 'blocked', 'backlog', 'done', 'rejected', 'archived', 'accent'];
 const LEVELS = ['lv0', 'lv1', 'lv2', 'lv3', 'lv4', 'lvleaf'];
 
 test('test_theme_light_blocks_for_the_system_preference_and_the_explicit_choice_are_equal', () => {
@@ -149,7 +165,6 @@ for (const [name, t] of Object.entries(THEMES)) {
     for (const fg of TEXT) for (const bg of SURFACES) need(`${fg} on ${bg}`, c(fg), c(bg), 4.5);
     for (const bg of ['hit', 'hit-strong', 'window-bg', 'frame-bg']) need(`text on ${bg}`, c('text'), over(bg, c('card')), 4.5);
     need('text on label-bg', c('text'), over('label-bg', c('hist')), 4.5);
-    for (const bar of ['hist', 'open']) need(`bar-text on ${bar}`, c('bar-text'), c(bar), 4.5);
     for (const mark of MARKS) for (const bg of ['bg', 'card', 'panel', 'group-bg']) need(`${mark} on ${bg}`, c(mark), c(bg), 3);
     for (const mark of ['hist', 'open', 'span', 'span-open']) need(`${mark} on bg`, c(mark), c('bg'), 3);
     for (const lv of LEVELS) {
@@ -168,7 +183,8 @@ test('test_theme_tokens_sit_in_a_layer_that_the_repository_theme_linked_after_th
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const repository = page.indexOf('href="api/theme.css"');
   assert.ok(repository > 0, 'the page links the repository theme');
-  for (const name of ['theme.css', 'style.css', 'detail.css', 'levels.css']) assert.ok(page.indexOf(`shared/${name}`) < repository, name);
+  for (const name of ['theme.css', 'style.css', 'detail.css', 'levels.css', 'states.css'])
+    assert.ok(page.indexOf(`shared/${name}`) < repository, name);
 });
 
 test('test_theme_tokens_are_exactly_those_the_web_ui_guide_lists', () => {

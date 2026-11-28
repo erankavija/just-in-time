@@ -51,7 +51,7 @@ test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_
   assert.equal(count(html, /<div class="frame[ "]/g), 1);
   assert.equal(count(html, /class="x" aria-label="Collapse Title box"/g), 1);
   // A card names its type before its state, so the state is never cut for it.
-  assert.match(html, /<span class="type">leaf<\/span><span class="state">/);
+  assert.match(html, /<span class="type">leaf<\/span><span class="stchip st-\w+ state">/);
   assert.match(html, /class="frame lv-1"/);
   assert.match(html, /class="node card lv-leaf /);
 });
@@ -385,4 +385,14 @@ test('test_forgetLoads_makes_the_next_read_load_afresh_after_a_failure', async (
     loadedText(loader, 'probe:flaky', async () => 'unused'),
     '<i>up</i>',
   );
+});
+
+test('test_StateLegend_lists_the_states_on_screen_and_only_those', async () => {
+  const { StateLegend } = await import('../src/state-view.js');
+  const html = renderToString(h(StateLegend, { styles: ['done', 'blocked', 'done'] }));
+  assert.deepEqual(
+    [...html.matchAll(/class="stchip st-([\w_]+)"/g)].map((m) => m[1]),
+    ['blocked', 'done'],
+  );
+  assert.equal(renderToString(h(StateLegend, { styles: [] })), '');
 });

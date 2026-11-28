@@ -6,10 +6,12 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { brushRange } from '../shared/brush.js';
 import { cardRoute } from '../shared/routes.js';
+import { styleOf } from '../shared/states.js';
 import { MIN_TRACK, markHeight, NOT_STARTED_OPEN, NOW_WIDTH, pct } from '../shared/timeline.js';
 import { CopyButton } from './copy-button.js';
 import { Go } from './go.js';
 import { TypeChip } from './legend-view.js';
+import { StateChip, StateLegend } from './state-view.js';
 
 const html = htm.bind(h);
 
@@ -98,13 +100,14 @@ export function TimelineView({ view, update }) {
       </div>
       <aside class="now">
         <div class="h2">Now <span class="sub">${view.openCount} open of ${view.total}</span></div>
+        <${StateLegend} styles=${view.nowStyles} />
         ${view.now.map(
           (s) => html`<section key=${s.key}>
-          <h3 class=${`s-${s.key}`}>${s.label} · ${s.count}</h3>
+          <h3>${s.label} · ${s.count}</h3>
           ${s.cards.map(
             (n) => html`<div class="nowcard" key=${n.id}>
             <button type="button" class="stretch" aria-label=${`Open ${n.short_id}: ${n.label}`} onClick=${() => update(cardRoute.now(n))} />
-            <div class="nm"><span class="t">${n.type ?? ''}</span><${CopyButton} text=${n.short_id} class="sid" />${n.assignee && html`<span class="t">· ${n.assignee}</span>`}</div>
+            <div class="nm"><${StateChip} style=${styleOf(n.state, n.blocked)} /><span class="t">${n.type ?? ''}</span><${CopyButton} text=${n.short_id} class="sid" />${n.assignee && html`<span class="t">· ${n.assignee}</span>`}</div>
             <div class="nt" title=${n.label}>${n.label}</div></div>`,
           )}
           ${s.groups.map(

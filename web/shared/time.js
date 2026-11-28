@@ -2,6 +2,7 @@
 // issue records, joined by id to graph nodes for hierarchy.
 
 import { ancestry, containerAt, isOpenState } from './model.js';
+import { styleOf } from './states.js';
 
 /**
  * @typedef {object} IssueRecord
@@ -17,6 +18,7 @@ import { ancestry, containerAt, isOpenState } from './model.js';
  * @property {string|null} [first_ready_at]
  * @property {string|null} [claimed_at]
  * @property {string|null} [done_at]
+ * @property {string|null} [updated_at]
  * @property {string[]} [gates_required]
  * @property {Record<string, {status: string, updated_at?: string|null, updated_by?: string|null}>} [gates_status]
  * @property {{id: string, short_id: string}[]} dependencies
@@ -65,17 +67,23 @@ const weekStart = (t) => addDays(t, -((new Date(t).getDay() + 6) % 7));
 const weeksBetween = (from, to) => Math.round((to - from) / WEEK);
 
 /**
- * A bar from claim to close. Without `claimed_at` it starts at
- * `first_ready_at`, then `created_at`, and the whole bar is `inferred`. An
- * open issue runs to `now`.
+ * A bar from claim to close; an open issue runs to `now`, and one closed
+ * without completing (rejected, archived) ends at its last update. An unclaimed open
+ * issue's bar starts when it first became ready, and one never ready has no
+ * bar (`unready`, placed at its creation). A closed issue with no claim time
+ * starts at `first_ready_at`, then `created_at`, and its start is `inferred`.
  * @param {IssueRecord} rec
  * @param {number} now
  */
 export function barSpan(rec, now) {
   const claimed = ms(rec.claimed_at);
-  const start = claimed ?? ms(rec.first_ready_at) ?? /** @type {number} */ (ms(rec.created_at));
-  const end = ms(rec.done_at) ?? now;
-  return { start, end: Math.max(start, end), inferred: claimed === null };
+  const ready = ms(rec.first_ready_at);
+  const created = /** @type {number} */ (ms(rec.created_at));
+  const open = isOpenState(rec.state);
+  const unready = open && claimed === null && ready === null;
+  const start = claimed ?? ready ?? created;
+  const end = unready ? start : (ms(rec.done_at) ?? (open ? now : (ms(rec.updated_at) ?? start)));
+  return { start, end: Math.max(start, end), inferred: claimed === null && !open, unready };
 }
 
 /**
@@ -181,14 +189,15 @@ export function buildLanes(closed, open, byId, hierarchy, level, range) {
  * @property {IssueRecord} rec
  * @property {number} start
  * @property {number} end
- * @property {boolean} inferred
- * @property {boolean} open
+ * @property {boolean} inferred  Whether the start is inferred rather than recorded.
+ * @property {boolean} unready  An open issue never ready: a marker at `start`, no bar.
+ * @property {import('./states.js').StateStyle} style
  * @property {{key: string, at: number}[]} gates  Passed gates, by time.
  */
 
 /**
- * The descendants of `containerId` that were worked or are open, as bars by
- * start time, with the dependency edges between them.
+ * The descendants of `containerId`, every state, as bars by start time, with
+ * the dependency edges between them.
  * @param {string} containerId
  * @param {IssueRecord[]} records
  * @param {Map<string, GraphNode>} byId
@@ -198,11 +207,11 @@ export function containerRows(containerId, records, byId, now) {
   const descends = (/** @type {string} */ id) => [...ancestry(byId.get(id), byId)].slice(1).some((n) => n.id === containerId);
   /** @type {Row[]} */
   const rows = records
-    .filter((r) => (r.state === 'done' || isOpenState(r.state)) && descends(r.id))
+    .filter((r) => descends(r.id))
     .map((rec) => ({
       rec,
       ...barSpan(rec, now),
-      open: isOpenState(rec.state),
+      style: styleOf(rec.state, byId.get(rec.id)?.blocked),
       gates: Object.entries(rec.gates_status ?? {})
         .filter(([, g]) => g.status === 'passed' && g.updated_at)
         .map(([key, g]) => ({ key, at: /** @type {number} */ (ms(g.updated_at)) }))

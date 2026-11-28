@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# Test and tool logs, such as an old test-output.log.
+*.log

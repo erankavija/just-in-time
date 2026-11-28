@@ -13,6 +13,7 @@ import { cardRoute } from '../shared/routes.js';
 import { FeedFilters } from './feed-filters.js';
 import { Go } from './go.js';
 import { loadGeneration } from './load.js';
+import { StateLegend } from './state-view.js';
 
 const html = htm.bind(h);
 
@@ -113,6 +114,7 @@ export function FeedView({ snapshot, params, update }) {
   const status = feedSummary(shown.length, log.events.length, filtered);
   return html`<div class="feed">
     <${FeedFilters} params=${params} update=${update} choices=${choices} containers=${containers} status=${status} />
+    <${StateLegend} styles=${foldRows(shown).flatMap((row) => marker(row).style ?? [])} />
     ${log.error && html`<div class="notice">Could not read the event log: ${log.error}</div>`}
     ${byDay(foldRows(shown)).map(
       (d) => html`<section key=${d.day}><h4 class="day">${d.day}</h4>

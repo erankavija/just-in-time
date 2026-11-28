@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { build } from 'esbuild';
 
-const styles = ['shared/theme.css', 'shared/style.css', 'shared/detail.css', 'shared/levels.css'];
+const styles = ['shared/theme.css', 'shared/style.css', 'shared/detail.css', 'shared/levels.css', 'shared/states.css'];
 const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning', write: false };
 const js = { ...common, format: /** @type {const} */ ('esm'), target: 'es2022' };
 

@@ -8,8 +8,10 @@ import { h } from 'preact';
 import { edgePath } from '../shared/layout.js';
 import { groupKey } from '../shared/model.js';
 import { frameKeys, stateCounts } from '../shared/openwork.js';
+import { styleClass, styleOf } from '../shared/states.js';
 import { CopyButton } from './copy-button.js';
 import { TypeChip } from './legend-view.js';
+import { StateChip } from './state-view.js';
 
 const html = htm.bind(h);
 
@@ -57,14 +59,15 @@ export function OpenWorkGraph({ view, onToggle, onCollapse, onSelect, selected }
 
 /** @param {{issue: GraphNode, tones: LevelTones, style: object, closed: number, frame: string|null, onSelect: (i: GraphNode) => void, selected: boolean}} props */
 function Card({ issue, tones, style, closed, frame, onSelect, selected }) {
+  const state = styleOf(issue.state, issue.blocked);
   return html`
-    <div class=${`node card ${tones.tone(issue.type)} s-${issue.state}${issue.blocked ? ' blocked' : ''}${selected ? ' picked' : ''}`}
+    <div class=${`node card ${tones.tone(issue.type)} ${styleClass(state)}${selected ? ' picked' : ''}`}
       style=${style} title=${issue.label} data-frame=${frame ?? undefined}>
       <button type="button" class="stretch" aria-label=${`Show ${issue.short_id}: ${issue.label}`} onClick=${() => onSelect(issue)} />
       <div class="meta">
         <${CopyButton} text=${issue.short_id} class="sid" />
         <${TypeChip} type=${issue.type} tones=${tones} />
-        <span class="state">${issue.blocked ? 'blocked' : issue.state}</span>
+        <${StateChip} style=${state} class="state" />
         ${closed > 0 && html`<span class="closed" title="closed dependencies">${closed} closed</span>`}
       </div>
       <div class="title" data-title>${issue.label}</div>
@@ -81,7 +84,7 @@ function GroupNode({ group, tones, style, frame, onToggle }) {
       <div class="meta">
         ${c && html`<${CopyButton} text=${c.short_id} class="sid" />`}
         <${TypeChip} type=${c?.type} tones=${tones} />
-        <span class="count">${[`${group.members.length} open`, ...stateCounts(group).map(({ state, count }) => `${count} ${state}`)].join('  ')}</span>
+        <span class="count">${[`${group.members.length} open`, ...stateCounts(group).map(({ label, count }) => `${count} ${label.toLowerCase()}`)].join('  ')}</span>
       </div>
       <div class="title" data-title>${c ? c.label : 'Ungrouped'}</div>
     </div>`;

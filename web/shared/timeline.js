@@ -5,6 +5,7 @@ import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel, isOp
 import { levelTones } from './openwork.js';
 import { NARROW } from './params.js';
 import { counted } from './plural.js';
+import { styleOf } from './states.js';
 import { buildLanes, DAY, dayStart, timeTicks, weeklyCompletions } from './time.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
@@ -86,6 +87,8 @@ export function prepareTimeline(snapshot, days, params, available) {
     tones: levelTones(hierarchy),
     openCount: open.length,
     total: snapshot.total,
+    /** The state style of each open issue the Now column shows, for its legend. */
+    nowStyles: open.map((n) => styleOf(n.state, n.blocked)),
     now: sections.map((s) => ({
       key: s.key,
       label: s.label,

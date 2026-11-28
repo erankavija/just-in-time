@@ -23,6 +23,7 @@ import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { failed, forgetLoads, loaded, useLoad } from './load.js';
 import { ProjectView } from './project-view.js';
+import { StateLegend } from './state-view.js';
 import { tokenPx, useDark } from './theme-view.js';
 import { TimelineView } from './timeline-view.js';
 
@@ -133,7 +134,7 @@ function App() {
         <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('feed', 'Feed')}${tab('project', 'Project')}</nav>
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
-        ${graph && html`<${Legend} tones=${graph.tones} />`}
+        ${graph && html`<${Legend} tones=${graph.tones} /><${StateLegend} styles=${graph.styles} />`}
         ${graph?.scene.frames.map((f) => html`<button type="button" key=${f.key} class="chip" onClick=${() => update(cardRoute.collapse(frameKeys(graph.scene, f.key), params.expanded))}>${chipLabel(f.key)} ×</button>`)}
         </div>
         <${BarMenu} count=${shell.total} refresh=${refresh} />

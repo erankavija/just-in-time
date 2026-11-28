@@ -4,6 +4,7 @@
 
 import { ancestry } from './model.js';
 import { FEED_HIDDEN, FEED_PAGE } from './params.js';
+import { STATE_LABEL, styleClass, styleOf } from './states.js';
 
 /**
  * @typedef {{id: string, timestamp: string, type: string, issue_id?: string, [field: string]: any}} JitEvent
@@ -105,7 +106,8 @@ export function byDay(rows) {
 export function marker(row) {
   const e = lead(row);
   if (e.type === 'issue_updated' && row.events.length > 1) return { label: `${row.events.length} updates`, tone: 'plain' };
-  if (e.type === 'issue_state_changed') return { label: `→ ${e.to}`, tone: `st s-${e.to}` };
+  if (e.type === 'issue_state_changed')
+    return { label: `→ ${STATE_LABEL[styleOf(e.to)].toLowerCase()}`, tone: `stchip ${styleClass(styleOf(e.to))}`, style: styleOf(e.to) };
   return { label: typeLabel(e.type), tone: typeTone(e.type) };
 }
 

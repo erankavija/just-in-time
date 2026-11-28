@@ -9,10 +9,12 @@ import { ORIGIN } from '../shared/api.js';
 import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
 import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
+import { STATE_LABEL, styleClass } from '../shared/states.js';
 import { Artifacts } from './artifacts-view.js';
 import { CopyButton } from './copy-button.js';
 import { Go } from './go.js';
 import { IssueDetail, useIssueDetail } from './issue-detail.js';
+import { StateLegend } from './state-view.js';
 
 const html = htm.bind(h);
 
@@ -61,7 +63,8 @@ export function ContainerView({ view, update, params, snapshot }) {
               ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}
           open=${(/** @type {string} */ id, /** @type {string} */ path) => ({ view: 'doc', id, path, frag: '' })} />`
               : html`
-        <div class="tools muted">Bars run from claim to close; hatched bars have no claim time. Drag with a mouse to zoom.
+        <div class="tools muted"><${StateLegend} styles=${view.bars.map((b) => b.style)} />
+          <span>Bars run from claim to close, or from first ready while unclaimed; a dotted start has no recorded start; ◇ was never ready. Drag with a mouse to zoom.</span>
           <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
           ${
             view.zoomed &&
@@ -82,15 +85,16 @@ export function ContainerView({ view, update, params, snapshot }) {
             </svg>
             ${view.bars.map(
               (b) => html`<div class="barrow" key=${b.rec.id} style=${{ top: `${b.y}px` }}>
-              <div class=${`bar-i${b.inferred ? ' inferred' : ''}${b.open ? ' open' : ''}${b.rec.id === sel ? ' sel' : ''}`}
-                style=${{ left: `${b.left}px`, width: `${b.width}px` }} title=${b.rec.title}
+              <div class=${`${b.unready ? 'unready' : 'bar-i'} ${styleClass(b.style)}${b.inferred ? ' inferred' : ''}${b.rec.id === sel ? ' sel' : ''}`}
+                style=${b.unready ? { left: `${b.left - 5}px` } : { left: `${b.left}px`, width: `${b.width}px` }}
+                title=${`${b.rec.title} · ${STATE_LABEL[b.style]}${b.unready ? ', never ready' : ''}`}
                 onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()} onClick=${() => update({ sel: b.rec.id })}>
-                ${b.inside && html`<span class="lbl">${b.rec.short_id}  ${b.rec.title}</span>`}
+                ${b.inside && !b.unready && html`<span class="lbl">${b.rec.short_id}  ${b.rec.title}</span>`}
                 ${b.rec.id === sel && b.gateXs.map((g) => html`<span class="gate" key=${g.key} title=${g.key} style=${{ left: `${g.x - b.left}px` }} />`)}
               </div>
               ${
                 !b.inside &&
-                html`<div class="blabel" onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
+                html`<div class=${`blabel${b.labelLeft ? ' after' : ''}`} onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
                 onClick=${() => update({ sel: b.rec.id })} style=${
                   b.labelLeft ? { left: `${b.left + b.width}px`, right: '0' } : { left: '0', width: `${b.left}px`, textAlign: 'right' }
                 }><span class="c"><span class="mono muted">${b.rec.short_id}</span> ${b.rec.title}</span></div>`

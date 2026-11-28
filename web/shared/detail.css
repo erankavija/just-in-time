@@ -156,8 +156,7 @@
 :is(.frow, .types-pop) .mark { justify-self: start; font-size: var(--text-sm); border-radius: var(--radius-3); padding: 0 var(--space-5); border: 1px solid var(--line); white-space: nowrap; }
 :is(.frow, .types-pop) .mark.ok { color: var(--ready); border-color: var(--ready); } :is(.frow, .types-pop) .mark.bad { color: var(--blocked); border-color: var(--blocked); }
 :is(.frow, .types-pop) .mark.new { color: var(--accent); border-color: var(--accent); } :is(.frow, .types-pop) .mark.claim { color: var(--progress); border-color: var(--progress); }
-.frow .mark.st.s-ready { color: var(--ready); } .frow .mark.st.s-in_progress { color: var(--progress); } .frow .mark.st.s-gated { color: var(--gated); }
-.frow .mark.st.s-done { color: var(--ready); } .frow .mark.st.s-backlog, :is(.frow, .types-pop) .mark.plain { color: var(--muted); }
+:is(.frow, .types-pop) .mark.plain { color: var(--muted); }
 .feed .more { margin: var(--space-12) 0; }
 @media (pointer: coarse) { .feed .filters :is(select, input, button), .feed .types > summary, .feed .older { min-height: 36px; }
   .feed .types > summary { display: flex; align-items: center; } }

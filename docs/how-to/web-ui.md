@@ -20,10 +20,15 @@ The tabs across the top lead to four views; the others open from them.
 | **Graph** | The open work and its dependencies. Issue cards show whenever they fit on screen at a readable size; otherwise the graph groups them by container, at the level the **Group by** switch shows. When the default groups do not fit, the graph moves to a more strategic level and says so in the switch. A level selected with **Group by** stays fixed. Open a group to see its members in place. Selecting a card shows its detail beside the graph. |
 | **Feed** | The newest events of the event log, grouped by day and filtered by event type, issue, container, gate, or actor; it updates as the repository changes. **Load older** reads further back. |
 | **Project** | The declared item kinds and their items, the type hierarchy, and the label namespaces. |
-| **Container** | Opened from a timeline lane or a group. **Overview** is the container's own detail; **Time** draws each issue under it as a bar from claim to close, with the dependencies between them; **Artifacts** lists the documents of the container and every issue under it. |
+| **Container** | Opened from a timeline lane or a group. **Overview** is the container's own detail; **Time** draws each issue under it as a bar from claim to close (from first ready while unclaimed; ◇ for an open issue never ready), with the dependencies between them; **Artifacts** lists the documents of the container and every issue under it. |
 | **Issue** | An issue's description, documents, dependencies and dependents, gates, declared items, times, and labels. |
 | **Document** | A document of an issue, or a repository file, rendered by its format: markdown with math, tables, CSV, JSON, TOML, images, and HTML in a sandbox. A fragment in the URL (a heading, a table row, a line range) selects part of it. |
 | **Item** | A declared item, where it is declared, the gate it defines if any, and the issues that link to it. |
+
+Each issue state has one style in every view: its colour, and a mark, outline,
+or strike-through that tells it apart without colour. Blocked is a ready or
+backlog issue with unmet dependencies. The Time tab, the timeline's **Now**
+column, the graph, and the feed each show a legend of the states on screen.
 
 Item addresses in descriptions and documents (`@/<kind>/<self-id>`, as in the
 [item address reference](../reference/item-addresses.md)) link to their items,
@@ -117,14 +122,14 @@ a dark and a light value; the other tokens are shared by both themes.
 | `--progress` | The in-progress state |
 | `--backlog` | The backlog state |
 | `--gated` | The gated state |
+| `--done` | The done state |
+| `--rejected` | The rejected state |
+| `--archived` | The archived state |
 | `--blocked` | Blocked issues and failed gates |
-| `--hist` | Completion bars, day marks, and closed bars in a container's Time tab |
-| `--hist-2` | The hatching of a closed bar whose start is inferred |
-| `--open` | Open work: a lane's open mark and open bars |
-| `--open-2` | The hatching of an open bar whose start is inferred |
+| `--hist` | Completion bars and day marks |
+| `--open` | A lane's open-work mark |
 | `--span` | A lane's span of closed work |
 | `--span-open` | A lane's span while work is open |
-| `--bar-text` | Text on bars in a container's Time tab |
 | `--label-bg` | Labels over hatched bars |
 | `--window-bg` | The chosen range on the completion chart |
 | `--hit` | A selected fragment of a document |
