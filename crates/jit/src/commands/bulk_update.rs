@@ -297,8 +297,6 @@ fn latest_issue_updates(intents: Vec<MutationIntent>) -> Vec<MutationIntent> {
 }
 
 impl<S: IssueStore> IssueOps<'_, S> {
-    /// Apply `operations` to every issue `filter` matches.
-    ///
     /// Each attempt opens one publishing session, matches over its captured
     /// issues, and derives each matched issue's change against the issues as
     /// the changes before it in match order leave them. Every change that is
@@ -1115,7 +1113,6 @@ mod tests {
         value
     }
 
-    /// Every event the log recorded for `issue_id`, in order, payload-normalized.
     fn event_payloads_for(
         storage: &crate::storage::InMemoryStorage,
         issue_id: &IssueId,
@@ -1558,8 +1555,6 @@ mod tests {
         }
     }
 
-    /// Graph rules every issue fires, walking its dependencies, crediting from
-    /// any issue, and resolving label references by link and repository-wide.
     const GRAPH_RULES: &str = r#"
 [[rules]]
 name = "should-reach-active-work"
@@ -1586,7 +1581,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
     /// the update moves each matched issue to.
     struct CostScenario {
         rules: Option<&'static str>,
-        /// The precheck each matched issue requires, if any.
         precheck: Option<crate::declarations::GateChecker>,
         target: State,
     }
@@ -1853,8 +1847,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(bulk_state, single_state);
     }
 
-    /// Seed `count` `Ready` issues into a store counting redo-record
-    /// publications, at the priority `priority` sets.
     fn publication_counted_ready_issues(
         count: usize,
         priority: Priority,
