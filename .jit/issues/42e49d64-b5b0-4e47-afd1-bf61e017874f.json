@@ -1,5 +1,5 @@
 {
-  "assignee": "agent:lead-docker-removal",
+  "assignee": "agent:lead-comment-cleanup",
   "claimed_at": "2026-11-28T11:46:03.978813674Z",
   "context": {},
   "created_at": "2026-11-28T10:54:40.019187230Z",
@@ -38,5 +38,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the command, storage and repository-state modules",
-  "updated_at": "2026-11-28T14:33:24.196296179Z"
+  "updated_at": "2026-11-28T15:52:59.094374966Z"
 }
