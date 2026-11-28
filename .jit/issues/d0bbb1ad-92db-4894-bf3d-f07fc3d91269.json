@@ -1,0 +1,25 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T19:28:09.215258049Z",
+  "dependencies": [],
+  "description": "Give every issue state one visual style, shared by every web UI view, so a reader tells states apart at a glance. Today the container Time tab separates only open from closed and claimed from unclaimed.\n\n## Background\n\nIn the container Time tab, closed issues are purple bars and open issues are orange bars running to now; hatching marks a bar whose claim time is unknown. Done and rejected issues look the same, ready, backlog and blocked issues look the same, and in-progress and gated issues look the same. The Feed already gives each state a colored chip, while graph cards and the timeline's Now column style states their own way.\n\nThe owner chose fill color by state, using the Feed's state-chip colors, with a shape cue as a second signal for readers who cannot rely on color.\n\n## Success Criteria\n\n- [hard] REQ-01: In the container Time tab, done, rejected, ready, backlog, blocked, in-progress and gated issues are each visually distinct from one another.\n- [hard] REQ-02: Each state's fill color is the color of that state's chip in the Feed, and each state also has a non-color cue (outline, dash, strike-through or end mark) that keeps it distinct in grayscale.\n- [hard] REQ-03: The bar of an open issue that was never claimed starts at the time it first became ready; an open issue that was never ready shows a marker on its row instead of a bar.\n- [hard] REQ-04: Whether a bar's start time is recorded or inferred stays visible as a secondary cue that does not change how the state reads.\n- [hard] REQ-05: The Time tab, the timeline's Now column, graph cards and Feed chips derive their state styling from one shared definition, and every state color is a theme token.\n- [hard] REQ-06: Each of these views shows a legend listing the states present on screen, and only those.\n- [hard] REQ-07: Both themes meet the existing contrast test for every state style.\n\n## Notes\n\n- Blocked is derived from unmet dependencies, not stored as a state; the shared definition says how a view decides it.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T19:28:09.215258049Z",
+  "gates_required": [
+    "npm-ci",
+    "code-review",
+    "jit-validate"
+  ],
+  "gates_status": {},
+  "id": "d0bbb1ad-92db-4894-bf3d-f07fc3d91269",
+  "labels": [
+    "milestone:v1.0",
+    "component:web",
+    "type:enhancement"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Each issue state has one visual style across the web UI",
+  "updated_at": "2026-11-28T19:28:09.215258049Z"
+}
