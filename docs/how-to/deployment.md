@@ -17,7 +17,8 @@ jit-server --data-dir .jit --bind 127.0.0.1:3000
 ```
 
 Open `http://localhost:3000`: the API answers under `/api` and the embedded web
-UI is served from `/` on the same origin.
+UI is served from `/` on the same origin. [Using the Web UI](web-ui.md) covers
+its views and how a repository themes it.
 
 `--web-dir` overrides the embedded assets with a built `dist/` directory, which
 is how a source checkout serves a UI it just built:
@@ -43,10 +44,8 @@ passing `dist/` to `--web-dir` serves it from the filesystem instead. Either
 way the UI calls `/api` on its own origin, so a third option is any static
 server that also proxies `/api` to `jit-server`.
 
-`npm run dev` starts Vite for frontend asset work. This repository's Vite
-configuration declares no `/api` proxy, so the dev server alone does not reach
-a separately started `jit-server`: exercise the UI against JIT through one of
-the arrangements above.
+Working on the UI itself needs no build: `--web-dir web` serves the sources,
+which `web/index.html` runs through its import map.
 
 ## Running as Background Services
 

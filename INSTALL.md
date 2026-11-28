@@ -120,10 +120,11 @@ before the server is compiled.
 ./scripts/install-jit.sh --force      # extra arguments reach each cargo install
 ```
 
-The wrapper runs `cargo install --path` for `crates/jit` and `crates/server`,
-resolved relative to the script, so it works from any directory inside the
-checkout. Build the web UI first when the installed server should embed a
-current bundle.
+The wrapper builds the web UI, then runs `cargo install --path` for
+`crates/jit` and `crates/server`, resolved relative to the script, so it works
+from any directory inside the checkout and the installed server embeds a
+current bundle. It needs Node.js (see [optional
+dependencies](#optional-dependencies)).
 
 ---
 
@@ -134,10 +135,10 @@ current bundle.
   need a Git repository. See [Git Optional](docs/concepts/guarantees.md#git-optional)
   for the operation list. Core issue tracking remains Git-optional
   (`apt install git`)
-- **Node.js 20 or newer**: Required to build the web bundle (`apt install nodejs npm`); the floor is the `node-version: '20'` the
+- **Node.js 22 or newer**: Required to build the web bundle (`apt install nodejs npm`); the floor is the `node-version: '22'` the
   CI jobs install (`.github/workflows/ci.yml`)
-- **ripgrep**: For the web UI's full-text search (`apt install ripgrep` or
-  `yum install ripgrep`)
+- **ripgrep**: For the server's full-text search endpoint, `GET /api/search`
+  (`apt install ripgrep` or `yum install ripgrep`)
 
 ---
 

@@ -72,8 +72,8 @@ home = "INSTALL.md#optional-dependencies"
 
   [[fact.binding]]
   # The Node.js floor, stated as the version CI installs.
-  doc = "Node.js 20"
-  source_token = "node-version: '20'"
+  doc = "Node.js 22"
+  source_token = "node-version: '22'"
   sources = [".github/workflows/ci.yml"]
 
 [[fact]]

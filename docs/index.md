@@ -39,6 +39,7 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework:
 - [Multi-Agent Coordination](how-to/multi-agent-coordination.md) - Team and parallel work
 - [Separate Store Repository](how-to/separate-store-repository.md) - Share one tracker store across every checkout and hold dependents until merge
 - [Deployment](how-to/deployment.md) - Serving the API and web UI
+- [Using the Web UI](how-to/web-ui.md) - Views, addresses, and theming
 - [Troubleshooting](how-to/troubleshooting.md) - Common issues and solutions
 
 ### 📖 [Reference](reference/) - Information-Oriented

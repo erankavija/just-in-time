@@ -132,3 +132,10 @@ test('test_theme_tokens_sit_in_a_layer_that_the_repository_theme_linked_after_th
   assert.ok(repository > 0, 'the page links the repository theme');
   for (const name of ['theme.css', 'style.css', 'detail.css', 'levels.css']) assert.ok(page.indexOf(`shared/${name}`) < repository, name);
 });
+
+test('test_theme_tokens_are_exactly_those_the_web_ui_guide_lists', () => {
+  const guide = readFileSync(new URL('../../docs/how-to/web-ui.md', import.meta.url), 'utf8');
+  const listed = [...guide.matchAll(/^\| `--([\w-]+)` \|/gm)].map((m) => m[1]).sort();
+  const declared = [...new Set([...theme.matchAll(/--([\w-]+):/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(listed, declared);
+});
