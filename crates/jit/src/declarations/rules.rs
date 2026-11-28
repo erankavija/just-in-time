@@ -1,24 +1,4 @@
 //! Pure rule declarations and `.jit/rules.toml` parsing.
-//!
-//! This module defines the declarative validation rule model and pure parsing
-//! of already-captured `rules.toml`, configuration, and schema bytes into a
-//! [`RuleSet`]. The captured declaration parse supplies those bytes from one
-//! repository image; validation only evaluates the parsed declarations. This
-//! module also implements
-//! selector matching (the union of rules applicable to a given issue) and the
-//! config-level constraints on rule declarations:
-//!
-//! - A raw JSON Schema assertion MUST reference a `.jit/schemas/<name>.json`
-//!   file; inline raw JSON Schema in TOML is rejected. TOML cannot
-//!   faithfully express JSON Schema (no `null`, native datetimes, regex
-//!   backslashes), so raw schemas live only in files.
-//! - A rule's `assert` table holds exactly one kind. Shorthand kinds and a
-//!   `json-schema` reference cannot coexist in one rule (shorthand XOR file).
-//! - `enforce` absent defaults to `false` (warn only).
-//!
-//! This module defines and parses rule declarations. Local assertions are
-//! evaluated by `validation::engine`, and graph assertions by
-//! `validation::graph`.
 
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, BTreeSet};
@@ -209,11 +189,6 @@ pub struct Selector {
 }
 
 impl Selector {
-    /// Returns whether this selector matches the given issue.
-    ///
-    /// Matching is AND across all present dimensions. An empty selector (no
-    /// dimensions) matches every issue. Only cheap fields are read; the
-    /// description is never parsed.
     pub fn matches(&self, issue: &Issue) -> bool {
         self.matches_type(issue)
             && self.matches_label(issue)
@@ -316,8 +291,6 @@ fn valid_state_tokens() -> String {
 /// when = { state = ["in_progress"] }   # list
 /// ```
 ///
-/// The list form may hold any number of states.
-///
 /// Matching is membership: [`StatePredicate::matches`] is true when the issue's
 /// state is one of the predicate's states. The authored tokens are parsed once,
 /// when the predicate is built, into a typed [`BTreeSet<State>`] (see
@@ -371,10 +344,6 @@ impl StatePredicate {
         &self.authored
     }
 
-    /// Returns whether the given lifecycle state is in this predicate's set.
-    ///
-    /// A direct membership check against the pre-parsed [`BTreeSet<State>`]; no
-    /// per-call string conversion happens.
     pub fn matches(&self, state: State) -> bool {
         self.states.contains(&state)
     }
@@ -410,8 +379,6 @@ impl StatePredicate {
     }
 }
 
-/// Source of a raw JSON Schema assertion.
-///
 /// Raw JSON Schema lives ONLY in `.jit/schemas/<name>.json` files; the relative
 /// reference and the transcoded schema value are both retained. The `schema`
 /// value is loaded eagerly at parse time so downstream compilation never has to
@@ -429,7 +396,6 @@ pub struct SchemaSource {
     pub schema: serde_json::Value,
 }
 
-/// One schema file required by captured rule declarations.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SchemaRequest {
     /// Owning rule name for typed boundary errors.
@@ -648,8 +614,6 @@ wire_vocabulary! {
     }
 }
 
-/// The `label-reference` assert payload.
-///
 /// Every `from`-namespace label value on a matching issue must be declared as a
 /// `to`-namespace label value within `scope`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -817,7 +781,6 @@ impl RuleSet {
         Self::default()
     }
 
-    /// Parse captured rules using explicit configuration and schema bytes.
     pub fn parse(
         content: &str,
         config: Option<&JitConfig>,
@@ -930,12 +893,8 @@ struct RawRulesFile {
 #[serde(deny_unknown_fields)]
 struct RawRule {
     name: String,
-    /// Provenance marker (see [`Rule::origin`]); absent for a plain
-    /// repo-authored rule.
     #[serde(default)]
     origin: Option<String>,
-    /// Optional free-text explanation (see [`Rule::description`]); consumers
-    /// display the rule name when this field is absent.
     #[serde(default)]
     description: Option<String>,
     #[serde(default)]
@@ -1080,7 +1039,6 @@ struct RawCriteriaToCheck {
 }
 
 impl RawCriteriaToCheck {
-    /// Lower into an [`Assertion::CriteriaToCheck`], applying defaults.
     fn into_assertion(self, rule: &str) -> Result<Assertion, RuleConfigError> {
         Ok(Assertion::CriteriaToCheck {
             criteria_section: self
@@ -1533,8 +1491,6 @@ impl RawAssert {
     }
 }
 
-/// Validate that a `json-schema` reference names a safe file under `schemas/`.
-///
 /// The shared path constructor enforces the `schemas/<name>.json` shape and
 /// confines the reference to one file-name component.
 fn validate_schema_reference(rule: &str, reference: &str) -> Result<(), RuleConfigError> {
