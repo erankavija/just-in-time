@@ -38,15 +38,10 @@ pub struct ItemShowResult {
 }
 
 enum ResolvedItemAddress {
-    /// A project-scope address `@/<kind>/<self-id>` of an explicit kind.
-    Project {
-        kind: String,
-        self_id: String,
-    },
+    Project { kind: String, self_id: String },
     Issue(IssueItemAddress),
 }
 
-/// Addressable-item operations of a [`CommandExecutor`].
 pub struct ItemOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -59,8 +54,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 
 type Declarations = crate::repository_state::CapturedRepositoryDeclarations;
 
-/// One query's captured image: the declarations and the project-scope item
-/// sources they name.
 struct ItemCapture {
     declarations: Declarations,
     image: crate::repository_state::RepositoryImage,
@@ -102,9 +95,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             })
     }
 
-    /// The engine bakes in no kinds: with no `[item_kinds]` table the result is
-    /// empty (see [`resolve_item_kinds`]). A profile package or repository-authored
-    /// config can supply the table.
     fn item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         resolve_item_kinds(declarations.config().item_kinds.as_ref()).map_err(|err| {
             crate::errors::InvalidArgumentError::new(format!(
@@ -129,8 +119,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .collect())
     }
 
-    /// Index every addressable item across the repository, optionally narrowed to
-    /// one kind by NAME.
     pub fn list_items(&self, kind_filter: Option<&str>) -> Result<ItemListResult> {
         let captured = self.capture()?;
         let declarations = &captured.declarations;
@@ -172,8 +160,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
     /// (case-insensitive), optionally narrowed to one kind.
     ///
     /// An empty `query` matches every item, so the `kind_filter` can be used
-    /// alone. Builds on [`list_items`](Self::list_items) so the same indexing path
-    /// serves both.
+    /// alone.
     pub fn search_items(&self, query: &str, kind_filter: Option<&str>) -> Result<ItemListResult> {
         let q = query.to_lowercase();
         let all = self.list_items(kind_filter)?;
@@ -209,15 +196,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
 
     /// Index the project-scope (`@`) addressable items, routing each kind by its
     /// `source-of-truth` so both authoring substrates surface through one path.
-    ///
-    /// Every project kind's [`project_source`] comes from the query's captured
-    /// image, so one query never mixes sources read at different moments. An
-    /// absent source contributes no items; an unreadable one is an error.
-    /// - **markdown-first**: the source is scanned the same way an issue
-    ///   description is.
-    /// - **registry-first**: the `.toml` registry is authoritative; each entry is
-    ///   projected through the descriptor's field mapping by
-    ///   [`load_toml_scope_items`], and no markdown index is read or produced.
     fn project_items(&self, captured: &ItemCapture) -> Result<Vec<AddressableItem>> {
         let declarations = &captured.declarations;
         let mut sources = Vec::new();
@@ -718,7 +696,6 @@ mod tests {
             },
         );
 
-        // Registry-first shipped kinds contribute project items of their own.
         let all = exec.items().list_items(None).unwrap();
         assert!(all.items.iter().any(|i| i.kind == "gate"));
         let requirements = exec.items().list_items(Some("requirement")).unwrap();
@@ -1709,7 +1686,6 @@ mode = \"manual\"
         assert!(err.to_string().contains("not a qualified id"));
     }
 
-    /// Two issue-scope kinds whose items share the `SHARED-01` self-id shape.
     const TWO_ISSUE_KINDS_CONFIG: &str = "[item_kinds.goal]\n\
         section = \"success_criteria\"\n\
         id-pattern = \"SHARED-[0-9]+\"\n\
@@ -1881,9 +1857,6 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_colon_in_project_address_self_id_surfaces_parser_error() {
-        // A colon anywhere in an `@`-address surfaces the parser's own
-        // InvalidAddress rejection (colon is the label separator, never valid
-        // inside an address), not a generic not-found.
         let config = crate::test_utils::shipped_item_kind_tables(&["requirement"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
