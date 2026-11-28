@@ -1,34 +1,4 @@
 //! Local rule evaluation for the write path (create / update / batch).
-//!
-//! This module composes the existing pure pieces into the single capability the
-//! write path needs (DR §7.5, plan step 5 "local"):
-//!
-//! 1. project the [`Issue`] into the canonical
-//!    [`Projection`] (cheap selector fields only);
-//! 2. select the [`RuleScope::Local`] rules whose selector matches the issue —
-//!    graph-scope rules are SKIPPED entirely on write (DR §7.4);
-//! 3. lazily add the parsed `sections` view to the projection ONLY when a
-//!    matching rule actually needs body content (a `require-section` shorthand,
-//!    or a raw schema that references `sections`) — a write with no body rule
-//!    never parses the Markdown description (perf, DR §6.1);
-//! 4. obtain each rule's JSON Schema (raw [`Assertion::JsonSchema`] uses its
-//!    schema directly; the shorthand kinds are lowered via
-//!    [`desugar`]) and validate the
-//!    projection through a
-//!    [`SchemaEngine`], collecting
-//!    [`Finding`]s carrying the rule's severity.
-//!
-//! [`evaluate_local`] owns an engine; [`evaluate_local_with_engine`] shares a
-//! caller's engine across issues in a report.
-//!
-//! # Enforcement helpers
-//!
-//! [`LocalEvaluation`] bundles the findings with the convenience predicates the
-//! write path uses to decide whether to block ([`LocalEvaluation::blocking_rules`])
-//! and which warnings to surface ([`LocalEvaluation::warnings`]). Blocking
-//! semantics (an `error` finding from an `enforce=true` rule blocks unless
-//! `--force`, in which case a bypass event is logged) live in the command layer
-//! so this module stays free of I/O.
 
 use crate::declarations::rules::{Assertion, Rule, RuleScope, RuleSet, Severity};
 use crate::document::{content_parser_for, ContentParserError};
@@ -42,7 +12,6 @@ use crate::validation::strictness::Strictness;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LocalEvalError {
-    /// A rule's JSON Schema failed to compile.
     #[error(transparent)]
     Compile(#[from] SchemaCompileError),
 
@@ -78,18 +47,6 @@ struct EnforcedFinding {
 }
 
 impl LocalEvaluation {
-    /// Apply the repository's [`Strictness`] level to this evaluation, returning
-    /// it for chaining.
-    ///
-    /// Strictness modulates ONLY the block/allow decision ([`blocking_rules`],
-    /// [`is_blocking`], [`warnings`], [`rejection_message`]); it never alters the
-    /// findings themselves. [`Strictness::Loose`] blocks on enforced errors
-    /// alone.
-    ///
-    /// [`blocking_rules`]: LocalEvaluation::blocking_rules
-    /// [`is_blocking`]: LocalEvaluation::is_blocking
-    /// [`warnings`]: LocalEvaluation::warnings
-    /// [`rejection_message`]: LocalEvaluation::rejection_message
     #[must_use]
     pub fn with_strictness(mut self, strictness: Strictness) -> Self {
         self.strictness = strictness;
@@ -106,9 +63,6 @@ impl LocalEvaluation {
         self.findings.iter().map(|f| &f.finding).collect()
     }
 
-    /// Returns whether any finding blocks a non-forced write under this
-    /// evaluation's [`Strictness`] level (loose: an enforced error; strict: any
-    /// violation; permissive: none).
     pub fn is_blocking(&self) -> bool {
         !self.blocking_rules().is_empty()
     }
@@ -116,10 +70,6 @@ impl LocalEvaluation {
     /// The distinct names of rules whose findings block a write under this
     /// evaluation's [`Strictness`] level, in first-seen order. Empty when nothing
     /// blocks.
-    ///
-    /// Under [`Strictness::Loose`] this is exactly the `enforce`
-    /// rules with `error` findings; [`Strictness::Strict`] widens it to every
-    /// violating rule, and [`Strictness::Permissive`] empties it.
     ///
     /// This drives both the rejection message (which rules failed) and, on a
     /// `--force` write, the per-rule bypass events to log.
@@ -137,10 +87,6 @@ impl LocalEvaluation {
 
     /// The findings that do NOT block the write under this evaluation's
     /// [`Strictness`] level, so callers can surface them without rejecting.
-    ///
-    /// The partition tracks strictness: under [`Strictness::Permissive`] every
-    /// violation is a warning; under [`Strictness::Strict`] a blocking finding is
-    /// not also surfaced here.
     pub fn warnings(&self) -> Vec<&Finding> {
         self.findings
             .iter()
@@ -150,8 +96,6 @@ impl LocalEvaluation {
             .collect()
     }
 
-    /// A single rejection message listing the blocking rules and their findings.
-    ///
     /// Returns `None` when nothing blocks. Used by the write path to build the
     /// error surfaced when an `enforce` rule fails and `--force` was not passed.
     pub fn rejection_message(&self) -> Option<String> {
