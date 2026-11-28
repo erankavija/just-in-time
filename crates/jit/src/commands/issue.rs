@@ -31,9 +31,6 @@ pub struct GateView {
 }
 
 impl GateView {
-    /// Build the per-gate view for a single required gate.
-    ///
-    /// `latest` is the run named by `state`, loaded by the latest-run accessor.
     fn build(
         key: &GateKey,
         state: Option<&crate::domain::GateState>,
@@ -135,18 +132,10 @@ pub struct IssueShowResponse {
 }
 
 impl IssueShowResponse {
-    /// Create from Issue with enriched dependencies and the issue's gate runs.
-    ///
     /// `gate_runs` contains one latest run per gate, the
     /// [`LatestGateRuns::recorded`](crate::commands::LatestGateRuns::recorded)
     /// runs; [`Self::with_absent_runs`] marks the gates whose run is absent.
     /// Pass an empty slice when no gate state names a recorded run.
-    ///
-    /// `enriched_deps` contains only ids that resolve to stored issues. A
-    /// missing target can result from an external edit or a merge that leaves
-    /// the issue records inconsistent. This constructor compares the enriched
-    /// list with `issue.dependencies` and reports unresolved ids through
-    /// `dangling_dependency_ids`.
     pub fn from_issue(
         issue: crate::domain::Issue,
         enriched_deps: Vec<MinimalIssue>,
@@ -175,9 +164,6 @@ impl IssueShowResponse {
             .cloned()
             .collect();
 
-        // Unmet by the one predicate `Issue::is_blocked` and the transition
-        // blockers apply. Dangling ids are reported separately above rather than
-        // projected here.
         let unmet_dependencies: Vec<UnmetDependency> = enriched_deps
             .iter()
             .filter(|dep| !crate::domain::is_dependency_met(dep.state, dep.archived_from))
@@ -217,8 +203,6 @@ impl IssueShowResponse {
         }
     }
 
-    /// Mark each gate of `absent` with the run its state names, whose record
-    /// is absent.
     pub fn with_absent_runs(mut self, absent: &[(GateKey, GateRunId)]) -> Self {
         self.gates.iter_mut().for_each(|gate| {
             gate.absent_run_id = absent
@@ -282,7 +266,6 @@ pub struct IssueStatusResponse {
 }
 
 impl IssueStatusResponse {
-    /// Project a full [`IssueShowResponse`] down to the compact status shape.
     pub fn from_show(show: &IssueShowResponse) -> Self {
         Self {
             short_id: show.short_id.clone(),
@@ -323,12 +306,6 @@ pub struct GateStatusEntry {
 }
 
 impl GateStatusEntry {
-    /// Build the `{key, status}` entry for one required gate: its recorded
-    /// [`GateState`] status, or `pending` when no run or attestation exists.
-    ///
-    /// Centralizes the pending-default so the compact `gates` projection shared
-    /// by `issue status` and `issue show --summary` matches the status the full
-    /// [`GateView`] reports for the same gate.
     pub fn for_required(key: &GateKey, state: Option<&GateState>) -> Self {
         Self {
             key: key.clone(),
@@ -338,10 +315,7 @@ impl GateStatusEntry {
     }
 }
 
-/// How `update_issue` should apply a new description value.
-///
-/// `Replace` overwrites the existing description entirely (`--description` /
-/// `--description-file`). `Append` adds text to the end of whatever
+/// `Append` adds text to the end of whatever
 /// description already exists (`--append-description` /
 /// `--append-description-file`), separated by exactly one blank line; when
 /// the existing description is empty the result is just the new text, with
@@ -394,8 +368,6 @@ struct DerivedIssueDeletion {
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
 }
 
-/// Derive deletion, dependent-edge cleanup, and resulting automatic readiness
-/// transitions from one captured active graph and its declarations.
 fn derive_issue_deletion(
     declarations: &crate::repository_state::CapturedRepositoryDeclarations,
     context: &crate::repository_state::MutationContext,
@@ -510,7 +482,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> IssueOps<'_, S> {
-    /// Resolve a full issue ID or unique prefix in this repository.
     pub fn resolve_issue_id(&self, prefix: &IssueIdPrefix) -> Result<IssueId> {
         self.exec.storage.resolve_issue_id(prefix)
     }
@@ -563,6 +534,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         self.exec.storage.load_issue(&full_id)
     }
 
+    /// Only ids that resolve to a stored issue are returned.
     pub fn get_dependencies_enriched(&self, issue: &Issue) -> Vec<crate::domain::MinimalIssue> {
         issue
             .dependencies
@@ -577,9 +549,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .collect()
     }
 
-    /// Build the [`IssueShowResponse`] for one
-    /// already-loaded issue: enriched dependencies, gate runs, and the
-    /// documents every reader reports ([`DocumentOps::issue_documents`]).
     pub fn show_response(&self, issue: Issue) -> Result<crate::commands::IssueShowResponse>
     where
         S: crate::storage::RepositoryStateStore,
@@ -591,9 +560,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// The [`IssueShowResponse`](crate::commands::IssueShowResponse) of
-    /// `issue` with its enriched dependencies and latest gate runs, marking
-    /// each gate whose named run record is absent.
     fn gate_projected_response(&self, issue: Issue) -> Result<crate::commands::IssueShowResponse>
     where
         S: crate::storage::RepositoryStateStore,
@@ -609,13 +575,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         )
     }
 
-    /// Build the compact [`IssueStatusResponse`]
-    /// for one already-loaded issue.
-    ///
-    /// Loads the issue's enriched dependencies and gate runs, builds the full
-    /// [`IssueShowResponse`], and projects it
-    /// down to the compact status shape — so the projection is byte-for-byte the
-    /// same one `jit issue show`/`jit issue status` produce.
     pub fn issue_status_response(
         &self,
         issue: Issue,
@@ -628,12 +587,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         ))
     }
 
-    /// Note: This function has 9 parameters (exceeds clippy's 7-parameter guideline).
-    /// This is intentional because:
-    /// - Each parameter corresponds to a distinct CLI flag (--title, --desc, --priority, etc.)
-    /// - Grouping into a struct would obscure the 1:1 CLI mapping
-    /// - All parameters are optional (except id), making a builder pattern overkill
-    /// - The function is only called from CLI parsing, not used as a general API
     #[allow(clippy::too_many_arguments)]
     pub fn update_issue(
         &self,
@@ -644,8 +597,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         state: Option<State>,
         add_labels: Vec<String>,
         remove_labels: Vec<String>,
-        // Tri-state: `None` leaves the field unchanged; `Some(None)` clears the
-        // override back to repo-default inheritance; `Some(Some(fmt))` sets it.
         content_format: Option<Option<crate::domain::ContentFormat>>,
         issue_type: Option<String>,
         force: bool,
@@ -671,7 +622,16 @@ impl<S: IssueStore> IssueOps<'_, S> {
 
     /// [`Self::update_issue`] combined with `local` gate and assignee changes,
     /// published as one mutation: either every requested change applies or
-    /// none does. Returns the issue as persisted by the mutation.
+    /// none does.
+    ///
+    /// A gate-blocked `--state done` that *also* carries field edits must still
+    /// persist those edits (they must not be silently dropped), while not
+    /// logging a spurious `gated -> gated` state-change event.
+    /// A pure retry (no field edits) on an already-gated issue
+    /// must be a no-op for the audit log and timestamp.
+    /// Providing an edit flag whose value matches the current value (e.g.
+    /// `--title <same>`) is a semantic no-op and must not bump `updated_at` or
+    /// emit an event on a gate-blocked `--state done` retry.
     #[allow(clippy::too_many_arguments)]
     pub fn update_issue_resolved(
         &self,
@@ -682,6 +642,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
         state: Option<State>,
         add_labels: Vec<String>,
         remove_labels: Vec<String>,
+        // Tri-state: `None` leaves the field unchanged; `Some(None)` clears the
+        // override back to repo-default inheritance; `Some(Some(fmt))` sets it.
         content_format: Option<Option<crate::domain::ContentFormat>>,
         issue_type: Option<String>,
         local: IssueLocalUpdate,
@@ -721,10 +683,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// environment (`JIT_ALLOW_DELETION=1`). Reading that environment variable
     /// is left to the caller — mirroring `resolve_gate_key`'s
     /// already-resolved-input pattern — so this stays a pure decision, testable
-    /// without mutating global process state. Returns
-    /// [`DeletionNotConfirmedError`] (classified by `output::failure::classify` as
-    /// `ExitCode::InvalidArgument`, exit code 2) rather than performing the
-    /// delete when `allowed` is `false`; the resolved `id` names the refused deletion.
+    /// without mutating global process state.
     pub fn confirm_deletion_allowed(
         &self,
         id: &IssueId,
@@ -737,19 +696,11 @@ impl<S: IssueStore> IssueOps<'_, S> {
         }
     }
 
-    /// Delete the issue `requested` resolves to, once `allowed` confirms
-    /// operator intent ([`Self::confirm_deletion_allowed`]).
-    ///
-    /// Returns the deleted id and any warnings (e.g., lease warnings).
-    ///
     /// Also removes `id` from the stored dependencies of every issue that
     /// referenced it. The requested issue's lease is checked; the dependent
     /// rewrites are part of the same deletion and do not check each dependent's
     /// lease. The dependent rewrites, deletion, tombstone, and audit events
-    /// publish through one redo record. `jit dep rm` matches stored dependency
-    /// ids without resolving their targets, and `jit issue show --json` reports
-    /// ids whose target records are absent. These behaviors make externally
-    /// edited or merge-damaged repository data inspectable and repairable.
+    /// publish through one redo record.
     pub fn delete_issue(&self, requested: &IssueIdPrefix, allowed: bool) -> Result<IssueDeletion>
     where
         S: crate::storage::RepositoryStateStore,
@@ -772,8 +723,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 let config = crate::repository_state::assemble_config(&preflight.image)?;
                 (preflight.target.id, config.enforcement_mode())
             };
-            // Claims coordination is acquired before repository serialization;
-            // the target and policy are then re-resolved from the held image.
             let claims_guard = (expected_mode != crate::config::EnforcementMode::Off)
                 .then(|| claims_mutation_guard(self.exec.require_worktree_paths()?))
                 .transpose()?
@@ -855,6 +804,11 @@ impl<S: IssueStore> IssueOps<'_, S> {
         )
     }
 
+    /// REQ-01: an issue assigned to X while its dependency was still open
+    /// (leaving the issue Backlog and blocked) must be claimable by that SAME
+    /// assignee once the dependency reaches a terminal state, instead of
+    /// hard-failing with "already assigned". This is the assign-then-claim
+    /// promotion sequence container stewardship produces.
     pub fn claim_issue(
         &self,
         id: &IssueIdPrefix,
@@ -1128,9 +1082,6 @@ type = "action"
         }
     }
 
-    /// Enforcement off, plus the type vocabulary these tests assert on: an
-    /// explicit `--type` is accepted or rejected against what this
-    /// configuration declares.
     fn scenario_config() -> String {
         format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
@@ -1138,7 +1089,6 @@ type = "action"
         )
     }
 
-    /// `reason` as the label the scenario vocabulary records it under.
     fn scenario_rejection_label(reason: &str) -> String {
         let namespace = crate::test_taxonomy::test_taxonomy()
             .role_namespace(crate::domain::NamespaceRole::RejectionReason)
@@ -1146,8 +1096,6 @@ type = "action"
         format!("{namespace}:{reason}")
     }
 
-    /// A repository with leases off whose namespaces each declare the
-    /// rejection-reason role.
     fn config_declaring_rejection_reason_on(namespaces: &[&str]) -> String {
         let role = crate::domain::NamespaceRole::RejectionReason;
         namespaces
@@ -1481,7 +1429,7 @@ type = "action"
         let dependent_id = dependent.id.clone();
         crate::commands::test_helpers::seed_issue(&executor.storage, dependent);
 
-        // Assign while the dependency is still open. The issue remains Backlog
+        // The issue remains Backlog
         // (a full claim here would exit 4 on the blocked in_progress transition).
         executor
             .issues()
@@ -2821,7 +2769,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let b_id = create("B");
         add_reducing_edge(&executor, &a_id, &b_id).unwrap();
 
-        // Snapshot AFTER the add so we isolate the removal's event.
         let events_before = executor.storage.read_events().unwrap().len();
         executor.graph().remove_dependency(&a_id, &b_id).unwrap();
 
@@ -2935,7 +2882,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_delete_issue_strips_id_from_dependent_dependencies() {
-        // A depends on B. Deleting B must remove B's id from A's stored
+        // Deleting B must remove B's id from A's stored
         // `dependencies`, not just B's own file — otherwise A is left with a
         // dangling edge that corrupts the graph (jit:f847df3f).
         let storage = InMemoryStorage::new();
@@ -4178,8 +4125,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             &executor,
             crate::test_utils::fixture_issue("Reject race".into(), String::new()),
         );
-        // The declarations change after any read that precedes the mutation
-        // session and before the session captures.
         let raced = crate::commands::test_helpers::with_open_race(
             storage,
             crate::storage::MutationPoint::SessionOpen,

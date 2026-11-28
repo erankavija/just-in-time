@@ -22,8 +22,6 @@ use std::path::Path;
 pub(crate) mod test_support {
     pub const REFERENCE_PATH: &str = "docs/reference/storage-records.md";
 
-    /// The command that renders [`REFERENCE_PATH`] from these definitions, named in
-    /// the conformance test's message so a stale reference carries its own repair.
     pub const REFERENCE_GENERATOR: &str = "./scripts/generate-storage-records-reference.sh";
 }
 
@@ -34,10 +32,6 @@ pub(crate) mod test_support {
 const _: () = assert!(SHORT_ID_LENGTH >= IssueIdPrefix::MIN_ID_PREFIX_LENGTH);
 
 /// The fields of a recorded gate run: one variant per [`GateRunResult`] field.
-///
-/// [`GateRunField::as_str`] is the JSON key serde writes for the field.
-/// Conformance tests hold this list against the schema schemars derives from
-/// [`GateRunResult`], so the record and the projection cannot diverge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GateRunField {
     SchemaVersion,
@@ -64,8 +58,6 @@ pub enum GateRunField {
     EvaluationStability,
 }
 
-/// `tokens` as code spans joined into an English alternative: `a` or `b`, or
-/// `a`, `b`, or `c`.
 fn code_alternatives(tokens: &[&str]) -> String {
     let spans = tokens
         .iter()
@@ -273,10 +265,6 @@ fn record_field_rows(fields: &[RecordField]) -> String {
         .join("\n")
 }
 
-/// How a field appears in the stored JSON when it carries no value.
-///
-/// Read off the sample records this module serializes rather than declared, so it
-/// tracks the record's serde attributes instead of mirroring them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Presence {
     Always,
@@ -359,8 +347,7 @@ fn sample_timestamp() -> DateTime<Utc> {
 /// write, here an exec checker that jit ended at its timeout and that reported
 /// its interruption from a `SIGTERM` handler.
 ///
-/// The struct literal is exhaustive, so a field added to [`GateRunResult`] fails
-/// to compile until it is sampled here. The status and findings are derived the
+/// The status and findings are derived the
 /// way execution derives them, so the sample is a record jit could write.
 fn sample_gate_run() -> GateRunResult {
     let termination = Some(crate::domain::GateRunTermination::Timeout {
@@ -403,6 +390,9 @@ fn sample_gate_run() -> GateRunResult {
     }
 }
 
+/// Encoding this next to [`sample_gate_run`] is what tells the projection whether
+/// an unset field is written as `null` or left out, so no hand-kept nullability
+/// list exists to drift from the record's serde attributes.
 fn sample_gate_run_minimal() -> GateRunResult {
     GateRunResult {
         commit: None,
@@ -437,6 +427,9 @@ fn field_presence() -> Result<Vec<(GateRunField, Presence)>> {
         .collect())
 }
 
+/// Fails unless the fields a gate-run record needs to load, read off the schema
+/// derived from its serde attributes, are exactly its `always` fields; the page
+/// states that equality.
 fn ensure_load_requires_always_fields(presence: &[(GateRunField, Presence)]) -> Result<()> {
     let schema = serde_json::to_value(schemars::schema_for!(GateRunResult))?;
     let required: BTreeSet<&str> = schema["required"]
@@ -457,9 +450,7 @@ fn ensure_load_requires_always_fields(presence: &[(GateRunField, Presence)]) -> 
     Ok(())
 }
 
-/// Each line is [`serialize_event`] of an [`Event`](crate::domain::Event) plus
-/// the terminating newline the finalizer appends — so the block is an encoding
-/// of real records rather than a transcription of one. The three tags span the
+/// The three tags span the
 /// scopes an adopter has to tell apart: two issue-scoped records that name their
 /// issue, and a repository-scoped record that carries no `issue_id`.
 fn event_log_sample() -> Result<String> {
@@ -669,9 +660,6 @@ mod tests {
         );
     }
 
-    /// REQ-04 (encoding): the projected keys are the keys the record actually
-    /// writes — the same `serde_json` encoding the repository-state finalizer
-    /// persists.
     #[test]
     fn test_gate_run_fields_match_serialized_record() {
         let record = serde_json::to_value(sample_gate_run()).expect("a gate run serializes");
@@ -799,6 +787,9 @@ mod tests {
         assert!(page.contains(&format!("`{}`", documented_result_path())));
     }
 
+    /// REQ-02: the page states the event-log serialization and links the tag
+    /// catalog instead of copying it — no tag beyond the three sampled records
+    /// appears on the page (`@/inv/single-source-prose`).
     #[test]
     fn test_event_section_links_the_catalog_instead_of_copying_it() {
         let page = render_reference_markdown().expect("the reference renders");

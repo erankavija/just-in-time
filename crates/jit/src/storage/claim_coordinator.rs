@@ -69,7 +69,6 @@ impl Lease {
     /// Return whether this lease is stale at `now`: an indefinite lease whose
     /// last heartbeat is older than
     /// [`CLAIM_STALE_THRESHOLD_SECS`](crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS).
-    /// Finite leases use expiry instead and are never stale.
     pub fn is_stale(&self, now: DateTime<Utc>) -> bool {
         self.ttl_secs == 0
             && now.signed_duration_since(self.last_beat).num_seconds()
@@ -93,7 +92,6 @@ pub enum ClaimOp {
         new_expires_at: Option<DateTime<Utc>>,
         new_last_beat: DateTime<Utc>,
     },
-    /// Heartbeat for indefinite leases (updates last_beat only)
     Heartbeat {
         lease_id: LeaseId,
         new_last_beat: DateTime<Utc>,
@@ -108,13 +106,11 @@ pub enum ClaimOp {
         evicted_at: DateTime<Utc>,
         reason: String,
     },
-    /// Force evict a lease (admin operation)
     ForceEvict {
         lease_id: LeaseId,
         evicted_at: DateTime<Utc>,
         reason: String,
     },
-    /// Recovery reclaims an indefinite lease whose heartbeat lapsed
     Reclaim {
         lease_id: LeaseId,
         reclaimed_at: DateTime<Utc>,
@@ -124,7 +120,6 @@ pub enum ClaimOp {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClaimLogEntry {
-    /// Schema version for future compatibility
     pub schema_version: u32,
     /// Sequence number for total ordering
     pub seq: u64,
@@ -133,16 +128,12 @@ pub struct ClaimLogEntry {
     pub operation: ClaimOp,
 }
 
-/// Leases [`ClaimCoordinator::evict_lapsed`] removed, by cause.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LapsedLeases {
-    /// Finite leases evicted past their expiry.
     pub expired: usize,
-    /// Indefinite leases reclaimed for a stale heartbeat.
     pub reclaimed: usize,
 }
 
-/// Policy limits applied when acquiring an indefinite claim lease.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClaimAcquireLimits {
     max_indefinite_per_agent: u32,
@@ -192,7 +183,7 @@ fn read_lease_record(paths: &WorktreePaths, issue_id: &IssueId) -> Result<Option
     Ok(Some(lease))
 }
 
-/// Every lease record, ordered by issue. A record removed while the directory
+/// A record removed while the directory
 /// is read is skipped.
 fn read_lease_records(paths: &WorktreePaths) -> Result<Vec<Lease>> {
     lease_record_issues(paths)?
@@ -201,9 +192,6 @@ fn read_lease_records(paths: &WorktreePaths) -> Result<Vec<Lease>> {
         .collect()
 }
 
-/// The issues named by lease record file names, sorted, without reading any
-/// record. Names other than a lease record's, such as an interrupted
-/// operation's stage file, are skipped.
 fn lease_record_issues(paths: &WorktreePaths) -> Result<Vec<IssueId>> {
     let dir = WorktreePaths::leases_dir(&paths.shared_jit);
     let mut issues = list_control_dir(paths, &dir)
@@ -216,22 +204,17 @@ fn lease_record_issues(paths: &WorktreePaths) -> Result<Vec<IssueId>> {
 }
 
 /// One step of [`LeaseLock::apply`]'s publication, named so an interruption
-/// matrix can stop the operation at it. A point names the state before its step.
+/// matrix can stop the operation at it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum LeasePoint {
     /// The change is resolved, before the stage file of a stored lease is written.
     BeforeStage,
-    /// Before the rename or unlink that commits the lease record.
     BeforeCommit,
-    /// The record is committed, before `claims.seq` advances.
     BeforeSequence,
-    /// Before the history lines are appended.
     BeforeHistory,
-    /// The history lines are appended: the operation is complete.
     AfterHistory,
 }
 
-/// Test seam for interrupting one named step of a lease operation.
 pub(crate) trait LeaseInterruptionInjector: Send + Sync {
     fn check(&self, point: &LeasePoint) -> std::io::Result<()>;
 }
@@ -255,29 +238,19 @@ pub struct ClaimCoordinator {
     /// crash recovery) skip every sync via [`ClaimCoordinator::with_fsync`]:
     /// an fsync costs milliseconds and property tests do thousands.
     durability: Durability,
-    /// Source of "now" for lease expiry and eviction. Defaults to
-    /// [`SystemClock`] (the real system clock) in production; tests inject a
-    /// deterministic clock so TTL boundaries are exercised without real delays.
     clock: Arc<dyn Clock>,
     interruptions: Arc<dyn LeaseInterruptionInjector>,
 }
 
-/// What a [`LeaseLock::apply`] operation does to its issue's lease.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LeaseChange {
     Keep,
-    /// Store this lease: a new lease when none is current, otherwise the current
-    /// lease with a new expiry or heartbeat.
     Put(Lease),
     /// Remove the current lease, recording the reason in the claims log.
     Remove(String),
-    /// Remove the current lease as reclaimed for a stale heartbeat, recording
-    /// the reason in the claims log.
     Reclaim(String),
 }
 
-/// The held claims lock: the one sequence through which every lease changes.
-///
 /// It holds the coordination-order marker and `claims.lock` until dropped.
 /// [`load`](Self::load) and [`list`](Self::list) read lease records, expired
 /// and stale leases included; [`apply`](Self::apply) is the only writer.
@@ -315,8 +288,6 @@ impl LeaseLock {
             )
     }
 
-    /// Change the issue's lease through `op(current, now)`.
-    ///
     /// An expired lease is evicted first, so `op` sees it as absent. The
     /// eviction and the change are published to the issue's lease record and
     /// appended to the claims log in one write before this returns, even when
@@ -520,8 +491,6 @@ impl ClaimCoordinator {
         }
     }
 
-    /// Check every [`LeasePoint`] of this coordinator's lease operations
-    /// against `injector`.
     #[cfg(test)]
     pub(crate) fn with_interruptions(
         mut self,
@@ -590,10 +559,6 @@ impl ClaimCoordinator {
         })
     }
 
-    /// Acquire a claim and run `repository_sync` with the resulting lease under
-    /// the held [`LeaseLock`], in the mandatory order coordinator → (repository
-    /// session: bootstrap → repository → events).
-    ///
     /// This is the sole claim path that mutates repository-owned issue/event
     /// state. The caller's own lease on the issue (same agent and worktree) is a
     /// convergent retry: it is returned unchanged, even when stale, and no second
@@ -703,11 +668,6 @@ impl ClaimCoordinator {
 
     /// Refresh `last_beat` on the caller's lease on `issue_id` without
     /// changing its expiry.
-    ///
-    /// # Errors
-    ///
-    /// The issue has no unexpired lease, or another agent owns it. An expired
-    /// lease's eviction is persisted before the error.
     pub fn heartbeat(&self, issue_id: &IssueId) -> Result<Lease> {
         self.change_own_lease(issue_id, |current, now| Lease {
             last_beat: now,
@@ -715,6 +675,9 @@ impl ClaimCoordinator {
         })
     }
 
+    /// # Errors
+    ///
+    /// The issue has no unexpired lease, or another agent owns it.
     fn change_own_lease(
         &self,
         issue_id: &IssueId,
@@ -827,11 +790,6 @@ impl ClaimCoordinator {
 
     /// Renew the caller's lease on `issue_id`: a finite lease expires
     /// `extension_secs` from now, an indefinite one gets a heartbeat.
-    ///
-    /// # Errors
-    ///
-    /// The issue has no unexpired lease, or another agent owns it. An expired
-    /// lease's eviction is persisted before the error.
     pub fn renew_lease(&self, issue_id: &IssueId, extension_secs: u64) -> Result<Lease> {
         self.change_own_lease(issue_id, |current, now| match current.ttl_secs {
             0 => Lease {
@@ -846,8 +804,7 @@ impl ClaimCoordinator {
     }
 
     /// Remove, whoever owns it, the lease on the issue among the stored lease
-    /// records that `issue` names (admin operation), and return it. The issue
-    /// store is not consulted, so a lease on a deleted issue stays evictable.
+    /// records that `issue` names (admin operation), and return it.
     ///
     /// # Errors
     ///
@@ -909,16 +866,6 @@ fn acquire_claim_when_reached(
     }
 }
 
-/// The claimants contending for one coordinator's claims lock, and what they
-/// have achieved against it.
-///
-/// Shared between the threads of one test so each can see the others making
-/// progress. The [`Contenders`](super::contention_probe::Contenders) record
-/// beneath it holds both halves: which claimants have had a wait for the lock
-/// expire, so a test can establish that contention happened rather than assume
-/// a schedule produced it, and how many the coordinator has decided about. A
-/// claimant that dies without an answer stops contributing progress — which is
-/// what it should look like to everyone waiting behind it.
 #[cfg(test)]
 #[derive(Debug, Default)]
 struct Claimants {
@@ -931,8 +878,6 @@ impl Claimants {
         Arc::new(Self::default())
     }
 
-    /// How many callers the coordinator has decided about, granted and refused
-    /// alike: each entered the critical section and left it.
     fn answered_count(&self) -> usize {
         self.contention.admitted_count()
     }
@@ -1012,6 +957,8 @@ mod tests {
         leases
     }
 
+    /// Every file under the control plane outside `locks/`, by path, with its
+    /// bytes.
     fn control_plane_files(coordinator: &ClaimCoordinator) -> Vec<(std::path::PathBuf, Vec<u8>)> {
         fn walk(dir: &Path, files: &mut Vec<(std::path::PathBuf, Vec<u8>)>) {
             for entry in fs::read_dir(dir).unwrap() {
@@ -1127,16 +1074,8 @@ mod tests {
         coordinator
     }
 
-    /// Shorter than any critical section, so a caller that meets the claims lock
-    /// held is refused it.
     const EXPIRING_LOCK_WAIT: StdDuration = StdDuration::from_millis(1);
 
-    /// Takes the coordinator's claims lock, so every claimant that asks for it
-    /// while the returned guard lives is refused it.
-    ///
-    /// Nothing else holds the lock when a test calls this, so the take needs no
-    /// wait at all and an occupied lock is a defect in the test rather than
-    /// contention to sit out.
     fn hold_claims_lock(temp_dir: &TempDir) -> crate::storage::lock::LockGuard {
         let lock_path = temp_dir.path().join(".git/jit/locks/claims.lock");
         fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
@@ -1593,6 +1532,7 @@ mod tests {
         fs::write(&seq_path, "41").unwrap();
         clock.set(base + Duration::seconds(2));
 
+        // Evicting the expired lease and acquiring anew log two records.
         acquire(&coordinator, &issue_id, 600, ClaimAcquireLimits::new(1, 1));
 
         let seqs = fs::read_to_string(temp_dir.path().join(".git/jit/claims.jsonl"))
@@ -1650,7 +1590,6 @@ mod tests {
         assert_eq!(evictions, 1, "an expired lease is evicted exactly once");
     }
 
-    /// A coordinator for another agent over the same control plane and clock.
     fn coordinator_for(
         temp_dir: &TempDir,
         agent: &str,
@@ -2282,7 +2221,6 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let (coordinator, _clock, expired, stale) = lease_lock_fixture(&temp_dir);
         let shared_jit = &coordinator.paths.shared_jit;
-        // The log does not decode, so reading it fails the operation.
         fs::write(shared_jit.join("claims.jsonl"), "not a claim record\n").unwrap();
 
         let mut lock = coordinator.lock().unwrap();

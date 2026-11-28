@@ -7,24 +7,11 @@ use crate::declarations::rules::{
 use crate::domain::LabelNamespaces;
 use std::collections::{HashMap, HashSet};
 
-/// Pattern requiring a lowercase-kebab namespace, a colon, and a non-empty
-/// value in each complete label.
-///
-/// The value class admits two forms: an unqualified/qualified-link value
-/// (`[a-zA-Z0-9][a-zA-Z0-9._/-]*`), whose `/` lets a QUALIFIED link reference
-/// value `<short-id>/<self-id>` be authored as a label, and an `@`-prefixed
-/// address value: `@` optionally
-/// followed by a project name, then at least two `/`-delimited path segments
-/// (e.g. `@myproject/gate/cargo-ci`).
-///
 const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})$";
 
-/// Build the fixed default [`RuleSet`] from a repository's namespace registry
-/// and declared type hierarchy.
-///
-/// [`default_ruleset`] emits EXACTLY, each carrying `origin = "default"` (a rule
-/// `name` is a colon-free slug; `:` stays reserved for the label
-/// `namespace:value` separator):
+/// Rule names are stable, colon-free slugs; every rule carries `origin =
+/// Some("default")` marking its provenance (`:` stays reserved for the label
+/// `namespace:value` separator).
 ///
 /// 1. `label-format` — `severity = error`, `enforce = true`, ALWAYS. The
 ///    canonical `namespace:value` whole-label format; blocks the write and fails
@@ -39,23 +26,8 @@ const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9.
 ///    UNIQUE namespace (sorted). At most one label per unique namespace; blocks
 ///    the write and fails `jit validate`.
 ///
-/// Every member is therefore derived from a declaration: a repository whose
-/// `config.toml` declares neither `[namespaces]` nor `[type_hierarchy]` receives
-/// the label grammar alone.
-///
-/// They are serialized into `rules.toml` under
-/// those names and are user-editable there.
-///
 /// This is a pure function of
 /// its input: no I/O, deterministic, and total.
-///
-/// This module produces the FIXED default rule set that `jit init` serializes
-/// into that file, that the captured declaration parse builds IN MEMORY when
-/// no `rules.toml` exists yet (no disk write on the read path),
-/// and that [`reconcile_default_rules_with_config`] reconciles a scaffolded
-/// file's default rules against the current registry at load — so a default
-/// rule's assertion and the family's membership follow `config.toml`. Schema
-/// files expose generated schemas to external consumers.
 pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
     let mut rules: Vec<Rule> = Vec::new();
 
@@ -74,7 +46,7 @@ pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
 
     if !namespaces.namespaces.is_empty() {
         let mut registered: Vec<&str> = namespaces.namespaces.keys().map(|s| s.as_str()).collect();
-        registered.sort(); // deterministic alternation order (namespaces is a HashMap)
+        registered.sort();
         rules.push(json_schema_rule(
             "namespace-registry",
             "Every label's namespace must be declared in the namespace \
@@ -87,6 +59,9 @@ pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
         ));
     }
 
+    // Emitted only for a NON-EMPTY declared hierarchy: with none declared the
+    // enum would be empty, and a repository that declared no type names receives
+    // no rule enumerating them.
     let declares_hierarchy = !namespaces.declared_type_hierarchy().is_empty();
     if declares_hierarchy {
         rules.push(json_schema_rule(
@@ -193,37 +168,22 @@ fn checked_default_ruleset<'a>(
     Ok(derived)
 }
 
-/// The default-family file-membership delta between the rules currently
-/// authored on disk (`loaded`, i.e. `.jit/rules.toml` as parsed by
-/// the production rules loader — NOT the
-/// in-memory-reconciled set [`reconcile_default_rules_with_config`] produces)
-/// and the CURRENT `namespaces` registry.
-///
-/// Every default rule except the label grammar comes from a namespace or type
-/// declaration. The registry rule and uniqueness rows use `[namespaces]`; the
-/// type enumeration and hierarchy graph warnings use `[type_hierarchy]`.
-///
-/// The in-memory effective ruleset is built by
-/// [`reconcile_default_rules_with_config`]. This diff identifies the serialized
+/// This diff identifies the serialized
 /// rows needed to keep `rules.toml` and its schema projections aligned with the
 /// declarations used to resolve `@/rule/<name>` items.
+///
+/// - A rule [`default_ruleset`] emits for `namespaces` with no counterpart is
+///   in `to_add`.
+/// - An `origin = "default"` row absent from [`default_ruleset`] is in `to_drop`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DefaultRuleMembershipDiff {
-    /// `origin = "default"` rules, in [`default_ruleset`]'s emission order, that
-    /// the current registry generates and `loaded` lacks.
     pub to_add: Vec<Rule>,
-    /// Names of `loaded`'s `origin = "default"` rows not derived from the
-    /// current registry.
     pub to_drop: Vec<String>,
 }
 
-/// The membership decision needs only each rule's identity, so a custom rule
-/// with an invalid assertion does not prevent `rules.toml` from reflecting the
-/// current declarations.
-///
-/// Mirrors [`reconcile_default_rules_with_config`]'s matching rules:
-///
-/// - A custom rule sharing a derived name is a configuration error.
+/// Compute the [`DefaultRuleMembershipDiff`] between the `(name, origin)`
+/// identities of the rules authored in `rules.toml` and `namespaces` (the
+/// current registry).
 ///
 /// Pure: no I/O, deterministic; `to_add` and `to_drop` are sorted by rule name.
 pub(crate) fn default_rule_membership_diff_from_identities(
@@ -263,22 +223,13 @@ pub(crate) fn default_rule_membership_diff_from_identities(
 /// The stable schema file name the `type-hierarchy-known` rule (`origin =
 /// "default"`) references once serialized to `.jit/rules.toml` (the sanitized
 /// `<origin>:<name>` identity + `.json`, matching `serialize`'s
-/// schema-stem derivation). This file is a write-through projection: the rule
-/// derives its enum from `[type_hierarchy]` in memory at load
-/// (`with_default_assertions_from_config`), so the file tracks config for
-/// external consumers but never decides validation.
+/// schema-stem derivation).
 pub const TYPE_HIERARCHY_SCHEMA_FILE: &str = "default-type-hierarchy-known.json";
 
 /// Build the JSON Schema backing the `type-hierarchy-known` rule from a
 /// repo's namespace registry: an allowed-VALUES enum over the `type` namespace
 /// whose members are the configured hierarchy `types` keys (sorted for
 /// deterministic output).
-///
-/// This is the SINGLE source for that schema's shape, shared by
-/// [`default_ruleset`] (used for both in-memory evaluation and the projection
-/// `serialize` writes), so the baked
-/// `.jit/schemas/default-type-hierarchy-known.json` projection matches the schema
-/// used for validation. Pure: no I/O, deterministic.
 pub fn type_hierarchy_known_schema(namespaces: &LabelNamespaces) -> serde_json::Value {
     let mut hierarchy_types: Vec<String> =
         namespaces.declared_type_hierarchy().into_keys().collect();
@@ -336,8 +287,6 @@ fn json_schema_rule(
     }
 }
 
-/// Schema requiring every `raw_labels` entry to match `regex` as a complete
-/// `namespace:value` label.
 fn raw_labels_pattern_schema(regex: &str) -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -350,15 +299,9 @@ fn raw_labels_pattern_schema(regex: &str) -> serde_json::Value {
     })
 }
 
-/// Schema requiring every `raw_labels` entry to use a namespace in
-/// `registered`.
-///
-/// Each label is `namespace:value`; the schema requires the whole string to match
-/// `^(ns1|ns2|...):` for one of the registered namespaces (anchored, with the
-/// alternatives regex-escaped). A label with no registered prefix fails.
 fn registered_namespace_schema(registered: &[&str]) -> serde_json::Value {
     // An empty registry means NOTHING is registered: every namespaced label is
-    // unknown. Express that as a pattern that no `namespace:` prefix can match.
+    // unknown.
     let alternation = if registered.is_empty() {
         // `(?!)` is not portable; use an impossible alternative instead.
         "\\b\\B".to_string()
@@ -381,7 +324,6 @@ fn registered_namespace_schema(registered: &[&str]) -> serde_json::Value {
     })
 }
 
-/// Schema requiring each value in `labels.<namespace>` to belong to `values`.
 fn namespace_values_schema(namespace: &str, values: &[String]) -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -399,8 +341,7 @@ fn namespace_values_schema(namespace: &str, values: &[String]) -> serde_json::Va
     })
 }
 
-/// Escape regex metacharacters in a literal namespace name so it can be embedded
-/// safely in an alternation. Namespace names are validated lowercase identifiers,
+/// Namespace names are validated lowercase identifiers,
 /// but escaping keeps the schema correct even if that ever loosens.
 fn regex_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -630,9 +571,6 @@ mod tests {
         assert!(good.findings().is_empty());
     }
 
-    /// Build a loaded default-origin `namespace-registry` rule whose baked schema
-    /// is `stale_registry` (simulating an on-disk projection that predates a
-    /// registry edit).
     fn stale_namespace_registry_rule(stale_registry: &[&str]) -> Rule {
         Rule {
             name: "namespace-registry".to_string(),
@@ -650,8 +588,6 @@ mod tests {
         }
     }
 
-    /// A custom (non-default) json-schema rule, standing in for a repo-authored or
-    /// bracket rule that must survive reconciliation verbatim.
     fn custom_json_rule(name: &str) -> Rule {
         Rule {
             name: name.to_string(),
@@ -819,7 +755,6 @@ mod tests {
             assert: Assertion::JsonSchema(SchemaSource {
                 reference: TYPE_HIERARCHY_SCHEMA_FILE.to_string(),
                 path: std::path::PathBuf::from(TYPE_HIERARCHY_SCHEMA_FILE),
-                // A stale enum that knows only the default hierarchy.
                 schema: type_hierarchy_known_schema(&registry(vec![])),
             }),
             scope: RuleScope::Local,

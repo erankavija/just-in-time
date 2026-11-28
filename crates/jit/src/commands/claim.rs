@@ -1,5 +1,4 @@
 //! Claim coordination command implementations.
-//! Provides CLI interface to the lease-based claim coordination system.
 
 use super::CommandExecutor;
 use crate::domain::identity::{IssueId, IssueIdPrefix, LeaseId};
@@ -18,6 +17,7 @@ use std::path::Path;
 
 /// Read the selected checkout's branch, requiring Git and a committed HEAD.
 fn claim_branch(checkout: Option<GitCheckout>) -> Result<String> {
+    // Claims require git (`@/charter/D-4`).
     let checkout =
         checkout.ok_or_else(|| RequiresGitError::new(GitRequirementGap::NoRepository))?;
     match checkout.head() {
@@ -41,15 +41,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
-    /// Acquires an exclusive lease on an issue for the specified agent.
-    ///
-    /// # Returns
-    ///
-    /// The acquired lease id paired with any non-fatal [`StorageWarning`]s observed
-    /// while loading the worktree identity (e.g. a relocation). The caller's output
-    /// layer decides how to render the warnings; this function never writes to
-    /// stderr itself.
-    ///
     /// # Errors
     ///
     /// Returns an error if the issue cannot be loaded, or if the lease
@@ -75,7 +66,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
 
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
-        // Resolve agent ID using proper priority: CLI flag > JIT_AGENT_ID > ~/.config/jit/agent.toml > error
         let agent = resolve_agent_id(agent_id.map(|s| s.to_string()))?;
 
         let coord_config = crate::storage::configuration_store::load_configuration(
@@ -95,10 +85,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
 
         coordinator.init()?;
 
-        // Acquire the lease AND synchronize the repository-side issue/event state
-        // under one held coordinator lock, in the mandatory order coordinator ->
-        // bootstrap -> repository -> events. The coordinator receives the CANONICAL
-        // full id (never the raw user spelling).
         let worktree_root = paths.worktree_root.clone();
         let data_root = storage.root().to_path_buf();
         let (lease, ()) = coordinator.acquire_claim_synchronized(
@@ -136,11 +122,6 @@ fn claim_capture_spec(full_id: &IssueId) -> Result<crate::repository_state::Capt
 
 /// Publish the repository-side issue assignment and claim event through one
 /// mutation session.
-///
-/// Invoked under the held coordinator lock, so the guard order is coordinator ->
-/// bootstrap -> repository -> events. The captured assignee alone decides: an
-/// issue already assigned to `agent` publishes nothing; any other publishes the
-/// assignment and its `IssueClaimed` (`@/inv/event-log`).
 fn synchronize_claim_repository_state<S>(
     storage: &S,
     worktree_root: &Path,
@@ -179,18 +160,6 @@ where
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Sends a heartbeat for the caller's lease on `issue_id` to prevent
-    /// staleness.
-    ///
-    /// # Returns
-    ///
-    /// Any non-fatal [`StorageWarning`]s observed while loading the worktree
-    /// identity (e.g. a relocation), for the caller's output layer to render.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the selected worktree's branch cannot be resolved or the
-    /// heartbeat cannot be recorded (e.g. the issue has no active lease).
     pub fn heartbeat(&self, issue_id: &IssueId) -> Result<(Lease, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
         use crate::agent_config::resolve_agent_id;
@@ -240,18 +209,14 @@ fn sanitize_actor(name: Option<&str>) -> Option<String> {
         .map(|id| format!("human:{}", id))
 }
 
-/// Resolve the acting identity for an owner-bypass release.
-///
 /// Prefers the configured agent id (`JIT_AGENT_ID` > `~/.config/jit/agent.toml`,
 /// already validated), falling back to the selected checkout's git `user.name`
-/// (sanitized via [`sanitize_actor`]). The returned assignee is valid and can
-/// be used by the `ClaimCoordinator` and recorded in the eviction audit trail.
+/// (sanitized via [`sanitize_actor`]).
 ///
 /// # Errors
 ///
 /// Returns an error (see [`crate::errors::no_acting_identity`]) when neither a
-/// configured agent id nor a git `user.name` is available. A release must be
-/// attributable, so no placeholder identity is invented.
+/// configured agent id nor a git `user.name` is available.
 pub(super) fn resolve_release_actor(paths: &WorktreePaths) -> Result<crate::domain::Assignee> {
     use crate::agent_config::resolve_agent_id;
 
@@ -301,8 +266,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
         // Resolve the acting identity for the audit trail BEFORE evicting anything,
-        // so a release never happens without an attributable actor. This is
-        // independent of lease ownership: any identified actor may release by issue id.
+        // so a release never happens without an attributable actor.
         let actor = resolve_actor(paths)
             .context("Cannot release lease without an attributable acting identity")?;
 
@@ -324,7 +288,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         let mut lock = coordinator.lock()?;
         let lease = lock.load(&full_id)?.ok_or_else(no_active_lease)?;
         let reason = format!("released by {} via claim release", actor);
-        // An expired lease is evicted as expired, and the release then fails.
         lock.apply(&full_id, |current, _| match current {
             Some(current) if current.lease_id == lease.lease_id => Ok(LeaseChange::Remove(reason)),
             _ => Err(no_active_lease()),
@@ -341,20 +304,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Renews the caller's lease on `issue_id`, extending its expiry time by
-    /// `extension_secs`.
-    ///
-    /// # Returns
-    ///
-    /// The renewed lease with updated expiry time, paired with any non-fatal
-    /// [`StorageWarning`]s observed while loading the worktree identity (e.g. a
-    /// relocation), for the caller's output layer to render. This function never
-    /// writes to stderr itself.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the selected worktree's branch cannot be resolved or the
-    /// lease cannot be renewed (e.g. the issue has no active lease).
     pub fn renew(
         &self,
         issue_id: &IssueId,
@@ -383,14 +332,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Shows unexpired leases matching `issue` and `agent_id`, stale ones
-    /// marked; with neither filter, the current agent's. Takes no lock and
-    /// writes nothing.
-    ///
-    /// # Errors
-    ///
-    /// The selected worktree is not a git checkout with a commit, or the leases
-    /// cannot be read.
+    // Default to the current agent when no filter is given.
     pub fn status(
         &self,
         issue: Option<&IssueIdPrefix>,
@@ -399,7 +341,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         let paths = self.exec.require_worktree_paths()?;
         use crate::agent_config::resolve_agent_id;
 
-        // Claims require git (`@/charter/D-4`).
         claim_branch(paths.write_checkout())?;
 
         let filter_agent = match (issue, agent_id) {
@@ -443,13 +384,6 @@ fn unexpired_leases(
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Lists unexpired leases across all agents and worktrees, stale ones
-    /// marked. Takes no lock and writes nothing.
-    ///
-    /// # Errors
-    ///
-    /// The selected worktree is not a git checkout with a commit, or the leases
-    /// cannot be read.
     pub fn list(&self) -> Result<Vec<ListedLease>> {
         let paths = self.exec.require_worktree_paths()?;
         claim_branch(paths.write_checkout())?;
@@ -458,21 +392,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Force-evicts the lease on the issue among the stored lease records that
-    /// `issue` names (admin operation), recording `reason` in the audit trail.
-    /// The issue store is not consulted, so a lease on a deleted issue stays
-    /// evictable.
-    ///
-    /// # Returns
-    ///
-    /// The evicted lease and any non-fatal [`StorageWarning`]s observed while loading the worktree
-    /// identity (e.g. a relocation), for the caller's output layer to render. This
-    /// function never writes to stderr itself.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the selected worktree's branch cannot be resolved or the
-    /// lease cannot be evicted.
     pub fn force_evict(
         &self,
         issue: &IssueIdPrefix,
@@ -539,11 +458,6 @@ pub enum RecoverySkipReason {
     RequiresGit,
 }
 
-/// Run recovery for claims, worktree identity, locks, and leases.
-///
-/// This phase intentionally requires git. The caller must keep it separate
-/// from git-independent recovery so derived-state repair remains available in
-/// repositories that do not use git.
 fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> Result<()> {
     use crate::storage::lock_cleanup;
 
@@ -569,8 +483,6 @@ fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> R
     report.expired_leases_evicted = lapsed.expired;
     report.stale_leases_reclaimed = lapsed.reclaimed;
 
-    // 3. Remove interrupted control-file publications' stage files; lease
-    // records, `claims.seq` and identities are not `*.tmp` files.
     match crate::storage::temp_cleanup::cleanup_control_temp_files(
         paths,
         crate::runtime_defaults::TEMP_CLEANUP_THRESHOLD_SECS,
@@ -584,8 +496,7 @@ fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> R
     Ok(())
 }
 
-/// Remove orphaned `*.tmp` files under `root` past the cleanup threshold,
-/// counting them in `report`. Best-effort: a failure is surfaced as a warning
+/// Best-effort: a failure is surfaced as a warning
 /// rather than aborting recovery.
 fn sweep_temp_files(root: &std::path::Path, report: &mut RecoveryReport) {
     match crate::storage::temp_cleanup::cleanup_orphaned_temp_files(
@@ -600,17 +511,6 @@ fn sweep_temp_files(root: &std::path::Path, report: &mut RecoveryReport) {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
-    /// Run the repair routines of `jit recover`.
-    ///
-    /// Like every mutating command, `jit recover` applies a leftover redo record
-    /// when its session opens, before this runs. The routines, in sequence:
-    /// - Repairs declaration-derived state through the `jit validate --fix` path
-    /// - With claims coordination: clears the stale metadata of claim locks no
-    ///   process holds, keeping each lock file, evicts expired leases, reclaims
-    ///   indefinite leases whose heartbeat is stale, and removes interrupted
-    ///   lease operations' stage files; without Git, skips these with a warning
-    /// - Removes orphaned `*.tmp` files under `.jit/` (older than 1 hour)
-    ///
     /// Safe to run at any time: it removes only provably stale data and never
     /// the pending redo record.
     pub fn recover(&self) -> Result<RecoveryReport> {
@@ -622,12 +522,10 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
             ..RecoveryReport::default()
         };
 
-        // Derived-state drift is repaired before anything that depends on git.
         // The git-dependent phase below aborts in a repository whose HEAD does not
         // resolve, and repairing afterwards would leave that repository's drift
         // untouched — a core capability made conditional on git history, against
-        // `@/charter/D-4`. Repairing first keeps the repair unconditional while
-        // preserving the git phase's own failure.
+        // `@/charter/D-4`.
         let layout =
             crate::storage::discover_repository_layout(&paths.worktree_root, &paths.local_jit)?;
         if layout
@@ -661,8 +559,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
 mod tests {
     use super::*;
     use crate::storage::claim_coordinator::Lease;
-    // Test helpers below load identity with explicit paths and don't surface
-    // warnings; the production paths use the `_with_warnings` variant instead.
     use crate::storage::worktree_identity::load_or_create_worktree_identity;
 
     use crate::storage::{ClaimCoordinator, FileLocker, JsonFileStorage};
@@ -756,9 +652,6 @@ mod tests {
 
     #[test]
     fn test_no_acting_identity_error_is_actionable() {
-        // The mapping `sanitize_actor(None) -> Err(no_acting_identity())` used by
-        // resolve_release_actor must surface a clear, actionable error so a
-        // release is never attributed to a fabricated identity.
         let err: Result<String> = sanitize_actor(None)
             .ok_or_else(|| anyhow::anyhow!("{}", crate::errors::no_acting_identity()));
         assert!(err.is_err());
@@ -826,8 +719,6 @@ mod tests {
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:owner")?;
         execute_claim_release_by_issue_test(&temp, &storage, &issue_id, "agent:auditor")?;
 
-        // The eviction is recorded in the append-only claims log with the actor
-        // embedded in the reason.
         let claims_log = temp.path().join(".git/jit/claims.jsonl");
         let content = fs::read_to_string(&claims_log)?;
         assert!(
@@ -1155,7 +1046,6 @@ mod tests {
         let renewed = execute_claim_renew_test(&temp, &issue_id, 1200, "agent:test")?;
 
         assert_eq!(renewed.lease_id, lease_id);
-        // Note: ttl_secs stays the same (original 600), but expires_at is extended by extension_secs
         assert_eq!(renewed.ttl_secs, 600);
         assert!(renewed.expires_at.unwrap() > original.expires_at.unwrap());
 
@@ -1166,7 +1056,6 @@ mod tests {
     fn test_claim_renew_fails_for_nonexistent_lease() -> Result<()> {
         let (temp, _storage) = setup_test_repo()?;
 
-        // Initialize control plane
         let control_plane = temp.path().join(".git/jit");
         fs::create_dir_all(control_plane.join("locks"))?;
 
@@ -1523,7 +1412,6 @@ mod tests {
         assert!(result.is_ok());
         let leases = result.unwrap();
 
-        // Note: TTL=0 means indefinite, not expired. Both should be in list.
         assert_eq!(leases.len(), 2);
 
         Ok(())
@@ -1644,7 +1532,6 @@ mod tests {
     fn test_force_evict_fails_for_nonexistent_lease() -> Result<()> {
         let (temp, _storage) = setup_test_repo()?;
 
-        // Initialize control plane
         let control_plane = temp.path().join(".git/jit");
         fs::create_dir_all(control_plane.join("locks"))?;
 
@@ -1765,8 +1652,6 @@ mod tests {
         let lease_id = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:worker")?;
         assert!(!lease_id.as_str().is_empty());
 
-        // Issue is assigned with a stamped claimed_at, and exactly one claim event
-        // was appended in the same publication (@/inv/event-log).
         let issue = storage.load_issue(&issue_id)?;
         assert_eq!(
             issue.assignee.as_ref().map(|a| a.to_string()),
@@ -1839,9 +1724,6 @@ mod tests {
         Ok(())
     }
 
-    /// A repository's accumulated history does not decide whether an issue can
-    /// be claimed: the claim capture charges no ceiling the log can outgrow, so
-    /// a log past 16 MiB claims and appends exactly one event
     /// (@/inv/event-log).
     #[test]
     fn test_claim_acquire_synchronized_succeeds_over_an_event_log_past_the_former_ceiling(
@@ -1930,8 +1812,6 @@ mod tests {
         ensure_git_checkout(&temp)?;
         let paths = create_test_paths(&temp);
 
-        // Hold a repository mutation session, THEN attempt to coordinate: reverse
-        // acquisition is rejected before any coordinator lock is taken.
         let layout = discover_repository_layout(&paths.worktree_root, storage.root()).unwrap();
         let _session = storage.open_mutation_session(layout).unwrap();
         let result = executor.with_worktree_paths(paths).claims().acquire(
@@ -1974,8 +1854,6 @@ mod tests {
         let issue_before = storage.load_issue(&issue_id)?;
         let events_before = storage.read_events()?;
 
-        // Coordinator-only operations (heartbeat, renew, force-evict/release) never
-        // open a repository session, so they cannot mutate the issue or event log.
         let paths = create_test_paths(&temp);
         let identity = load_or_create_worktree_identity(&paths, "test-branch")?;
         let coordinator = ClaimCoordinator::new(

@@ -31,7 +31,6 @@ pub enum FileMode {
     Executable,
 }
 
-/// Exact identity of captured content or an occupant.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EntryIdentity {
     /// Boundary-acquired no-follow object identity.
@@ -105,8 +104,6 @@ impl EntryIdentity {
     }
 }
 
-/// Exact bytes paired with the content identity derived from them.
-///
 /// The identity is derived from the bytes on first use, so it can never
 /// disagree with them and a capture nobody asks the identity of never hashes
 /// its bytes. It serializes as its identity alone.
@@ -118,7 +115,6 @@ pub struct CapturedBytes {
 }
 
 impl CapturedBytes {
-    /// `bytes` under the boundary-provided `object` identity.
     pub fn new(object: impl Into<String>, bytes: Vec<u8>) -> Result<Self, CaptureError> {
         let object = object.into();
         EntryIdentity::validate_object(&object)?;
@@ -154,9 +150,6 @@ impl Serialize for CapturedBytes {
 }
 
 /// Bytes at the end of a file a [`ReadMode::Tail`] capture keeps at least.
-///
-/// A byte window rather than the last complete line: the event log can end in an
-/// uncommitted, unterminated line, so its end is not a line boundary.
 pub const EVENT_LOG_TAIL_WINDOW: u64 = 4096;
 
 /// A file's exact length with its last `min(length, window)` bytes, reaching
@@ -208,8 +201,6 @@ impl EventLogTail {
         Ok(tail)
     }
 
-    /// A boundary reading of a file `length` bytes long ending in `tail`.
-    ///
     /// # Errors
     ///
     /// [`CaptureError::InvalidTail`] unless `tail` holds the last
@@ -245,11 +236,9 @@ impl EventLogTail {
     }
 }
 
-/// One exact captured path state, including typed absence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum RepositoryEntry {
     Absent,
-    /// An ordinary file and its exact bytes.
     File {
         content: CapturedBytes,
         mode: FileMode,
@@ -263,7 +252,6 @@ pub enum RepositoryEntry {
         tail: EventLogTail,
         mode: FileMode,
     },
-    /// An ordinary file read as its kind alone ([`ReadMode::Kind`]).
     FileKind {
         mode: FileMode,
     },
@@ -276,6 +264,7 @@ pub enum RepositoryEntry {
     /// An occupant unsafe for semantic mutation.
     Unsupported {
         identity: EntryIdentity,
+        /// Stable diagnostic.
         reason: String,
         mode: FileMode,
     },
@@ -298,11 +287,8 @@ impl RepositoryEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepositoryTargetKind {
-    /// An ordinary file with readable bytes.
     File,
-    /// A directory navigation target.
     Directory,
-    /// No target exists at the named version.
     Missing,
     /// A present target which is not an ordinary file or directory.
     Unsupported,
@@ -348,13 +334,10 @@ impl DirectoryListing {
     }
 }
 
-/// Origin class for immutable pinned-document evidence.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PinnedSourceClass {
-    /// A Git object database entry.
     GitObject,
-    /// Git was unavailable at the boundary.
     GitUnavailable,
 }
 
@@ -366,23 +349,17 @@ pub struct PinnedDocumentEvidence {
     /// Requested repository-relative path.
     requested_path: String,
     source: PinnedSourceClass,
-    /// Semantic kind of the target at the requested revision.
     target_kind: RepositoryTargetKind,
-    /// Canonical commit OID when available.
     commit_oid: Option<String>,
-    /// Git object OID when the target is present.
     object_oid: Option<String>,
-    /// Exact object/content identity, including SHA-256 and byte size.
     identity: Option<EntryIdentity>,
     /// Exact bytes when present; serialization carries `identity` alone.
     #[serde(skip_serializing)]
     bytes: Option<Vec<u8>>,
-    /// Stable absence/unavailable reason.
     unavailable_reason: Option<String>,
 }
 
 impl PinnedDocumentEvidence {
-    /// Construct and validate boundary evidence for one pinned request.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         requested_revision: impl Into<String>,
@@ -446,7 +423,7 @@ impl PinnedDocumentEvidence {
         self.unavailable_reason.as_deref()
     }
 
-    /// Require that this evidence answers `request`. The payload needs no
+    /// The payload needs no
     /// revalidation: [`new`](Self::new) is the only constructor and validates it.
     fn ensure_request(&self, request: &(String, String)) -> Result<(), CaptureError> {
         if (&self.requested_revision, &self.requested_path) != (&request.0, &request.1) {
@@ -474,7 +451,6 @@ impl PinnedDocumentEvidence {
             (RepositoryTargetKind::File, Some(identity), Some(bytes), None) => {
                 identity.validate_bytes(bytes)?
             }
-            // A kind-only request's file carries no bytes to identify.
             (RepositoryTargetKind::File, None, None, None) => {}
             (
                 RepositoryTargetKind::Directory | RepositoryTargetKind::Unsupported,
@@ -516,9 +492,7 @@ impl PinnedDocumentEvidence {
 /// A declared path is not growth: it is one thing the caller decided to read,
 /// and the number of them is bounded by whatever the caller derives its
 /// declaration from — for the one declaration that arrives from outside the
-/// repository, the profile package model's own file-count and byte bounds. A
-/// budget here would restate that bound as a number this type cannot derive,
-/// which is how a capture came to refuse a package the model accepts.
+/// repository, the profile package model's own file-count and byte bounds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct CaptureBudget {
     pub max_listings: usize,
@@ -531,34 +505,24 @@ pub struct CaptureBudget {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMode {
     Whole,
-    /// The exact length and the last [`EVENT_LOG_TAIL_WINDOW`] bytes, reaching
-    /// back to the final line's start, as an [`EventLogTail`] that determines
-    /// the committed length where an event append is positioned.
     Tail,
     /// The target's kind alone: a working-tree file captures as
     /// [`RepositoryEntry::FileKind`], and pinned file evidence carries no bytes.
     Kind,
 }
 
-/// Normalized capture request: exact paths with their read modes, listings,
-/// and evidence requests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CaptureSpec {
     paths: BTreeSet<VirtualPath>,
-    /// The paths read as [`ReadMode::Tail`].
     tails: BTreeSet<VirtualPath>,
-    /// The paths read as [`ReadMode::Kind`]; every other path is read whole.
     kinds: BTreeSet<VirtualPath>,
     listings: BTreeSet<VirtualPath>,
     pinned: BTreeSet<(String, String)>,
-    /// The pinned requests read as [`ReadMode::Kind`]; every other is read whole.
     pinned_kinds: BTreeSet<(String, String)>,
     budget: CaptureBudget,
 }
 
 impl CaptureSpec {
-    /// Request `paths` whole, within `budget`; the event log requires
-    /// [`discover_tail`](Self::discover_tail).
     pub fn new(
         paths: impl IntoIterator<Item = VirtualPath>,
         budget: CaptureBudget,
@@ -629,7 +593,6 @@ impl CaptureSpec {
         Ok(())
     }
 
-    /// Require a complete non-recursive listing.
     pub fn discover_listing(&mut self, path: VirtualPath) -> Result<(), CaptureError> {
         self.discover_listings([path])
     }
@@ -765,7 +728,6 @@ impl CaptureSpec {
     }
 }
 
-/// Reads an earlier capture made, keyed as in a [`RepositoryImage`].
 #[derive(Debug, Default)]
 pub(crate) struct CapturedAnswers {
     pub(crate) entries: BTreeMap<VirtualPath, RepositoryEntry>,
@@ -798,11 +760,8 @@ struct ImageData {
     pinned: BTreeMap<(String, String), PinnedDocumentEvidence>,
 }
 
-/// Complete immutable repository image consumed by pure producers.
-///
 /// Clones share the captured data and the token. Equality compares the
 /// captured data only; a session recognises its own image by `ImageToken`.
-/// Declaration parses come from the memo of the command that captured the image.
 #[derive(Clone)]
 pub struct RepositoryImage {
     data: Arc<ImageData>,
@@ -956,6 +915,7 @@ impl RepositoryImage {
         self.token
     }
 
+    /// Whether both images hold the same captured data allocation.
     pub fn shares_data_with(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.data, &other.data)
     }
@@ -972,7 +932,6 @@ impl RepositoryImage {
         &self.data.entries
     }
 
-    /// Every complete directory listing in canonical order.
     pub fn directory_listings(&self) -> &BTreeMap<VirtualPath, DirectoryListing> {
         &self.data.listings
     }
@@ -1039,8 +998,6 @@ impl RepositoryImage {
         &self.data.pinned
     }
 
-    /// What this image read that `spec` requests the same way, for a capture
-    /// of `spec` to keep rather than read again.
     pub(crate) fn into_answers(self, spec: &CaptureSpec) -> CapturedAnswers {
         let ImageData {
             spec: read,
@@ -1157,10 +1114,8 @@ fn captured_byte_count(
         .fold(0, u64::saturating_add)
 }
 
-/// Stable ownership identity for a target claim.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct TargetClaim {
-    /// Canonical target.
     target: VirtualPath,
     /// Stable producer/owner identity.
     owner: String,
@@ -1190,20 +1145,13 @@ impl TargetClaim {
     }
 }
 
-/// Exact expected preimage for a delta action.
-///
-/// A later publication boundary verifies this
-/// preimage against the live occupant before applying the action.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum ExpectedPreimage {
-    /// Path must remain absent.
     Absent,
-    /// An ordinary file with exact identity and mode.
     File {
         identity: EntryIdentity,
         mode: FileMode,
     },
-    /// An ordinary file with exact length, tail, and mode.
     FileTail {
         tail: EventLogTail,
         mode: FileMode,
@@ -1217,15 +1165,11 @@ pub enum ExpectedPreimage {
         identity: EntryIdentity,
         mode: FileMode,
     },
-    /// A symbolic link with exact payload, never followed.
     Symlink {
-        /// Exact link identity.
         identity: EntryIdentity,
-        /// Exact link payload.
         target: Vec<u8>,
         mode: FileMode,
     },
-    /// An occupant unsafe for semantic mutation.
     Unsupported {
         identity: EntryIdentity,
         reason: String,
@@ -1267,7 +1211,6 @@ impl ExpectedPreimage {
         }
     }
 
-    /// Exact identity when the preimage expects an occupant read whole.
     pub fn identity(&self) -> Option<&EntryIdentity> {
         match self {
             Self::Absent | Self::FileTail { .. } | Self::FileKind { .. } => None,
@@ -1310,7 +1253,6 @@ pub enum RepositoryAction {
         path: VirtualPath,
         owner: RepositoryActionOwner,
         expected: ExpectedPreimage,
-        /// Exact bytes to publish; serialization carries their digest.
         #[serde(serialize_with = "serialize_content_digest")]
         bytes: Vec<u8>,
         mode: FileMode,
@@ -1327,8 +1269,6 @@ pub enum RepositoryAction {
         owner: RepositoryActionOwner,
         expected: ExpectedPreimage,
     },
-    /// Write `bytes` into the event log at `offset`, the committed length its
-    /// capture read.
     AppendEvents {
         owner: RepositoryActionOwner,
         expected: ExpectedPreimage,
@@ -1412,7 +1352,6 @@ impl RepositoryAction {
         }
     }
 
-    /// Canonical target path.
     pub fn path(&self) -> &VirtualPath {
         match self {
             Self::CreateDirectory { path, .. }
@@ -1433,7 +1372,6 @@ impl RepositoryAction {
         }
     }
 
-    /// Exact preimage required immediately before publication.
     pub fn expected(&self) -> &ExpectedPreimage {
         match self {
             Self::CreateDirectory { expected, .. }
@@ -1477,16 +1415,6 @@ impl RepositoryDelta {
     /// would silently mutate the other, breaking virtual-to-physical injectivity;
     /// canonical-path uniqueness alone does not catch it, since two distinct paths
     /// (across roots, or within one root) can name one inode.
-    ///
-    /// Pure: it compares only identities already captured at the boundary (the
-    /// no-follow object identity — `dev:ino`), never touching the filesystem.
-    /// Equal captured identities mean one inode, so a distinct file with
-    /// identical content — a distinct inode, distinct object —
-    /// is correctly not flagged. An `Absent` preimage carries no identity and thus
-    /// cannot collide: two not-yet-created targets cannot share physical storage.
-    /// A hard link introduced only after capture is a distinct, second-layer
-    /// concern: it changes a captured identity and is rejected by the held-session
-    /// pre-commit write-set check as a retryable conflict.
     fn reject_physical_aliases(actions: &[RepositoryAction]) -> Result<(), DeltaError> {
         let mut by_identity: BTreeMap<&EntryIdentity, &VirtualPath> = BTreeMap::new();
         for action in actions {
@@ -1506,8 +1434,6 @@ impl RepositoryDelta {
         &self.actions
     }
 
-    /// The actions replacing, changing or removing a file: everything but
-    /// directory creation and the event-log append, which keeps every prior line.
     pub(crate) fn file_writes(&self) -> impl Iterator<Item = &RepositoryAction> {
         self.actions.iter().filter(|action| {
             !matches!(
@@ -1923,7 +1849,6 @@ mod tests {
         let read_whole = payload.len();
         let content = CapturedBytes::new("index", payload).unwrap();
         let tail = EventLogTail::of_bytes(&log);
-        // A tail's read-back to its final line's start counts like any read.
         let cases = [
             (
                 VirtualPath::INDEX,
@@ -2132,8 +2057,6 @@ mod tests {
         ));
     }
 
-    /// Requesting a listing is what a caller is bounded on, and the refusal
-    /// arrives at declaration time rather than after the reads it would drive.
     #[test]
     fn test_capture_spec_refuses_more_listings_than_the_budget_admits() {
         let budget = CaptureBudget {
@@ -2388,8 +2311,6 @@ mod tests {
                 }
             };
 
-        // A file hard-linked into both roots captures ONE physical identity at two
-        // canonical paths; the cross-root pair is rejected.
         assert!(matches!(
             RepositoryDelta::new(
                 &layout(),
@@ -2409,9 +2330,6 @@ mod tests {
             Err(DeltaError::PhysicalAlias { .. })
         ));
 
-        // Two distinct canonical paths in ONE root can also name one inode; the
-        // same-root case is reachable (path uniqueness does not preclude a hard
-        // link) and is equally rejected.
         assert!(matches!(
             RepositoryDelta::new(
                 &layout(),
@@ -2431,7 +2349,6 @@ mod tests {
             Err(DeltaError::PhysicalAlias { .. })
         ));
 
-        // Distinct physical identities (distinct inodes) pass even across roots.
         let other = EntryIdentity::for_bytes("42:200", b"distinct").unwrap();
         assert!(RepositoryDelta::new(
             &layout(),
@@ -2450,7 +2367,6 @@ mod tests {
         )
         .is_ok());
 
-        // Absent preimages carry no physical identity and never collide.
         assert!(RepositoryDelta::new(
             &layout(),
             vec![

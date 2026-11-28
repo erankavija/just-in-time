@@ -17,20 +17,13 @@ use std::collections::HashMap;
 
 const MAX_PROMPT_FILE_SIZE: u64 = 100_000;
 
-/// Where an evaluation is allowed to obtain its verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerdictSource {
-    /// Take the verdict of a prior run of this gate whose declared inputs
-    /// digest to the same value, executing the checker only when no such run
-    /// exists. A gate declaring no inputs has nothing to match, so it executes.
     ReuseUnchangedInputs,
     /// Execute the checker, whatever any prior run recorded.
     Execute,
 }
 
-/// Build the record for a verdict taken from `source` rather than derived by
-/// executing a checker.
-///
 /// The verdict, the command behind it, and the checker's structured findings
 /// come from the run that produced them; the timing is this record's own, and
 /// no exit code is claimed, because no process ran here. The raw report text
@@ -80,16 +73,13 @@ pub(super) struct PrecheckExecution {
 struct CapturedGateExecution<'a> {
     run_id: &'a GateRunId,
     image: &'a crate::repository_state::RepositoryImage,
-    /// The configuration assembled from `image`.
     config: &'a crate::config::JitConfig,
     issue: &'a Issue,
     issues: &'a crate::domain::queries::IndexedIssues,
     gate: &'a crate::declarations::GateDefinition,
     runs: &'a [GateRunResult],
-    /// The issue's documents as the evidence capture resolved them from `image`.
     documents: &'a [crate::domain::issue_documents::ListedDocument],
     prompt: Option<&'a str>,
-    /// The validation reports of `image` its built-in checkers share.
     validation: &'a SharedValidation,
 }
 
@@ -109,9 +99,7 @@ pub(super) struct SharedValidation {
     validation_issues: Vec<Issue>,
     history: Option<super::validate::RepositoryHistory>,
     records: Option<crate::validation::DecodedRecords>,
-    /// The registry the caller resolved from the image, when it did.
     gates: Option<crate::declarations::GateRegistry>,
-    /// The image's index and gate registry, read by both validations.
     inputs: std::sync::OnceLock<crate::validation::ImageInputs>,
     captured: std::sync::OnceLock<
         std::result::Result<crate::validation::ValidationReport, std::sync::Arc<anyhow::Error>>,
@@ -138,10 +126,6 @@ impl SharedValidation {
         self
     }
 
-    /// The [`ReportInputs`](crate::validation::ReportInputs) of `issues`'
-    /// captured evidence and document links beside `history`, gate run records
-    /// judged under `residence`; whole-repository judgement (with `history`)
-    /// also judges the image's gate presets.
     fn evidence_inputs(
         &self,
         captured: &crate::validation::CapturedValidation<'_>,
@@ -180,8 +164,6 @@ impl SharedValidation {
         })
     }
 
-    /// Reports over a batch's image, whose issue records are `records`, and
-    /// whose whole-repository judgement reads `history`.
     pub(super) fn new(
         history: Option<super::validate::RepositoryHistory>,
         records: Option<crate::validation::DecodedRecords>,
@@ -375,8 +357,6 @@ pub(super) struct EvidenceComparison<'i> {
 }
 
 impl<'i> EvidenceComparison<'i> {
-    /// A comparison against `image`, whose planned issues' documents discovery
-    /// derived into `documents`.
     pub(super) fn new(
         image: &'i crate::repository_state::RepositoryImage,
         documents: &'i DiscoveredDocuments,
@@ -392,7 +372,6 @@ impl<'i> EvidenceComparison<'i> {
         self.image
     }
 
-    /// `issue`'s documents as discovery derived them from the image, if it did.
     pub(super) fn documents(
         &self,
         issue: &Issue,
@@ -425,8 +404,6 @@ impl GateEvidence {
         self.repository.is_some()
     }
 
-    /// Whether `comparison`'s image holds this evidence unchanged, compared
-    /// over the entries and pinned documents its capture spec requests.
     pub(super) fn matches(&self, comparison: &EvidenceComparison<'_>) -> Result<bool> {
         Ok(inputs_match(&self.inputs, &self.pinned, comparison.image)?
             && self.repository.as_ref().map_or(Ok(true), |repository| {
@@ -435,9 +412,6 @@ impl GateEvidence {
     }
 }
 
-/// [`GateEvidence`] with the prompt each automatic gate passes its checker,
-/// the issue's latest run of each gate a checker reads as history, and the
-/// documents resolved from the image for an exec checker.
 pub(super) struct CapturedGateEvidence {
     pub(super) evidence: GateEvidence,
     pub(super) documents: Vec<crate::domain::issue_documents::ListedDocument>,
@@ -477,7 +451,6 @@ impl DiscoveredDocuments {
         self.sets.push((issue.clone(), documents));
     }
 
-    /// `issue`'s document set derived from `image`, when discovery derived one.
     pub(super) fn of(
         &self,
         image: &crate::repository_state::RepositoryImage,
@@ -498,10 +471,7 @@ struct BoundGateEvaluation {
     issue: Issue,
     registry: crate::declarations::GateRegistry,
     gate: crate::declarations::GateDefinition,
-    /// The document inputs discovery selected from `image`.
     documents: DiscoveredDocuments,
-    /// The issue records `image` holds, decoded once by the validation base a
-    /// built-in checker judges; `None` when no base was decoded.
     records: Option<crate::validation::DecodedRecords>,
 }
 
@@ -579,9 +549,7 @@ fn checker_needs_validation_image(checker: &crate::declarations::GateChecker) ->
 /// Add to `spec` what evaluating `gates` on `issue` reads from `image` beside
 /// its base: the dependency records a non-broad gate reads, an exec checker's
 /// documents and prompt file, the runs a history-consuming checker reads, and
-/// the history repository validation judges. `issues` holds the image's issues
-/// and `config` its configuration. The documents derived from `image` are
-/// recorded in `documents`.
+/// the history repository validation judges.
 pub(super) fn discover_gate_inputs(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
@@ -750,10 +718,7 @@ pub(super) fn gate_state_from_run(result: &GateRunResult) -> GateState {
     }
 }
 
-/// Select and sanitize `gate_key`'s run among `runs`, which hold at most one
-/// latest run per gate, before it enters checker context.
-///
-/// Stored results are never mutated. Structured findings replace verbose stdout;
+/// Structured findings replace verbose stdout;
 /// a plain-text checker's run, which has no findings, keeps its stdout. Stderr is
 /// always diagnostic noise and is removed from the context copy.
 fn compact_run_history_for_context(
@@ -834,8 +799,6 @@ fn captured_reusable_gate_run(
     })))
 }
 
-/// Read the run each required gate's state on `issue` names from `image`.
-///
 /// A named record that is absent, or that does not record that gate's run on
 /// `issue`, contributes no result; its path is still an input.
 fn captured_gate_runs(
@@ -895,8 +858,6 @@ pub(super) fn captured_gate_evidence(
     )
 }
 
-/// [`captured_gate_evidence`] whose repository-wide part, when a gate is
-/// broad, is `repository`'s, captured from `image` on first use.
 pub(super) fn captured_gate_evidence_sharing(
     image: &crate::repository_state::RepositoryImage,
     issue: &Issue,
@@ -1025,8 +986,6 @@ pub(super) fn captured_gate_evidence_sharing(
     })
 }
 
-/// Remove the gate currently being evaluated from the issue's gate projections.
-///
 /// Its recorded status necessarily predates the in-flight evaluation and is not
 /// current evidence. The gate definition identifies the active gate, while its
 /// compact prior result remains available through `run_history`.
@@ -1060,9 +1019,6 @@ fn gate_findings_from_rule_report(
         .collect()
 }
 
-/// The gate findings `selection` admits from `report`, and whether they fail the
-/// gate.
-///
 /// A structural failure judging the repository wrong is a verdict, reported beside
 /// the findings. A selection error, an unloadable rule set, and any other
 /// structural failure are faults the checker cannot judge through, so they return
@@ -1215,11 +1171,6 @@ impl<S: IssueStore> GateOps<'_, S> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// Capture the resolved issue and the inputs `gate_key` evaluates, with
-    /// the configuration, issue, gate registry and gate the capture resolved.
-    ///
-    /// The declarations come from the image's own declaration files; an
-    /// unloadable rules source is left for a checker that reads rules to judge.
     fn capture_gate_evaluation_image(
         &self,
         session: &mut (dyn crate::storage::RepositoryMutationSession + '_),
@@ -1331,10 +1282,6 @@ impl<S: IssueStore> GateOps<'_, S> {
     /// gate definition, prompt, run history) and passes it to the checker
     /// process via a temp file.
     ///
-    /// The checker executes at most once per invocation. Its verdict is recorded against the
-    /// image captured before the checker started; if the repository changes while it runs, the
-    /// record reports that drift.
-    ///
     /// Equivalent to [`check_gate_with`](Self::check_gate_with) under
     /// [`VerdictSource::ReuseUnchangedInputs`]: a gate declaring inputs whose
     /// digest a prior run of that gate already recorded takes that run's
@@ -1347,13 +1294,9 @@ impl<S: IssueStore> GateOps<'_, S> {
             .map(|(result, _)| result)
     }
 
-    /// Check a single gate, choosing whether a recorded verdict may stand in
-    /// for executing the checker.
-    ///
     /// See [`check_gate`](Self::check_gate) for what an evaluation does;
     /// `source` governs only whether reuse is considered.
-    /// [`VerdictSource::Execute`] runs the checker whatever any prior run
-    /// recorded, which is what an explicit re-run request asks for. The checker still executes
+    /// The checker still executes
     /// at most once during this invocation: publication races retry the cheap record operation
     /// without re-running it. The verdict is recorded against the image captured before the
     /// checker started, with any post-run input drift reported on the record.
@@ -1443,8 +1386,6 @@ impl<S: IssueStore> GateOps<'_, S> {
             ..
         } = &bound;
         let target_id = &issue.id;
-        // Digest the declared inputs BEFORE the checker runs: the value must name the content
-        // the verdict was derived over, not what the checker left behind.
         let digest = self.exec.declared_inputs_digest(gate)?;
         let reused = match (source, digest.as_ref()) {
             (VerdictSource::ReuseUnchangedInputs, Some(digest)) => {
@@ -1571,8 +1512,6 @@ impl<S: IssueStore> GateOps<'_, S> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// Digest the repository files `gate` declares its checker reads.
-    ///
     /// The digest is bound to the gate's own declaration
     /// ([`GateDefinition::verdict_declaration`](crate::declarations::GateDefinition::verdict_declaration)),
     /// so an edit to the checker yields a different digest over identical
@@ -1610,8 +1549,6 @@ impl<S: IssueStore> CommandExecutor<S> {
         .map(Some)
     }
 
-    /// Execute a built-in checker against one exact repository image,
-    /// selecting its findings from `validation`'s reports of that image.
     fn execute_builtin_checker_with_repository_view(
         &self,
         subject: GateRunSubject<'_>,
@@ -1643,8 +1580,6 @@ impl<S: IssueStore> CommandExecutor<S> {
             GateChecker::ReviewPlaceholder => "builtin:review_placeholder",
             GateChecker::Exec { .. } => unreachable!("exec checker is dispatched separately"),
         };
-        // An `Err` is a fault: the checker could not judge the repository.
-        // An `Ok` carries a verdict on the content.
         let links = |issues| self.documents().document_link_findings(issues);
         let select_over_image = |selection: Selection| {
             selected_gate_findings(
@@ -1691,8 +1626,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         };
 
         // Stable ids make findings useful as data regardless of the configured
-        // gate key. Preserve explicit ids used for configuration/integrity
-        // failures and number ordinary rule findings in evaluation order.
+        // gate key.
         for (index, finding) in findings.iter_mut().enumerate() {
             if finding.id.is_empty() {
                 finding.id = format!("F{}", index + 1);
@@ -1789,7 +1723,6 @@ impl<S: IssueStore> GateOps<'_, S> {
     }
 }
 
-/// The latest run a gate state names, as its reader found it.
 #[derive(Debug)]
 pub enum NamedGateRun {
     Recorded(Box<GateRunResult>),
@@ -1816,12 +1749,9 @@ pub enum GateRunProjection {
     NeverRun(GateStatus),
 }
 
-/// Each gate's latest run on one issue, from
-/// [`GateOps::get_last_gate_runs_for_issue`], in gate order.
 #[derive(Debug, Default)]
 pub struct LatestGateRuns {
     pub recorded: Vec<GateRunResult>,
-    /// Each gate whose state names a run whose record is absent, with that run.
     pub absent: Vec<(GateKey, GateRunId)>,
     /// Each gate with no latest run: its state names none, or names another
     /// gate's run.
@@ -2229,8 +2159,6 @@ mod tests {
         .unwrap()
     }
 
-    /// The image and history an evaluation of `issue_id`'s repository
-    /// validation gate captures in one session.
     fn repository_validation_inputs<S: IssueStore + crate::storage::RepositoryStateStore>(
         executor: &CommandExecutor<S>,
         issue_id: &IssueId,
@@ -2885,8 +2813,7 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
 
     /// REQ-04 (jit:7ca9a0dd): the evaluation publishes the gate run, the issue's
     /// gate status, and the event as one coupled plan before it returns, so a
-    /// caller that sees success can read all three. A path that reported success
-    /// ahead of any one of them would fail here.
+    /// caller that sees success can read all three.
     #[test]
     fn test_check_gate_publishes_run_status_and_event_before_returning() {
         let executor = setup();
@@ -3305,9 +3232,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_ne!(after_remove.inputs_digest, after_add.inputs_digest);
     }
 
-    /// Restoring an input set a checker has already been run over reuses that
-    /// run: the digest identifies content, not the sequence of edits that
-    /// produced it.
     #[test]
     fn test_check_gate_reuses_after_declared_inputs_return_to_a_verified_state() {
         let fixture = ReuseFixture::workspace_check();
@@ -3326,7 +3250,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(restored.origin.source_run(), Some(&original.run_id));
     }
 
-    /// Reuse reads only the verdict record for its key and the run it names.
     #[test]
     fn test_check_gate_reuses_while_every_other_run_and_verdict_record_is_unparseable() {
         let fixture = ReuseFixture::workspace_check();
@@ -3515,8 +3438,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
-    /// A run that errored reached no verdict about the inputs, so it is never
-    /// reused: the next evaluation executes the checker again.
     #[test]
     fn test_check_gate_never_reuses_a_run_that_errored() {
         // Exit 127 is the shell's "command not found": a runner error, not a
@@ -4296,8 +4217,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 history: None,
             },
         );
-        // The repository checker judges its evaluation's capture, which adds
-        // the history `jit validate` reads to the same unchanged repository.
         let whole = executor.validation().validate_repository_report().unwrap();
         assert_eq!(whole.rule_report(), validate.rule_report());
         let (repository_image, history) = repository_validation_inputs(
@@ -4704,10 +4623,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .any(|run| run.gate_key == "tests".parse().unwrap() && run.origin.is_executed()));
     }
 
-    /// Runs publish in an order their start times do not follow: automated run A
-    /// starts first and publishes after a later-started B, and attestation A
-    /// retries its publication after a concurrent attestation B. The latest-run
-    /// view must select what readiness reflects, the last publication.
     #[test]
     fn test_get_last_gate_runs_for_issue_follows_publication_order_across_run_kinds() {
         use crate::commands::test_helpers::{memory_executor, with_open_race, SessionRaceAction};
@@ -5956,9 +5871,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         )
     }
 
-    /// The pass that clears the last unpassed gate of an `InProgress` or
-    /// `Gated` issue completes it as a `done` request does: the same states
-    /// and the same completion events, after the pass's own.
     #[test]
     fn test_pass_gate_last_unpassed_auto_gate_completes_issue_as_requested_completion_does() {
         [State::InProgress, State::Gated]
@@ -5994,9 +5906,6 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             });
     }
 
-    /// An enforcing `done` rule that blocks the completion of an `InProgress`
-    /// issue is reported, records the block, and leaves the pass recorded and
-    /// the issue `InProgress`.
     #[test]
     fn test_pass_gate_last_unpassed_gate_blocked_by_enforcing_rule_leaves_issue_in_progress() {
         let storage = InMemoryStorage::new();
@@ -7136,7 +7045,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .add_gate(&issue_id, &"test-gate".parse().unwrap())
             .unwrap();
 
-        // Link a document via the same accessor `jit doc add` uses.
         executor
             .documents()
             .add_document_reference(
@@ -7164,8 +7072,6 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_check_gate_empty_documents_yields_empty_json_array() {
-        // REQ-01 empty case: an issue with no linked documents still gets
-        // JIT_ISSUE_DOCS set, to an empty JSON array (never absent/unset).
         let executor = setup();
 
         let mut registry = executor.captured_declarations().unwrap().gates().clone();

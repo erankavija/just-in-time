@@ -7,13 +7,6 @@ use crate::domain::queries::IssueIndex;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use thiserror::Error;
 
-/// Issues reference each other through symbolic `key`s in [`depends_on`], which
-/// are resolved to created issue ids only after all issues exist. The `type`
-/// field is applied as a `type:<t>` label; when omitted, the project's configured
-/// default type is used (the same convenience `create_issue` applies).
-///
-/// [`depends_on`]: BatchIssueDef::depends_on
-///
 /// ```rust
 /// use jit::commands::BatchIssueDef;
 ///
@@ -39,26 +32,19 @@ use thiserror::Error;
 /// assert!(minimal.r#type.is_none());
 /// assert!(minimal.depends_on.is_empty());
 /// ```
-/// The type also *serializes* so it doubles as the output shape of `jit graph
-/// export --format batch`: the export is the exact array batch creation
-/// consumes, giving schema symmetry (the batch-create inverse). Defaultable
-/// fields are skipped when empty so a serialized def re-parses identically to a
-/// hand-written one.
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct BatchIssueDef {
-    /// Symbolic key, unique within the file. Other entries reference it via
-    /// `depends_on`.
+    /// Symbolic key, unique within the file.
     pub key: String,
-    /// Issue title (required).
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Issue type, applied as a `type:<t>` label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#type: Option<String>,
-    /// Priority. Defaults to `normal`.
+    /// Defaults to `normal`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priority: Option<Priority>,
-    /// Additional labels in `namespace:value` format.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
     /// Quality gate keys to require; each must exist in the gate registry.
@@ -75,12 +61,9 @@ pub struct BatchIssueDef {
     pub planning: Option<serde_json::Value>,
 }
 
-/// A single pre-validation problem, attributed to the offending entry/entries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BatchValidationProblem {
-    /// A `key` value appears on more than one entry.
     DuplicateKey { key: String },
-    /// An entry's `depends_on` names a key not defined anywhere in the file.
     UnknownDependency { key: String, missing: String },
     /// An entry's coverage-credit label references (`{<key>.short_id}`) a key
     /// not defined anywhere in the file.
@@ -89,11 +72,9 @@ pub enum BatchValidationProblem {
         label: String,
         missing: String,
     },
-    /// The symbolic `depends_on` graph contains a cycle (the keys forming it).
     Cycle { keys: Vec<String> },
     /// An entry's type is not a known type in the project's type hierarchy.
     UnknownType { key: String, value: String },
-    /// An entry requires a gate key absent from the gate registry.
     UnknownGate { key: String, gate: GateKey },
     /// An entry's FINAL issue shape would be rejected by the same write-time
     /// validation [`create_issue`](crate::commands::IssueOps::create_issue)
@@ -144,9 +125,8 @@ impl std::fmt::Display for BatchValidationProblem {
 }
 
 /// Pre-validation failed: ZERO issues were created.
-///
 /// Carries EVERY offending entry discovered (validation collects all problems
-/// rather than stopping at the first). Maps to exit code 2 (`InvalidArgument`).
+/// rather than stopping at the first).
 #[derive(Debug, Clone, Error)]
 pub struct BatchValidationError {
     /// Every pre-validation problem found, in discovery order.
@@ -176,10 +156,9 @@ pub struct BatchSkippedEdge {
     pub reason: String,
 }
 
-/// Successful outcome of a batch create: the symbolic `key` to created issue id
-/// map, in input order.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct BatchCreateOutcome {
+    /// `{key: full_id}` pairs in the order the entries appeared in the file.
     pub key_to_id: Vec<(String, IssueId)>,
     pub skipped: Vec<BatchSkippedEdge>,
 }
@@ -229,23 +208,9 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Create a batch of issues with symbolic dependency wiring from declarative
-    /// definitions.
-    ///
     /// Runs FULL pre-validation (duplicate/unknown keys, unknown `depends_on`
     /// references, cycle detection over the symbolic graph, type/label/gate
-    /// validity) BEFORE any write. On any validation failure it
-    /// returns a [`BatchValidationError`] enumerating every offender and creates
-    /// ZERO issues. On success it finalizes every issue and dependency edge into
-    /// one recoverable delta, returning the `{key: id}` map. Edges are written
-    /// through the derivation `jit dep add` uses, so a stated edge another path
-    /// implies is left unwritten and reported in
-    /// [`skipped`](BatchCreateOutcome::skipped).
-    ///
-    /// - **Publication is atomic.** Each draft carries the id the mutation context
-    ///   derived for its entry, its dependencies resolved to those ids, and its
-    ///   derived readiness; the finalizer publishes issues and audit events in one
-    ///   recoverable repository delta.
+    /// validity) BEFORE any write.
     pub fn batch_create_from_json(&self, defs: Vec<BatchIssueDef>) -> Result<BatchCreateOutcome>
     where
         S: crate::storage::RepositoryStateStore,
@@ -312,11 +277,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         )
     }
 
-    /// Plan a batch: collect EVERY pre-validation problem (does not stop at the
-    /// first; empty when the whole batch is valid) together with the drafts and
-    /// skipped edges of the one edge derivation.
-    ///
-    /// Reads the gate registry and config (type hierarchy) once for the batch.
     /// Each entry is validated as the issue with its position's id in `ids`.
     fn plan_batch_from_declarations(
         defs: &[BatchIssueDef],
@@ -326,6 +286,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     ) -> Result<BatchPlan> {
         let mut problems = Vec::new();
 
+        // 1. Duplicate keys (each duplicated key reported once).
         let mut seen: HashSet<&str> = HashSet::new();
         let mut reported_dup: HashSet<&str> = HashSet::new();
         for def in defs {
@@ -338,9 +299,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
 
         let defined: HashSet<&str> = defs.iter().map(|d| d.key.as_str()).collect();
 
-        // 3. Cycle detection over the symbolic graph (only over edges whose
-        //    endpoints are both defined, so missing-ref problems aren't
-        //    double-reported as cycles).
         let adjacency: Vec<(&str, Vec<&str>)> = defs
             .iter()
             .map(|def| {
@@ -358,10 +316,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
             }
         };
 
-        //  Each known key
-        //     resolves to its entry's short id, so write validation below sees the
-        //     final label shape. A cyclic batch is rejected, so its drafts keep
-        //     the stated edges.
         let BatchDrafts { drafts, implied } =
             Self::batch_drafts(defs, ids, declarations, issues, acyclic)?;
         for (draft, def) in drafts.iter().zip(defs) {
@@ -401,8 +355,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         let gate_registry = declarations.gates();
 
         for (def, draft) in defs.iter().zip(&drafts) {
-            // Type validity: only enforced when the project configures a type
-            // hierarchy; an empty set means any type is accepted. (The write-time
+            // (The write-time
             // `type-hierarchy-known` rule (origin = "default") only WARNS, so this
             // explicit check is what makes an unknown type a blocking
             // pre-validation error.)
@@ -424,8 +377,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
                 }
             }
 
-            // This derivation does not save; a blocking finding is returned as an
-            // error whose message we attribute to this entry's key.
             let Ok(candidate) = draft else {
                 continue;
             };
@@ -467,12 +418,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
         })
     }
 
-    /// Each entry's draft at its position's id in `ids`, or the label key
-    /// references it leaves unresolved, with the stated edges the graph implies.
-    ///
-    /// Edges go through the one dependency-add derivation over a candidate graph
-    /// of `issues` plus the drafts (skipped when the batch is not `acyclic`, which
-    /// the caller rejects). Readiness is derived over the written graph, so write
+    /// Readiness is derived over the written graph, so write
     /// validation sees the persisted shape.
     fn batch_drafts(
         defs: &[BatchIssueDef],
@@ -530,6 +476,8 @@ impl<S: IssueStore> IssueOps<'_, S> {
             .flatten()
             .for_each(|draft| candidate.replace(draft.clone()));
         let mut implied = Vec::new();
+        //     A cyclic batch is rejected, so its drafts keep
+        //     the stated edges.
         if acyclic {
             let mut events = Vec::new();
             for edge in &stated {
@@ -590,10 +538,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         Ok(BatchDrafts { drafts, implied })
     }
 
-    /// Build the `Backlog` candidate [`Issue`] for an entry as
-    /// [`create_issue`](crate::commands::IssueOps::create_issue) assembles it:
-    /// the config default `type:<t>` label applied when the entry carries no
-    /// `type:` label, and the requested priority / gates / labels.
     fn batch_candidate_issue(def: &BatchIssueDef, id: IssueId, config: &JitConfig) -> Issue {
         let mut labels: Vec<String> = def
             .r#type
@@ -622,8 +566,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
         issue
     }
 
-    /// The label namespaces in which a `{<key>.short_id}` reference resolves:
-    /// those that credit an issue-scoped item under the captured declarations.
     fn batch_credit_namespaces(
         declarations: &crate::repository_state::CapturedRepositoryDeclarations,
     ) -> Result<HashSet<String>> {
@@ -670,8 +612,6 @@ impl<S: IssueStore> IssueOps<'_, S> {
     }
 }
 
-/// An entry's draft, or the `(label, missing key)` references it leaves
-/// unresolved.
 type BatchDraft = std::result::Result<Issue, Vec<(String, String)>>;
 
 struct BatchDrafts {
@@ -833,10 +773,6 @@ mod tests {
 
     #[test]
     fn test_collect_problems_duplicate_type_label_via_write_validation() {
-        // The `type` field plus an explicit `type:*` label yields two `type:`
-        // labels, which write-time namespace-uniqueness validation rejects
-        // (`namespace-unique-type`, origin = "default"), a write-time-only
-        // violation the batch's validation report must include.
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()
@@ -848,8 +784,6 @@ mod tests {
                 ..Default::default()
             },
         );
-        // Two distinct kinds the fixture repository declares, read from the
-        // declaration it was configured from.
         let taxonomy = crate::test_taxonomy::test_taxonomy();
         let mut d = def("bad", &[]);
         d.r#type = Some(taxonomy.type_at_level(4).to_string());
@@ -883,8 +817,6 @@ mod tests {
 
     #[test]
     fn test_collect_problems_unknown_type_with_hierarchy() {
-        // The fixture repository declares a type hierarchy, so type validity
-        // is enforced against it.
         let config = format!(
             "[worktree]\nenforce_leases = \"off\"\n\n{}",
             crate::test_taxonomy::test_taxonomy().config_fragment()

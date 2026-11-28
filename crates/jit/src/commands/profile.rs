@@ -28,12 +28,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Project one run's dependency-first per-package answers onto the ordered root
-/// observations the caller made.
-///
-/// A closure member the caller did not name is reported once, before the roots.
-/// A repeated root selector observes the publication its first occurrence
-/// accounts for ([`ProfileApplyResult::observed_again`]).
 pub(super) fn selection_profile_results(
     closure: Vec<ProfileApplyResult>,
     roots: &[ProfilePackage],
@@ -111,16 +105,13 @@ pub fn parse_profile_variable_assignments(
         .collect()
 }
 
-/// A profile no package location supplies.
 #[derive(Debug, thiserror::Error)]
 #[error("Profile not found: {profile}")]
 pub struct ProfileNotFoundError {
     pub profile: ProfileId,
 }
 
-/// Failure resolving which package bytes a command reads.
-///
-/// Resolution names the route a selector addressed together with what failed.
+/// Location as the caller supplied it.
 #[derive(Debug, thiserror::Error)]
 pub enum ProfileResolutionError {
     #[error("profile package location '{location}' cannot be read: {source}")]
@@ -134,14 +125,12 @@ pub enum ProfileResolutionError {
         #[source]
         source: std::io::Error,
     },
-    /// A package whose live sources are drawn from repository content could
-    /// not be assembled for an archive.
     #[error("profile package location '{location}' cannot be captured: {source}")]
     UncapturableLocation {
         location: String,
         source: PackageCaptureError,
     },
-    /// A declared dependency could not be loaded. The declaring package is
+    /// The declaring package is
     /// named because the adopter never asked for the dependency by name.
     #[error(
         "profile '{package}' declares a dependency on profile '{dependency}', \
@@ -154,14 +143,12 @@ pub enum ProfileResolutionError {
     },
 }
 
-/// How an adopter clears [`ProfileApplyError::UncommittedTargets`].
 pub const UNCOMMITTED_TARGETS_RESOLUTION: &str =
     "commit or discard those changes and the apply can proceed";
 
 /// Profile application conflict detected before anything is published.
 #[derive(Debug, thiserror::Error)]
 pub enum ProfileApplyError {
-    /// Paths the publication would write differ from `HEAD`.
     #[error(
         "profile application would overwrite uncommitted changes in {}; {UNCOMMITTED_TARGETS_RESOLUTION}",
         .paths.join(", ")
@@ -176,7 +163,6 @@ pub enum ProfileApplyError {
     /// Final overlay produced error-severity rule findings.
     #[error("final profile application validation produced {error_count} error finding(s)")]
     FinalValidationFindings { error_count: usize },
-    /// Package targets overlap application-owned audit or scratch state.
     #[error("profile package target '{path}' is reserved for application state")]
     ReservedApplicationTarget {
         /// Conflicting repository-relative package target.
@@ -184,7 +170,6 @@ pub enum ProfileApplyError {
     },
     #[error("profile package directory '{path}' is not inside the repository worktree")]
     PackageOutsideWorktree {
-        /// Resolved package directory the bytes were read from.
         path: String,
     },
     #[error("profile package destination '{path}' already exists")]
@@ -195,9 +180,6 @@ pub enum ProfileApplyError {
 }
 
 /// Read-only command options for the package's non-secret input channels.
-///
-/// The command boundary turns these filesystem and process inputs into the
-/// pure [`VariableInputs`] value consumed by profile resolution.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProfileVariableOptions {
     /// Optional TOML file containing exactly one `[variables]` string table.
@@ -264,12 +246,6 @@ fn load_profile_variable_inputs(
 
 /// One profile selection, built once per invocation by
 /// [`ProfileOps::select_profiles`].
-///
-/// Building it reads the packages the selectors name, resolves their
-/// dependency graph through [`ResolvedProfileGraph::resolve`], validates the
-/// variable inputs against the closure's declarations, and resolves and
-/// composes every closure member. Plan, apply, diff and initialization take
-/// this value, so an invocation runs each of those stages once.
 #[derive(Clone)]
 pub struct ProfileSelection {
     roots: Vec<ProfilePackage>,
@@ -295,8 +271,6 @@ impl ProfileSelection {
             .collect()
     }
 
-    /// The semantic contributions of every member, which each input composes
-    /// its shared identities against.
     pub(super) fn contribution_context(&self) -> &[ProfileContributionClaim] {
         &self.contribution_context
     }
@@ -326,8 +300,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
-    /// Resolve every selector in occurrence order before any package is applied.
-    ///
     /// A repeated selector reads its package once.
     fn resolve_profile_selectors(&self, selectors: &[PathBuf]) -> Result<Vec<ProfilePackage>> {
         #[cfg(test)]
@@ -350,26 +322,14 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
             .collect()
     }
 
-    /// Pack the package at `package_source` into one portable archive at
-    /// `output`.
-    ///
-    /// The package directory is a worktree path resolved the way every other
-    /// path argument is. The package is captured before it is archived, so live
-    /// assets are drawn from their declared repository targets. A symbolic link, an
-    /// entry of another kind, or content the manifest does not declare is
-    /// refused before an archive exists. No resolved variable value and
+    /// No resolved variable value and
     /// nothing outside the package or its declared repository authorities
     /// reaches the archive.
     ///
     /// The output path is the caller's, and it is published no-replace through
     /// the repository export classification — into the repository
     /// through one redo record when it lands inside a repository
-    /// root, and through the shared external publisher when it does not. An
-    /// occupied output path is refused either way.
-    ///
-    /// The archive carries the package's identity digest so an add can verify
-    /// it. That is integrity: it detects a truncated or corrupted archive, and
-    /// says nothing about who produced one.
+    /// root, and through the shared external publisher when it does not.
     ///
     /// # Errors
     ///
@@ -385,6 +345,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         self.pack_profile_package_inner(invocation_dir, package_source, output, true)
     }
 
+    /// Rehearse packing a package without writing the archive.
     pub fn plan_profile_pack(
         &self,
         invocation_dir: &Path,
@@ -440,17 +401,12 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         ))
     }
 
-    /// Place the package one archive carries at `destination`.
-    ///
     /// The archive is read as hostile input: its bytes are bounded before they
     /// are held, every entry is validated as a safe relative path of an
     /// admissible kind, the extracted content is validated as a package, and
     /// its identity is recomputed and held against the digest the archive
     /// carries. Nothing is written until all of that has passed, so a refused
     /// or interrupted add leaves no partially extracted package behind.
-    ///
-    /// The destination is a worktree path and must be absent: an add publishes a package that arrived from
-    /// outside, never over one already there.
     ///
     /// # Errors
     ///
@@ -467,6 +423,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         self.add_profile_package_inner(invocation_dir, archive, destination, true)
     }
 
+    /// Rehearse adding an archive without publishing its package tree.
     pub fn plan_profile_add(
         &self,
         invocation_dir: &Path,
@@ -505,14 +462,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         }]))
     }
 
-    /// Publish one validated package tree at `destination`, answering every path
-    /// it creates.
-    ///
-    /// The destination must be absent, which is enforced against the same
-    /// captured image the plan is derived from. One that becomes occupied
-    /// afterwards is refused at apply, because the plan creates it with an absent
-    /// preimage. Unless `publish`, the plan is derived through the read driver
-    /// and only answered.
     fn publish_package_tree(
         &self,
         layout: &RepositoryLayout,
@@ -592,10 +541,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         match classify_repository_export(layout, invocation_dir, output)? {
             RepositoryExportDestination::Repository(target) => {
                 let intent = RepositoryExportIntent::new(target, archive);
-                // The export reads exactly two paths — the output path and its
-                // parent — plus that parent's listing, whatever the path's
-                // depth: it enumerates no ancestors, so nothing here scales
-                // with depth. What occupies the output path is read to decide
+                // What occupies the output path is read to decide
                 // it is occupied, and an occupant larger than a package archive
                 // may be exhausts the byte budget: that is a refusal carrying a
                 // less specific message than the occupied-path one, never a
@@ -622,10 +568,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
                     crate::storage::external_publish::preflight_external_file_noreplace(&path)?;
                     return Ok(Vec::new());
                 }
-                // Staging is not publication: the archive lands in a temporary
-                // file outside both repository roots so the shared no-replace
-                // publisher can rename it into place, and nothing at the output
-                // path is touched until that publisher commits.
                 use std::io::Write as _;
                 let mut staged = tempfile::NamedTempFile::new()?;
                 staged.write_all(&archive)?;
@@ -748,9 +690,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         self.run_profile_selection(selection, ProfileRunMode::Rehearse)
     }
 
-    /// Apply `selection`'s complete closure through one held session.
-    ///
-    /// Selector occurrence order remains a result concern only.
     pub fn apply_profiles(
         &self,
         selection: &ProfileSelection,
@@ -758,13 +697,8 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         self.run_profile_selection(selection, ProfileRunMode::Publish)
     }
 
-    /// Report what applying a selection would do to this repository, conflicts
-    /// included, without publishing any of it.
-    ///
     /// A package that is not installed is reported as readily as one that is,
-    /// so an adopter inspects a package before applying it. The report derives
-    /// from the capture the publication would, admitted as one repository
-    /// version.
+    /// so an adopter inspects a package before applying it.
     ///
     /// # Errors
     ///
@@ -846,10 +780,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         selection_profile_results(closure, &selection.roots)
     }
 
-    /// Resolve the selected packages' dependency closure, then settle every
-    /// dependency, incompatibility, and engine range claim before a caller
-    /// prepares a publication.
-    ///
     /// Only the selection's own closure is a candidate: a package this
     /// repository applied earlier takes no part unless the selection reaches it.
     fn resolve_profile_graph(&self, selected: &[ProfilePackage]) -> Result<ResolvedProfileGraph> {
@@ -917,8 +847,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         .map(drop)
     }
 
-    /// Resolve a dependency from a sibling package.
-    ///
     /// A package read from a directory states where its dependencies are by
     /// where it sits: the dependency is looked for beside it, in a directory
     /// named by the dependency's own id. A directory that is not there, or that
@@ -952,9 +880,6 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
         }
     }
 
-    /// `mode` decides what a decision that cannot be published does here. A
-    /// publication and its rehearsal refuse it, final validation included, and
-    /// the difference report alone carries it through.
     fn prepare_profile_selection(
         &self,
         session: &mut (dyn RepositoryReadSession + '_),
@@ -1271,9 +1196,6 @@ fn supplied_package(location: &Path, layout: &RepositoryLayout) -> Result<Profil
     read_supplied_package(&supplied_package_directory(location, layout)?, location)
 }
 
-/// Reuse the repository layout's canonical root classification before reading a
-/// package directory. This is deliberately the same worktree/data-root
-/// boundary used for every persisted package origin.
 fn ensure_worktree_package_directory(
     directory: &Path,
     layout: &RepositoryLayout,
@@ -1305,12 +1227,6 @@ fn is_unreadable_location(error: &anyhow::Error) -> bool {
         })
 }
 
-/// A package directory is repository material an adopter reads and commits, so
-/// the separate data root and anything outside the repository are refused —
-/// the same rule [`package_origin`] applies to the directory a package's bytes
-/// were read from, applied here to a directory the caller only named.
-/// Resolution goes through the shared export classifier, so a relative path
-/// means what the invoking shell means by it.
 fn worktree_directory(
     layout: &RepositoryLayout,
     invocation_dir: &Path,
@@ -1331,14 +1247,11 @@ fn worktree_directory(
     }
 }
 
-/// Read one archive the caller named, bounded before its bytes are held.
-///
 /// The archive is external input an adopter obtained over a channel they chose,
 /// so the path is the caller's to name and is resolved against the invocation
 /// directory like any other path argument; the worktree boundary that governs
 /// where a package may be *published* says nothing about where an archive may
-/// be read from. Nothing else is opened: no directory is searched for it, and
-/// no other location is consulted when it is absent.
+/// be read from.
 ///
 /// The read stops one byte past what a package archive may occupy, so an
 /// enormous file is refused rather than held.
@@ -1369,14 +1282,10 @@ fn read_archive_bytes(invocation_dir: &Path, archive: &Path) -> Result<Vec<u8>> 
     Ok(bytes)
 }
 
-/// The worktree-relative origin a package's own bytes came through.
-///
 /// The location is taken from the directory the package recorded while reading
 /// itself, never from a path supplied beside it. A directory that resolves
 /// outside the worktree is refused, because a report names a package by a
-/// location that does not depend on machine state. The selected data root is
-/// not a worktree location even when it nests inside one, so a package placed
-/// under it is refused by the same rule.
+/// location that does not depend on machine state.
 fn package_origin(package: &ProfilePackage, layout: &RepositoryLayout) -> Result<RootRelativePath> {
     let Some(directory) = package.directory() else {
         anyhow::bail!(
@@ -1505,8 +1414,7 @@ mod tests {
         ProfilePackage::from_directory(&root).expect("a valid package tree")
     }
 
-    /// No package this repository ships declares a dependency, so a composition
-    /// scenario is authored here rather than borrowed from one. The asset
+    /// The asset
     /// target follows the id so two authored packages publish different files
     /// and their applications are distinguishable.
     fn package_declaring(
@@ -1825,8 +1733,6 @@ mod tests {
         )
     }
 
-    /// Every target `error` refused, in the order the plan decided them.
-    ///
     /// A selection is refused as a whole and carries every target that refused
     /// it, so a test reads that set rather than the variant that carried it
     /// (`@/invariant/semantic-test-assertions`).
@@ -2341,8 +2247,6 @@ mod tests {
             );
         }
 
-        // Nothing is left out: every registry initialization writes and can hold
-        // addressable items is claimed by one of these kinds.
         let declared_sources: BTreeSet<&str> = kinds
             .values()
             .filter_map(|kind| item_kind_source(kind))
@@ -2529,11 +2433,7 @@ mod tests {
 
     #[test]
     fn test_apply_profiles_jit_dogfood_composes_what_applying_both_packages_composes() {
-        // Two bare repositories, one per route: the explicit one has both
-        // packages applied to it in turn, and the resolved one names only the
-        // workflow package and receives the default as its declared
-        // dependency. They start identical, so the configurations they end with
-        // may differ only by the route that reached them. The routes share
+        // The routes share
         // nothing, so they run concurrently, and publish unsynced: the property
         // is the composition, not crash durability.
         let (explicit, resolved) = std::thread::scope(|scope| {
@@ -3284,8 +3184,6 @@ template = true
         assert!(!config.contains("Base definition."));
     }
 
-    /// A managed region reaches publication through the same override a
-    /// declaration does.
     #[test]
     fn test_apply_profiles_publishes_the_dependents_managed_region() {
         let (temp, _) = setup_test_repo().unwrap();
@@ -3623,9 +3521,6 @@ template = true
         let (temp, _) = setup_test_repo().unwrap();
         let executor = file_executor(temp.path()).unwrap();
         let dependant = package_declaring(&temp, "vendor/workflow", "workflow", &["base"]);
-        // A directory that is there under the dependency's name and holds no
-        // readable package: passing over it would answer with bytes the adopter
-        // did not put there.
         fs::create_dir_all(temp.path().join("vendor/base")).unwrap();
         fs::write(
             temp.path().join("vendor/base/manifest.toml"),
@@ -3720,10 +3615,8 @@ template = true
         }
     }
 
-    // =======================================================================
     // jit:96268a98 — `jit profile diff` states what a selection would change
     // before anything is published.
-    // =======================================================================
 
     fn package_publishing_each(
         temp: &TempDir,
@@ -3892,12 +3785,6 @@ template = true
         assert_planned_targets_match_published(&before, &after, &report);
     }
 
-    /// The canonical identity of the label-namespace declaration named
-    /// `namespace`, which is what a report names a declaration by.
-    ///
-    /// An identity is the registry, declaration target, and local name; the
-    /// value is deliberately not part of it, so any definition of the namespace
-    /// answers with the same identity.
     fn namespace_identity(namespace: &str) -> String {
         Contribution::MapEntry {
             target: MapEntryTarget::Namespaces,

@@ -1,5 +1,4 @@
 //! JSON file-based storage implementation.
-//! Issues, the index, and events are read from a `.jit/` directory.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;
@@ -29,15 +28,10 @@ use std::thread::ThreadId;
 static NEXT_RETENTION_ID: AtomicU64 = AtomicU64::new(1);
 
 thread_local! {
-    /// Mutation sessions contain thread-scoped lock-order guards and therefore
-    /// remain on the thread that opened them. Shared storage clones carry only
-    /// the owner thread id used to reject cross-thread release/reentry.
     static RETAINED_MUTATION_SESSIONS:
         RefCell<HashMap<u64, Box<dyn RepositoryMutationSession>>> = RefCell::new(HashMap::new());
 }
 
-/// The semantic records physically present in one selected JIT data root.
-///
 /// Unlike [`IssueStore`] readers, this snapshot never consults repository
 /// history, tombstones, or another checkout's data root. Issue order is
 /// stable by physical file name; event order remains append-log order.
@@ -45,7 +39,6 @@ thread_local! {
 pub struct ExactStoreSnapshot {
     /// Every ordinary `issues/*.json` record in the selected store.
     pub issues: Vec<Issue>,
-    /// Every current-vocabulary record in the selected store's event log.
     pub events: Vec<Event>,
 }
 
@@ -170,13 +163,10 @@ enum RetainedSessionState {
     Suspended(ThreadId),
 }
 
-/// A nested external-process request encountered a suspended startup session.
 #[derive(Debug, thiserror::Error)]
 #[error("an external process is already running outside the retained mutation session")]
 pub struct RetainedSessionSuspendedError;
 
-/// Thread-bound owner of one retained startup mutation session.
-///
 /// Dropping the guard releases the session and clears its ownership metadata,
 /// including on ordinary error unwinds. It is deliberately not `Send` because
 /// the session's lock-order guard is thread-scoped.
@@ -190,7 +180,6 @@ pub struct RetainedMutationSessionGuard {
 }
 
 impl RetainedMutationSessionGuard {
-    /// Recovery completed before this retained session became available.
     pub fn recovery_report(&self) -> &RecoveryDispatchReport {
         &self.recovery_report
     }
@@ -313,7 +302,6 @@ fn merge_store_membership(
     Ok(())
 }
 
-/// Parse and validate one captured `index.json` without consulting ambient state.
 pub(crate) fn parse_repository_index(bytes: &[u8]) -> Result<Index> {
     match RepositoryIndex::parse(bytes) {
         Ok(index) => Ok(index),
@@ -351,48 +339,33 @@ pub(crate) fn validate_captured_index(
     }
 }
 
-/// File-backed repository reader and mutation-session provider.
-///
-/// This implementation stores each issue as a separate JSON file in `.jit/issues/`
-/// and events in `.jit/events.jsonl`. Publication is owned by its [`RepositoryStateStore`] implementation, which
-/// applies complete repository deltas through one redo record.
-///
-/// Typed readers retain their narrower shared
-/// locks; event-log publication takes the matching exclusive event lock only
-/// around recovery or apply.
 #[derive(Clone)]
 pub struct JsonFileStorage {
     root: PathBuf,
     locker: FileLocker,
+    /// It deliberately lives outside `.jit/`: a session over an absent data
+    /// root retains this guard while that root does not exist yet, and a lock
+    /// inode inside the root would be a different inode once it is published.
     bootstrap_lock: Arc<RepoWriteLock>,
     repo_lock: Arc<RepoWriteLock>,
     retention_id: u64,
     /// Clones use this metadata to fail cross-thread
     /// access instead of silently running outside the retained boundary.
     retained_state: Arc<Mutex<RetainedSessionState>>,
-    /// Interruption seam for the session's own moments: its open, its
-    /// pre-commit check, and the steps of its redo-record application.
     mutation_interruptions: Arc<dyn crate::storage::MutationInterruptionInjector>,
-    /// Canonical layout of the live mutation session, shared by every clone so
-    /// reentry is admitted only for the same selected roots.
     active_mutation_layout: Arc<crate::storage::repository_state_store::ActiveLayoutTracker>,
-    /// Explicit worktree/data-root authority for repository-relative readers.
     repository_layout: Arc<Mutex<Option<RepositoryLayout>>>,
     pub(crate) bootstrap_selection:
         Arc<Mutex<Option<crate::storage::repository_state_store::BootstrapSelection>>>,
     #[cfg(test)]
     issue_read_hook: Arc<Mutex<Option<IssueReadHook>>>,
-    /// Authoritative Git/non-Git classification for the selected data root.
     worktree_paths: Arc<Mutex<Option<WorktreePaths>>>,
-    /// Shared commit-keyed pinned evidence retained for the most recent capture.
     pinned_target_cache: Arc<Mutex<BTreeMap<(String, String), crate::storage::PinnedTargetRead>>>,
     /// Evidence is a pure function of the
     /// request and the Git objects it resolved to, so a later capture reuses it
     /// while the request resolves to the same commit and object, skipping the
     /// content hashing that dominates large pinned documents.
     pinned_evidence_cache: Arc<Mutex<PinnedEvidenceCache>>,
-    /// The memo of the command this store serves, shared by its configuration
-    /// observations and every image it captures.
     pub(crate) declaration_memo: Arc<crate::declarations::DeclarationMemo>,
     git: Git,
     durability: crate::storage::atomic_write::Durability,
@@ -418,8 +391,6 @@ impl JsonFileStorage {
         Self::for_command(root, Arc::default())
     }
 
-    /// Storage at `root` serving the command whose declarations parse
-    /// through `declarations`.
     pub fn for_command<P: AsRef<Path>>(
         root: P,
         declarations: Arc<crate::declarations::DeclarationMemo>,
@@ -479,8 +450,6 @@ impl JsonFileStorage {
         storage
     }
 
-    /// Storage whose mutation sessions publish without syncing, for a test
-    /// whose subject is what a publication writes rather than crash durability.
     #[cfg(feature = "test-support")]
     #[doc(hidden)]
     pub fn unsynced<P: AsRef<Path>>(root: P) -> Self {
@@ -552,7 +521,6 @@ impl JsonFileStorage {
         answers
     }
 
-    /// Exclusive access to the pinned-evidence cache for one capture.
     pub(crate) fn pinned_evidence_cache(&self) -> std::sync::MutexGuard<'_, PinnedEvidenceCache> {
         self.pinned_evidence_cache
             .lock()
@@ -616,7 +584,6 @@ impl JsonFileStorage {
         self.configured_worktree_paths()?.primary_data_root()
     }
 
-    /// Bind the invocation's authoritative classification of the selected store.
     pub fn configure_worktree_paths(&self, paths: &WorktreePaths) {
         let mut configured = self
             .worktree_paths
@@ -645,11 +612,6 @@ impl JsonFileStorage {
         ))
     }
 
-    /// Open and retain this storage's canonical startup mutation session.
-    ///
-    /// The session is opened from `self` for exactly `layout`; callers cannot
-    /// inject a foreign session. It remains on the opening thread because its
-    /// repository lock-order state is thread-scoped.
     pub fn open_and_retain_mutation_session(
         &self,
         layout: RepositoryLayout,
@@ -706,9 +668,6 @@ impl JsonFileStorage {
         self.repo_lock.acquire()
     }
 
-    /// Repository-state publication appends to the event log through its redo
-    /// record, so typed event readers are excluded while those bytes are
-    /// applied.
     pub(crate) fn acquire_events_write_lock(&self) -> Result<crate::storage::lock::LockGuard> {
         self.locker
             .lock_exclusive(&self.root.join(EVENTS_LOCK_FILE))
@@ -719,7 +678,6 @@ impl JsonFileStorage {
     }
 
     /// Check if the storage directory exists and is initialized.
-    /// Returns an error with a helpful message if not.
     pub fn validate(&self) -> Result<()> {
         self.load_index()?;
         Ok(())
@@ -828,13 +786,6 @@ impl JsonFileStorage {
             .ok_or_else(|| IssueNotFoundError::across_sources(id).into())
     }
 
-    /// Load an issue from the main worktree's `.jit/` directory.
-    ///
-    /// Returns `Ok(Some(issue))` when found, `Ok(None)` when this store's tombstone
-    /// hides it, when the issue is absent, or when this worktree setup does not have
-    /// an accessible main worktree (not in git, already in main worktree,
-    /// non-standard layout), and `Err` for genuine I/O or parse failures on a file
-    /// that does exist.
     fn load_issue_from_main_worktree(&self, id: &IssueId) -> Result<Option<Issue>> {
         self.load_issue_from_primary(id, self.primary_data_root()?.as_deref())
     }
@@ -900,8 +851,6 @@ impl super::gate_run_reader::GateRunTree for JsonFileStorage {
     }
 }
 
-/// Classify a no-follow read: a missing path or ancestor is absent, and a
-/// target refused as unsafe is an occupant of another kind.
 fn tree_node<T>(
     read: Result<Option<T>, super::capability_fs::CapabilityFsError>,
 ) -> Result<TreeNode<T>> {
@@ -923,7 +872,7 @@ impl IssueStore for JsonFileStorage {
         &self,
         layout: &RepositoryLayout,
     ) -> std::result::Result<(), crate::storage::RepositoryStateStoreError> {
-        // Bind once. A refreshed layout for the same roots may replace stale
+        // A refreshed layout for the same roots may replace stale
         // root-presence evidence after this process publishes an absent root;
         // a clone can never redirect readers to different roots.
         if self.root != layout.data_root() {
@@ -1006,16 +955,12 @@ impl IssueStore for JsonFileStorage {
             active: true,
         };
 
-        // External checkers may invoke mutating jit subprocesses. Release the
-        // process-local session guards before spawning them so those subprocesses
-        // acquire the ordinary cross-process bootstrap → repository chain.
+        // External checkers may invoke mutating jit subprocesses.
         let layout = session.layout().clone();
         drop(session);
         let operation_result = operation();
 
-        // Re-establish the boundary before the caller can persist a verdict.
-        // This also applies a record left by a checker-side mutation that
-        // crashed after committing it. The external
+        // The external
         // process has already finished, so a lock wait that expires is retried
         // rather than discarding its outcome: another jit process holds the
         // chain, and that holder is itself a bounded operation.
@@ -1085,11 +1030,10 @@ impl IssueStore for JsonFileStorage {
             return self.load_issue(id).map_err(PathReadError::Other);
         }
 
-        // Main-worktree fallback (only meaningful in secondary-worktree setups).
         match self.load_issue_from_main_worktree(id) {
             Ok(Some(issue)) => return Ok(issue),
-            Ok(None) => {}
-            Err(e) => return Err(PathReadError::Other(e)), // genuine I/O failure → 500
+            Ok(None) => {} // absent or not applicable; fall through to NotFound
+            Err(e) => return Err(PathReadError::Other(e)),
         }
 
         Err(PathReadError::NotFound(
@@ -1507,8 +1451,6 @@ mod tests {
         let (acquired, holding) = std::sync::mpsc::channel();
 
         let result = storage.run_external_process(|| {
-            // Another jit process takes the lock chain while the checker runs
-            // and holds it for many lock waits after the checker finishes.
             let holder = std::thread::spawn(move || {
                 let competing =
                     RepoWriteLock::for_directory(bootstrap, std::time::Duration::from_secs(5));
@@ -2316,6 +2258,7 @@ mod tests {
             let repo_path = _temp_dir.path().to_path_buf();
             crate::test_cli::init_git_repository(&repo_path).unwrap();
 
+            // Create an issue in main worktree (not committed)
             let issue = crate::test_utils::fixture_issue(
                 "Main WT Issue".to_string(),
                 "Uncommitted".to_string(),

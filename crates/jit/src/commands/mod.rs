@@ -27,12 +27,6 @@ pub mod template_expand;
 mod validate;
 pub mod worktree;
 
-// Every item inside is called only from #[cfg(test)] code within this crate.
-// When `jit` is compiled as a plain `test-support` dependency without
-// `cfg(test)` (e.g. crates/server's own test build, which links this crate's
-// MutationInterruptionInjector surface but never calls into this module), the
-// module stays reachable but every item in it goes genuinely uncalled in that
-// one configuration.
 #[cfg(any(test, feature = "test-support"))]
 #[allow(dead_code)]
 pub mod test_helpers;
@@ -106,31 +100,23 @@ use std::sync::OnceLock;
 
 thread_local! {
     /// CLI dispatch is synchronous, while the thread-local boundary prevents parallel
-    /// in-process invocations from sharing annotations. Scoped replacement below restores
-    /// the previous value for nested calls and during unwinding.
+    /// in-process invocations from sharing annotations.
     static PRODUCTION_MUTATION_CONTEXT_FACTORY: RefCell<crate::repository_state::MutationContextFactory> =
         RefCell::new(crate::repository_state::MutationContextFactory::default());
 }
 
-/// Every command and integration helper uses this factory boundary. The context receives
-/// whichever annotation dispatch installed, and an invocation whose dispatch found no fact
-/// worth annotating builds an unannotated context.
 pub fn production_mutation_context() -> crate::repository_state::MutationContext {
     PRODUCTION_MUTATION_CONTEXT_FACTORY.with(|factory| factory.borrow().create())
 }
 
-/// Bounds for the captures that mutate one named issue: a claim, a captured
-/// issue mutation, and a document reference edit.
-///
 /// Each declares every path it reads — one issue record, the event log's end, and for
 /// a gate transition the gate registry — and requests no listing, so no path can
-/// enter the capture that the caller did not name. Shape is what bounds it, and
-/// the depth is the deepest of those constructions: an issue record one name
-/// below the `issues` directory. A caller reaching deeper overrides `max_depth`
+/// enter the capture that the caller did not name.
+/// A caller reaching deeper overrides `max_depth`
 /// alone, since that is the only dimension its shape decides.
 ///
 /// `max_bytes` is unbounded: issue records and the log's final line have no
-/// declared size limit. The capture never reads earlier log lines.
+/// declared size limit.
 fn issue_mutation_capture_budget() -> crate::repository_state::CaptureBudget {
     use crate::repository_state::{CaptureBudget, VirtualPath};
 
@@ -144,9 +130,6 @@ fn issue_mutation_capture_budget() -> crate::repository_state::CaptureBudget {
 /// The `gate-runs` directory, `issue`'s directory in it, and the paths the
 /// gate-run records `context` derives ids for at `runs` are published at: what
 /// a mutation publishing those records of `issue` must capture.
-///
-/// Gate-run records take the first identifiers a mutation derives, so a
-/// mutation that also creates issues cannot use this.
 fn gate_run_record_paths(
     context: &crate::repository_state::MutationContext,
     issue: &IssueId,
@@ -181,14 +164,10 @@ fn gate_verdict_record_paths(
         .map(Option::unwrap_or_default)
 }
 
-/// An annotation installed for as long as this guard lives.
-///
 /// This is the mechanism behind the dispatch-scoped annotation: dropping the guard
 /// restores the previously installed annotation, whether the scope ended by returning
 /// or by unwinding, so nested and repeated in-process invocations cannot leak facts
-/// into one another. Top-level CLI dispatch holds the guard, because its command match
-/// spans the remainder of the dispatch scope rather than a closure;
-/// [`with_dispatch_mutation_annotation`] is the closure form over this same guard.
+/// into one another.
 #[must_use = "the annotation is uninstalled as soon as the guard is dropped"]
 pub struct DispatchMutationAnnotation(Option<crate::repository_state::MutationContextAnnotation>);
 
@@ -217,23 +196,16 @@ pub fn with_dispatch_mutation_annotation<T>(
     dispatch()
 }
 
+// ── Mutation-session retry contract (mutation-session-contract) ──────────────
 //
-// One owner of the command-layer capture/plan/apply/retry protocol: the retry
-// bound, the apply-conflict classification, and the terminal "did not converge"
-// error each live here exactly once. Every command site drives its retry
+// Every command site drives its retry
 // through these combinators rather than a hand-copied
 // `for _ in 0..MUTATION_SESSION_RETRY_LIMIT` loop or a per-site
 // `RetryableConflict => continue` arm.
-//
 const MUTATION_SESSION_RETRY_LIMIT: usize = 8;
 
 pub(super) const CAPTURE_MAX_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Terminal error for a mutation session that keeps losing its capture/apply
-/// race.
-///
-/// It names the operation and the number of attempts made, and maps to the
-/// generic exit code through a single arm in `output::failure::classify`.
 #[derive(Debug, thiserror::Error)]
 #[error("{operation} did not converge after {attempts} capture conflicts")]
 pub struct MutationSessionExhausted {
@@ -268,14 +240,8 @@ pub fn classify_apply<T>(
     }
 }
 
-/// Fold one `capture` result into a retry signal for sites that classify
-/// capture conflicts inline.
-///
 /// A retryable conflict on capture becomes `Ok(None)` (retry); any other
 /// storage error propagates; a successful capture yields `Ok(Some(image))`.
-/// This mirrors the fold the `capture_*` helpers already apply, so an inline
-/// capture site can share the same interpretation instead of writing its own
-/// `RetryableConflict => continue` arm.
 pub fn capture_or_retry(
     outcome: std::result::Result<
         crate::repository_state::RepositoryImage,
@@ -291,9 +257,7 @@ pub fn capture_or_retry(
 
 /// Capture `spec` and, in the same round, every request `discover` adds from
 /// the image read so far, until it adds none.
-///
-/// Each request is read once: the session grows the image rather than
-/// recapturing it, so no read is compared with an earlier one. `Ok(None)` is a
+/// `Ok(None)` is a
 /// retryable conflict.
 pub(crate) fn capture_discovering(
     session: &mut (dyn crate::storage::RepositoryReadSession + '_),
@@ -331,12 +295,8 @@ pub(crate) fn grow_discovering(
 
 /// The configuration of the images one discovery grows, from the declaration
 /// memo the images share, kept for the consumer of the returned image.
-///
-/// Every round with the sources of an earlier one reuses that round's parse,
-/// its failure included.
 pub(crate) struct ConfigurationParse<F = ConfigurationOf> {
     configuration_of: F,
-    /// The last round's parse, which the returned configuration borrows.
     kept: Option<std::sync::Arc<crate::declarations::ParsedConfiguration>>,
     default: crate::config::JitConfig,
     default_schemas: std::sync::OnceLock<crate::declarations::DefaultSchemas>,
@@ -411,6 +371,7 @@ where
         }
     }
 
+    /// The configuration of `image`, the image the discovery returned, by value.
     pub(crate) fn into_config(
         self,
         image: &crate::repository_state::RepositoryImage,
@@ -422,8 +383,7 @@ where
 /// Report an occupied repository export target as the caller-facing
 /// already-exists failure naming the output path the invocation asked for.
 ///
-/// The typed export error names the canonical repository path it refused; an
-/// adopter asked for the path they typed. Every command publishing a file at a
+/// Every command publishing a file at a
 /// caller-chosen output path reports that refusal in the same words, so the
 /// translation lives here rather than once per command
 /// (`@/inv/convention-convergence`).
@@ -478,12 +438,8 @@ pub fn with_mutation_attempts<T>(
 /// carried by value rather than boxed onto the retry hot path.
 #[allow(clippy::large_enum_variant)]
 pub enum SessionStep<T> {
-    /// Apply this plan through [`classify_apply`]; on success the attempt
-    /// converges with the carried value.
     Apply(crate::repository_state::MaterializationPlan, T),
-    /// The attempt converged without applying a plan (e.g. a read-only path).
     Done(T),
-    /// The captured base is stale; open a fresh session and retry.
     Retry,
 }
 
@@ -524,7 +480,6 @@ fn derive_repository_export(
         .transpose()
 }
 
-/// Budget of [`CommandExecutor::captured_declarations`]: named files only.
 const DECLARATION_CAPTURE_BUDGET: crate::repository_state::CaptureBudget =
     crate::repository_state::CaptureBudget {
         max_listings: 0,
@@ -604,9 +559,6 @@ fn read_optimistically<S: crate::storage::RepositoryStateStore, T>(
     )
 }
 
-/// Closed issue-local operations whose final record is derived from the issue
-/// captured by the mutation session: a field update's gate and assignee steps,
-/// and manual gate status.
 #[derive(Clone)]
 enum CapturedIssueMutation {
     Assign {
@@ -771,8 +723,6 @@ fn precheck_prompt_paths(
         .collect()
 }
 
-/// The precheck-stage gates `issue` requires that `registry` declares; a
-/// filter over the resolved registry, resolving nothing.
 fn precheck_gates<'a>(
     issue: &Issue,
     registry: &'a crate::declarations::GateRegistry,
@@ -945,7 +895,7 @@ fn state_change_requires_prechecks(issue: &Issue, target: State) -> bool {
     issue.state == State::Ready && target == State::InProgress
 }
 
-/// The state a change requesting `requested` moves `issue` to. `Done` with
+/// `Done` with
 /// unpassed gates diverts to `Gated`, returning the gate refusal to report
 /// after publishing (`@/inv/gate-semantics`).
 fn derive_state_target(
@@ -987,7 +937,6 @@ struct PrecheckPreflight {
     /// The active issues of `image`, parsed and indexed once for every
     /// preflight over it.
     issues: std::sync::Arc<crate::domain::queries::IndexedIssues>,
-    /// The validation report of `image` its built-in prechecks share.
     validation: std::sync::Arc<gate_check::SharedValidation>,
     issue: Issue,
     registry: crate::declarations::GateRegistry,
@@ -1141,7 +1090,6 @@ struct CapturedFieldUpdate {
     state: Option<State>,
     add_labels: Vec<String>,
     remove_labels: Vec<String>,
-    /// Rejection reason, recorded under the namespace declaring the role.
     rejection_reason: Option<String>,
     /// A label appended unchecked: the rejection reason's label, resolved
     /// against the declarations the attempt captured.
@@ -1152,11 +1100,9 @@ struct CapturedFieldUpdate {
     remove_gates: Vec<GateKey>,
     assignee: Option<crate::domain::Assignee>,
     unassign: bool,
-    /// Removing a label the issue lacks is an error rather than a no-op.
     removed_labels_must_exist: bool,
     force: bool,
     enforce_lease: bool,
-    /// Rejection: skips rule enforcement.
     rejection: bool,
 }
 
@@ -1478,11 +1424,9 @@ fn derive_state_transition(
 }
 
 struct DerivedReadiness {
-    /// Each corrected record, then its events.
     intents: Vec<crate::repository_state::MutationIntent>,
     /// The first promotion a graph rule refused, reported after apply.
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
-    /// The ids whose corrected record is among the intents.
     corrected: std::collections::HashSet<IssueId>,
 }
 
@@ -1506,7 +1450,7 @@ fn derive_readiness_intents(
     derive_corrected_readiness(index.view(), corrections, graph)
 }
 
-/// Map `corrections` of `projected` to intents. Promotions pass graph rules;
+/// Promotions pass graph rules;
 /// refusals record `transition_blocked` and keep the record, while demotions
 /// apply directly.
 fn derive_corrected_readiness(
@@ -1626,7 +1570,6 @@ fn derive_draft_promotions<'a>(
 struct ProjectedFieldUpdate {
     /// The issue after the staged standalone operations.
     original: Issue,
-    /// The issue after every field edit.
     issue: Issue,
     staged: bool,
     events: PhasedEvents,
@@ -1697,9 +1640,6 @@ fn project_field_update(
     })
 }
 
-/// `reason` as a label under the one namespace declaring
-/// [`NamespaceRole::RejectionReason`](crate::domain::NamespaceRole).
-///
 /// # Errors
 ///
 /// [`ValidationFailedError`](crate::errors::ValidationFailedError) when no
@@ -1903,8 +1843,6 @@ fn derive_field_update(
     })
 }
 
-/// [`derive_field_update`] of `projected`, the edits `request` makes to
-/// `issue`, its captured record, recording the precheck runs `recorded` holds.
 /// A change that publishes no record of its own still records the gate states
 /// its prechecks set.
 fn derive_prechecked_field_update(
@@ -1941,8 +1879,7 @@ fn derive_prechecked_field_update(
     Ok(derived)
 }
 
-/// Derive the full-record low-level intent and its audit events from one captured
-/// issue. Keeping this pure makes the retry contract directly testable: every
+/// Keeping this pure makes the retry contract directly testable: every
 /// attempt receives the new image's record and cannot retain an ambient preimage.
 fn derive_captured_issue_mutation(
     issue: Issue,
@@ -2175,12 +2112,7 @@ fn apply_captured_issue_mutation(
 
 /// The unpassed gates of `issue` paired with their current status and registry
 /// mode, in the order [`Issue::get_unpassed_gates`] reports them.
-///
-/// A required gate with no recorded run counts as [`GateStatus::Pending`]. A
-/// gate key missing from `registry` (should not normally happen) defaults to
-/// [`GateMode::Manual`], matching [`GateOps::pass_gate`]'s own
-/// fallback: an unregistered gate never matches the `Auto` branch there
-/// either, so it is treated as requiring `--by` just the same. Shared by the
+/// Shared by the
 /// transition guard and the gate-diversion path so both describe a
 /// gate-blocked completion with the same blockers, and so the remediation
 /// hint can name the `--by <attestor>` form for a manual gate (jit:1d59070d
@@ -2228,7 +2160,6 @@ pub struct StatusSummary {
     pub total: usize,
 }
 
-/// Collection key of [`DocumentListResult`].
 pub enum DocumentsKey {}
 
 impl CollectionKey for DocumentsKey {
@@ -2236,7 +2167,6 @@ impl CollectionKey for DocumentsKey {
     const SCHEMA_NAME: Option<&'static str> = Some("DocumentListResult");
 }
 
-/// An issue's document listing: owned files and external references.
 pub type DocumentListResult =
     ListEnvelope<DocumentsKey, crate::domain::issue_documents::ListedDocument, DocumentListScope>;
 
@@ -2269,32 +2199,18 @@ pub struct DocumentRemoveResult {
     pub path: String,
 }
 
-/// Outcome of the unified write-time validation pass.
-///
-/// Derived from the captured declaration bundle before an issue is persisted. It
-/// carries the non-blocking warnings and the `enforce` rules bypassed by a forced
-/// write. Bypass events are emitted only by the same captured mutation, so a
+/// Bypass events are emitted only by the same captured mutation, so a
 /// failed save never leaves a false audit entry.
 #[derive(Debug, Clone, Default)]
 pub struct WriteValidation {
-    /// Local-rule findings that do not block the write, to surface to the caller.
     pub warnings: Vec<crate::validation::Finding>,
     /// Names of `enforce` rules whose blocking findings were overridden by
-    /// `--force`. One [`EventBody::LocalRuleBypassed`] must be logged per entry,
-    /// AFTER the write commits.
+    /// `--force`.
     pub bypassed_rules: Vec<String>,
 }
 
 type PhasedEvents = Vec<(u8, EventBody)>;
 
-/// Convert repo-relative planned changes into a canonical overlay-override map.
-///
-/// Each `(repo-relative path, Some(bytes) | None)` becomes a
-/// `(VirtualPath, Some|None)` entry (`.jit/...` is `Data`, everything else
-/// `Worktree`) suitable for
-/// [`apply_overlay`](crate::repository_state::apply_overlay) and the overlaid
-/// validation capture. Test helper for validation and gate-check suites that
-/// express proposed changes with repository-relative paths.
 #[cfg(test)]
 pub(crate) fn overrides_from_repo_changes(
     layout: &crate::repository_state::RepositoryLayout,
@@ -2327,8 +2243,6 @@ fn captured_active_records(
     captured_records(image, &crate::repository_state::captured_issue_ids(image)?)
 }
 
-/// Parse the captured records of `ids`, in the order given, reporting a
-/// missing record as issue-not-found.
 fn captured_issues(
     image: &crate::repository_state::RepositoryImage,
     ids: &[crate::domain::identity::IssueId],
@@ -2347,6 +2261,7 @@ fn captured_records(
         .map_err(captured_records_error)
 }
 
+/// A captured-record decode failure, reporting a missing record as issue-not-found.
 fn captured_records_error(error: crate::repository_state::IssueRecordsError) -> anyhow::Error {
     match error {
         crate::repository_state::IssueRecordsError::Missing(id) => {
@@ -2377,13 +2292,9 @@ fn named_gate_run_records(
     })
 }
 
-/// Add the gate-run root and its complete listing to `spec`, then each issue
-/// directory it names with its listing, then each record those listings name.
 /// Names that are not issue ids, `verdicts` among them, and names not of the
 /// form `<run-id>.json` are evidence only through their listing, matching the
-/// typed reader. The verdict records are discovered the same way: the
-/// `verdicts` directory and its listing, each gate-key directory it names and
-/// its listing, then each record named there.
+/// typed reader.
 fn discover_gate_records(
     image: &crate::repository_state::RepositoryImage,
     spec: &mut crate::repository_state::CaptureSpec,
@@ -2436,9 +2347,6 @@ fn discover_gate_records(
     Ok(())
 }
 
-/// `id` when `issues` holds it, by one pass over `issues`: the lookup of a
-/// command resolving a single target. Resolution per target, as a batch does,
-/// goes through [`crate::domain::queries::IdIndex`].
 fn require_issue_in_capture(issues: &[Issue], id: &IssueId) -> Result<IssueId> {
     crate::domain::queries::note_repository_pass(issues.len());
     issues
@@ -2457,26 +2365,7 @@ pub(crate) fn configuration_argument_error(
 pub struct CommandExecutor<S: IssueStore> {
     storage: S,
     invocation_dir: Option<std::path::PathBuf>,
-    /// The canonical repository layout every session this executor opens mutates
-    /// through.
-    ///
-    /// This is the PERMANENT construction seam of the executor boundary, not an
-    /// interim shim: the executor is constructed with its canonical layout at
-    /// startup (from the CLI's Git-optional worktree root and selected data root,
-    /// or a fixture layout in tests), and every session-opening command opens
-    /// `open_mutation_session` for exactly this layout. The layout always arrives
-    /// from the construction boundary and is never inferred from the storage
-    /// parent (the layout authority forbids that). Deepening this seam to a fully
-    /// retained mutation session — reentrant only for this same canonical layout
-    /// (`@/inv` layout coherence) — changes what the executor holds internally, not
-    /// these call sites. `None` only when no layout was supplied; a session-opening
-    /// command then reports a wiring error rather than proceeding.
     layout: Option<crate::repository_state::RepositoryLayout>,
-    /// Dispatch-owned worktree classification used by lifecycle lease checks.
-    ///
-    /// This is the same selected-data-root authority used by claim commands.
-    /// The CLI injects its dispatch-time value; non-dispatch library callers
-    /// lazily derive it from their selected repository layout.
     worktree_paths: OnceLock<Result<crate::storage::WorktreePaths, String>>,
     recovered_records: usize,
 }
@@ -2603,15 +2492,12 @@ impl<S: IssueStore> CommandExecutor<S> {
             else {
                 return Ok(None);
             };
-            // The final round derived from the returned image; no later round follows it.
             let declarations = derived
                 .ok_or_else(|| anyhow!("declaration discovery ended without deriving a bundle"))?;
             Ok(Some((declarations, image)))
         })
     }
 
-    /// The canonical mutation layout, or a typed error when none was supplied.
-    ///
     /// A session-opening command needs an explicit worktree/data-root layout; a
     /// missing one is a construction-wiring error, reported rather than inferred
     /// from the storage parent.
@@ -2663,12 +2549,10 @@ impl<S: IssueStore> CommandExecutor<S> {
         )
     }
 
-    /// Publish a manual gate's `status` attested `by`, rebased on a freshly
-    /// captured issue record, declarations and event log.
-    ///
     /// A conflict reopens a session and derives again under a fresh context,
     /// so an attestation's run identity and time are sampled under the write
-    /// lock that publishes them. The target's lease is checked in that session
+    /// lock that publishes them.
+    /// The target's lease is checked in that session
     /// under a claims guard taken before it, by the captured enforcement mode;
     /// the outcome carries its warnings.
     fn publish_captured_issue_mutation(
@@ -2867,9 +2751,7 @@ impl<S: IssueStore> CommandExecutor<S> {
         &self.storage
     }
 
-    /// Capture a state change's preflight in its own session, growing it to
-    /// the precheck base when `requires_prechecks` holds for the target,
-    /// because precheck gates run outside the repository lock. The prechecks
+    /// The prechecks
     /// are planned for the issue as `project` leaves it.
     fn capture_state_change_preflight(
         &self,
@@ -2928,10 +2810,6 @@ impl<S: IssueStore> CommandExecutor<S> {
             }))
     }
 
-    /// Plan the prechecks of each `planned` issue, growing `image`, a mutation
-    /// base read with those issues as precheck targets, to what they read;
-    /// `config` is the configuration assembled from `image`, and `records`
-    /// its issues with their JSON values, which every later reader shares.
     fn capture_precheck_preflights(
         &self,
         session: &mut (dyn crate::storage::RepositoryReadSession + '_),
@@ -3035,6 +2913,8 @@ impl<S: IssueStore> CommandExecutor<S> {
             .map(Some)
     }
 
+    /// Run `precheck`'s gates for `target` unless `cached` already holds their
+    /// execution for it, returning how many runs the change will record.
     fn execute_preflight_prechecks(
         &self,
         cached: &mut Option<CachedPrecheckExecution>,
@@ -3109,8 +2989,6 @@ impl<S: IssueStore> CommandExecutor<S> {
                 .is_some_and(|target| state_change_requires_prechecks(issue, target))
         };
         with_mutation_attempts("issue update", || {
-            // Only a change that could start work reads a preflight: its
-            // prechecks run outside the repository lock.
             let preflight = match request.state == Some(State::InProgress) {
                 false => None,
                 true => match self.capture_state_change_preflight(
@@ -3324,6 +3202,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                 return Ok(AttemptOutcome::Retry);
             };
             if let (true, Some(_)) = (coordinate_claims, &precheck) {
+                // Refuse before running prechecks; the held guard repeats this.
                 let preliminary_guard = claims_mutation_guard(self.require_worktree_paths()?)?;
                 if let CapturedLifecycleMutation::Claim { assignee, .. } = &request {
                     ensure_claim_available(preliminary_guard.as_ref(), &expected_target, assignee)?;
@@ -4144,7 +4023,6 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         );
     }
 
-    /// Seed a ready issue with one automated and one passed manual precheck gate.
     fn seed_precheck_evidence(storage: &crate::storage::InMemoryStorage) -> IssueId {
         use crate::declarations::{GateChecker, GateDefinition, GateRegistry, GateStage};
         use std::collections::HashMap;
@@ -4379,8 +4257,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         .unwrap();
         let first_plan = finalize(&layout, &first_image, &context, &first.intents, None).unwrap();
 
-        // Model an unrelated writer between capture and apply. The stale plan
-        // conflicts instead of replacing that writer's label.
+        // Model an unrelated writer between capture and apply.
         let mut concurrent = storage.load_issue(&id).unwrap();
         concurrent.labels.push("owner:concurrent".to_string());
         crate::commands::test_helpers::seed_issue(&storage, concurrent);

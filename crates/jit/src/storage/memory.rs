@@ -19,9 +19,6 @@ use anyhow::{anyhow, Context, Result};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// All data is stored in memory and lost when the instance is dropped.
-/// Uses `Arc<Mutex<>>` for thread-safe shared interior mutability.
-///
 /// Every repository-owned typed record — issues, the gate registry, the audit
 /// log, and gate-run results — is held solely as its canonical bytes in the
 /// aggregate `MemoryRepositoryState` image, the single store a
@@ -37,15 +34,9 @@ pub struct InMemoryStorage {
     _minted_root: Option<Arc<MintedRoot>>,
     repo_lock: Arc<RepoWriteLock>,
     pub(crate) repository_state: Arc<Mutex<MemoryRepositoryState>>,
-    /// Interruption seam for the session's own moments: its open, its
-    /// pre-commit check, and the steps of its redo-record application.
     pub(crate) mutation_interruptions: Arc<dyn crate::storage::MutationInterruptionInjector>,
-    /// Canonical layout of the live mutation session, shared by every clone so
-    /// reentry is admitted only for the same selected roots.
     pub(crate) active_mutation_layout:
         Arc<crate::storage::repository_state_store::ActiveLayoutTracker>,
-    /// The memo of the command this store serves, shared by every image it
-    /// captures.
     pub(crate) declaration_memo: Arc<crate::declarations::DeclarationMemo>,
     #[cfg(feature = "test-support")]
     repository_state_apply_conflicts: Arc<std::sync::atomic::AtomicUsize>,
@@ -64,12 +55,7 @@ pub(crate) struct MemoryRepositoryState {
     pub(crate) entries:
         BTreeMap<crate::repository_state::VirtualPath, crate::repository_state::RepositoryEntry>,
     pub(crate) data_root_exists: bool,
-    /// The redo record a committed mutation left beside the entries, and the
-    /// whole of what its application replays: the backend holds no snapshot of
-    /// the state the record moves away from, because the record is applied
-    /// forward.
     pub(crate) record: Option<RedoRecord>,
-    /// The entries [`InMemoryStorage::record_commit`] recorded, by commit id.
     pub(crate) commits: BTreeMap<String, BTreeMap<VirtualPath, RepositoryEntry>>,
 }
 
@@ -83,8 +69,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// An in-memory store whose synthetic layout is rooted at `root_path`.
-    ///
     /// The aggregate stays in memory; the root only names the layout. A
     /// worktree-relative package location needs that name to reach a real
     /// directory, because a package is read from the location it names.
@@ -104,10 +88,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// Canonical synthetic layout for command executors backed by this in-memory
-    /// store. The paths are identities only—the backend performs no filesystem
-    /// I/O through them—but each instance receives a distinct nested layout so it
-    /// exercises the same typed session boundary as file-backed storage.
     pub fn repository_layout(&self) -> crate::repository_state::RepositoryLayout {
         let data = self.root_path.join(".jit");
         crate::repository_state::RepositoryLayout::new(
@@ -145,16 +125,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// Reachable under `feature = "test-support"` in addition to `cfg(test)`:
-    /// `commands::test_helpers::with_open_race` calls it, and `test_helpers`
-    /// itself is reachable independent of `cfg(test)` when the feature is
-    /// enabled without a test build (e.g. `cargo clippy --features
-    /// test-support`). `with_mutation_interruptions` and
-    /// `without_mutation_interruptions` stay `cfg(test)`-only: every other
-    /// caller lives inside `#[cfg(test)]` test modules, which always compile
-    /// with `test-support` active via the crate's own dev-dependency. Unused
-    /// in the `feature`-on/`cfg(test)`-off configuration itself, since its
-    /// only non-`cfg(test)` caller (`with_open_race`) is unreached there too.
     #[cfg(any(test, feature = "test-support"))]
     #[allow(dead_code)]
     pub(crate) fn with_mutation_interruption_view(
@@ -238,7 +208,6 @@ impl InMemoryStorage {
         Arc::clone(&self.active_mutation_layout)
     }
 
-    /// Parse and classify an `IssueStore` repository-relative descendant.
     fn repo_file_vpath(
         &self,
         rel_path: &str,
@@ -255,13 +224,12 @@ impl InMemoryStorage {
             .map_err(|error| crate::storage::PathReadError::InvalidPath(error.to_string()))
     }
 
-    /// Mark the aggregate repository image as an EXISTING data root.
-    ///
     /// Backend API semantics, NOT a test convenience: seeding any repository-owned
     /// record or file establishes that the data root exists, so a mutation session
     /// opened on a seeded memory store models EXISTING-root publication — matching a
     /// [`JsonFileStorage`](crate::storage::JsonFileStorage) over an initialized
-    /// `.jit/`, which gets the same semantics from the filesystem. An UNSEEDED store
+    /// `.jit/`, which gets the same semantics from the filesystem.
+    /// An UNSEEDED store
     /// leaves `data_root_exists` false and models absent-root / fresh-init
     /// publication, so a session on it exercises the fresh-init path.
     fn mark_data_root_existing(state: &mut MemoryRepositoryState) {
@@ -289,8 +257,6 @@ impl InMemoryStorage {
         })
     }
 
-    /// Store the entry `entry` builds from `content`'s captured bytes at `vpath`,
-    /// modelling the data root and every ancestor directory.
     fn insert_repo_entry(
         &self,
         vpath: VirtualPath,
@@ -318,8 +284,6 @@ impl InMemoryStorage {
         Ok(())
     }
 
-    /// Seed an object of a kind no repository path holds (a FIFO, a socket) at
-    /// `path`.
     #[cfg(test)]
     pub(crate) fn add_repository_special(&self, path: VirtualPath) {
         self.insert_repo_entry(path, b"special", |object| RepositoryEntry::Unsupported {
@@ -376,10 +340,7 @@ impl InMemoryStorage {
 
     /// Model a `Directory` entry for every ancestor of `vpath` up to (but not
     /// including) the data root, so the aggregate image reflects the directory
-    /// tree a real repository carries. A mutation session verifies that
-    /// each written file's parent directory exists — exactly as the file backend
-    /// does against the on-disk tree — so an issue/gate-run write under a nested
-    /// `Data(...)` path must find its parent modeled here.
+    /// tree a real repository carries.
     fn ensure_ancestor_dirs(state: &mut MemoryRepositoryState, vpath: &VirtualPath) {
         let mut ancestor = vpath.relative().as_path().parent();
         while let Some(dir) = ancestor {
@@ -408,8 +369,7 @@ impl InMemoryStorage {
 
     /// Enumerate the captured `Data(...)` file entries whose relative path lies
     /// directly under `dir` (one segment deep) and ends with `suffix`, returning
-    /// `(leaf, bytes)` for each. Backs the issue scan without a parallel typed
-    /// index.
+    /// `(leaf, bytes)` for each.
     fn data_files_in<'a>(
         state: &'a MemoryRepositoryState,
         dir: &'a str,
@@ -471,10 +431,6 @@ impl InMemoryStorage {
     /// Install `record` as the residue this backend applies forward, changing no
     /// state entry.
     ///
-    /// The in-memory commit point, mirroring [`commit_redo_record`](super::commit_redo_record): an
-    /// installed record is refused rather than replaced, because what occupies
-    /// the slot is a mutation no application consumed.
-    ///
     /// # Errors
     ///
     /// Returns [`RedoApplyError::OccupiedRecord`] when a record is already
@@ -491,9 +447,6 @@ impl InMemoryStorage {
     }
 }
 
-/// The counterpart of [`RedoApplier`](crate::storage::RedoApplier) over the
-/// entry map: the same [`RedoPoint`] values in the same order, so an injected
-/// interruption means the same thing on either backend.
 pub struct MemoryRedoApplier {
     injector: Arc<dyn RedoInterruptionInjector>,
 }
@@ -503,13 +456,6 @@ impl MemoryRedoApplier {
         Self { injector }
     }
 
-    /// Apply `record` to `storage`'s entries and remove it, checking every
-    /// [`RedoPoint`].
-    ///
-    /// # Errors
-    ///
-    /// Returns [`RedoApplyError`] when a path is unaddressable or an injected
-    /// point interrupts the pass.
     pub fn apply(
         &self,
         storage: &InMemoryStorage,
@@ -579,11 +525,6 @@ impl MemoryRedoApplier {
     }
 }
 
-/// Make one directory entry, with every ancestor it needs.
-///
-/// The counterpart of the file backend's [`make_directory`](crate::storage::redo_apply),
-/// refusing the same occupants: a directory already there is the re-application
-/// case, and anything else is the refusal a record that can never apply raises.
 fn make_directory(
     state: &mut MemoryRepositoryState,
     path: &VirtualPath,
@@ -613,14 +554,6 @@ fn memory_directory_entry(relative: &std::path::Path) -> RepositoryEntry {
     }
 }
 
-/// Refuse a path this backend's tree cannot address.
-///
-/// The counterpart of the file backend's path resolution, which runs over the
-/// whole record before the first live write: a data path while the data root is
-/// absent has no root to land in, and an ancestor that is not a directory is the
-/// no-follow parent walk's refusal, reported by the same component the walk stopped at. An absent
-/// ancestor is admitted, because an operation creates the directories its path
-/// needs.
 fn resolve(state: &MemoryRepositoryState, path: &VirtualPath) -> Result<(), RedoApplyError> {
     if path.root_class() == RepositoryRootClass::Data && !state.data_root_exists {
         return Err(unaddressable(path));
@@ -652,14 +585,6 @@ fn resolve(state: &MemoryRepositoryState, path: &VirtualPath) -> Result<(), Redo
     })
 }
 
-/// Refuse what the filesystem refuses at the moment one operation runs, rather
-/// than only over the state the record's application began in: an earlier put
-/// can occupy an ancestor, and the target can be a directory a put would have
-/// to rename over and a delete to unlink.
-///
-/// Every refusal leaves the operations before it applied and the record
-/// installed, as the file backend does, so the next application meets the same
-/// refusal rather than a repository the record no longer describes.
 fn ensure_operable(
     state: &MemoryRepositoryState,
     path: &VirtualPath,
@@ -684,11 +609,6 @@ fn put_entry(state: &mut MemoryRepositoryState, put: &PutFile) -> Result<(), Red
     Ok(())
 }
 
-/// Write the appended bytes at their offset.
-///
-/// The log is truncated to the offset plus their length, so a log a previous
-/// application already extended converges rather than carrying its residue
-/// behind the appended bytes.
 pub(in crate::storage) fn append_events(
     state: &mut MemoryRepositoryState,
     append: &EventAppend,
@@ -702,6 +622,8 @@ pub(in crate::storage) fn append_events(
         Some(RepositoryEntry::Directory { .. }) => return Err(is_a_directory(&path)),
         Some(_) => return Err(unaddressable(&path)),
     };
+    // One resize covers both directions: it drops a longer log's tail, and it
+    // fills the hole a positioned write past the end of a shorter one leaves.
     bytes.resize(offset, 0);
     bytes.extend_from_slice(&append.bytes);
     let object = memory_file_object(&path);
@@ -779,8 +701,6 @@ impl super::gate_run_reader::GateRunTree for InMemoryStorage {
     }
 }
 
-/// The entry at `path`, reached the way a no-follow walk reaches it: an absent
-/// ancestor hides it, and an ancestor other than a directory is another kind.
 fn entry_without_following<'a>(
     state: &'a MemoryRepositoryState,
     path: &VirtualPath,
@@ -849,8 +769,6 @@ impl IssueStore for InMemoryStorage {
         id: &IssueId,
     ) -> Result<Issue, crate::storage::PathReadError> {
         use crate::storage::PathReadError;
-        // In-memory: a missing issue is always NotFound (no I/O involved); a
-        // present-but-corrupt record surfaces as a genuine parse failure.
         Self::load_issue_entry(&*self.read_repository_state()?, id)
             .map_err(PathReadError::Other)?
             .ok_or_else(|| PathReadError::NotFound(format!("Issue not found: {}", id)))
@@ -899,8 +817,6 @@ impl IssueStore for InMemoryStorage {
         let vpath = self.repo_file_vpath(path)?;
         let state = self.read_repository_state()?;
         let Some(commit) = at_commit else {
-            // A non-file entry is refused as the file backend's confined read
-            // refuses one.
             return match state.entries.get(&vpath) {
                 Some(RepositoryEntry::File { content, .. }) => {
                     Ok((content.bytes().to_vec(), "working-tree".to_string()))
@@ -1053,10 +969,6 @@ pub(crate) mod test_fixtures {
     use super::*;
     use crate::storage::redo_apply::test_fixtures::CAPTURED_LOG;
 
-    /// A backend whose data root exists, holding every path in `occupied` as a
-    /// captured file and an event log the record's append offset refers to.
-    /// `residue` extends that log past the offset, standing for a log an
-    /// interrupted application already wrote into.
     pub(crate) fn seeded(occupied: &[VirtualPath], residue: bool) -> InMemoryStorage {
         let storage = InMemoryStorage::new();
         let log = match residue {
@@ -1077,8 +989,6 @@ pub(crate) mod test_fixtures {
         storage
     }
 
-    /// Everything this backend holds of a mutation: the entries, whether the
-    /// data root exists, and the record still waiting to be applied.
     #[allow(clippy::type_complexity)]
     pub(crate) fn semantic_state(
         storage: &InMemoryStorage,
@@ -1319,8 +1229,6 @@ mod record_tests {
 
     #[test]
     fn test_memory_redo_applier_apply_writes_the_append_at_its_offset_over_a_longer_log() {
-        // A log an interrupted application already extended: a pass that never
-        // truncates would leave its residue behind the appended bytes.
         let storage = seeded(&[], true);
         let appended = b"{\"tag\":\"issue_claimed\"}\n";
         let record = RedoRecord::for_layout(
@@ -1419,8 +1327,6 @@ mod record_tests {
         );
     }
 
-    /// The counterpart of the file backend's absent data capability: a record
-    /// addressing the data root before it exists changes nothing at all.
     #[test]
     fn test_memory_redo_applier_apply_refuses_a_data_path_while_the_data_root_is_absent() {
         let storage = InMemoryStorage::new();
@@ -1490,10 +1396,7 @@ mod record_tests {
         );
     }
 
-    /// The file backend renames a put's bytes over its target, which fails on a
-    /// directory: a directory the repository already held refuses the put and
-    /// the record stays installed for the next application to meet the same
-    /// refusal. Two of a record's own operations cannot create this
+    /// Two of a record's own operations cannot create this
     /// conflict between themselves — one naming the other's path is rejected
     /// at construction — so the occupying directory is seeded independently
     /// of the record under test.

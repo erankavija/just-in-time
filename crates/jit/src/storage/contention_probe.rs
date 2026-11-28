@@ -1,10 +1,5 @@
 //! Shared test mechanism for deciding lock-contention properties on what the
 //! lock did.
-//!
-//!
-//!
-//!
-//!
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -12,27 +7,17 @@ use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-/// How long a contended lock may go without any progress at all before a test
-/// waiting on it reports it stuck.
-///
-/// Generous on purpose: progress of any kind resets the watch, so a run in which
-/// the lock keeps changing hands never spends this however slowly the host
-/// schedules it. Where one contender waits alone there is no other progress to
+/// Where one contender waits alone there is no other progress to
 /// observe, and the bound then runs against whatever must release the lock
 /// reaching its release — a run stopped for the whole limit rather than one
-/// merely slowed. The alternative to a bound is an unbounded wait, which turns a
-/// stuck lock into a continuous-integration job that runs to its execution
-/// ceiling instead of failing.
+/// merely slowed.
 pub(crate) const CONTENTION_STALL_LIMIT: Duration = Duration::from_secs(30);
 
-/// Interval between observations of a subject a test is waiting on.
-///
 /// Short enough that the wait ends promptly once the subject moves, long enough
 /// to leave the contenders the CPU while the waiting thread polls them.
 const PROGRESS_POLL_INTERVAL: Duration = Duration::from_millis(1);
 
 /// A bound a test's wait spends only while nothing it is waiting on progresses.
-///
 #[derive(Debug)]
 pub(crate) struct ProgressWatch {
     progressed_at: Instant,
@@ -46,9 +31,6 @@ impl ProgressWatch {
         }
     }
 
-    /// Record one observation and panic once the subject has been still for
-    /// [`CONTENTION_STALL_LIMIT`].
-    ///
     /// `progressed` is whether this observation found the subject moved since
     /// the last one. `describe_stall` renders the failure from how long the
     /// subject has been still, and is called only when the bound is reached.
@@ -75,8 +57,6 @@ impl ProgressWatch {
     }
 }
 
-/// The threads contending for one lock, and what they have achieved against it.
-///
 /// Shared between the threads of one test so each can see the others make
 /// progress. A contender records a refusal when its wait for the lock expires,
 /// which is the observable proof that it met the lock held — a test that needs
@@ -95,8 +75,6 @@ impl Contenders {
         Arc::new(Self::default())
     }
 
-    /// Record that the calling thread's wait for the lock expired.
-    ///
     /// Returns whether this is the first refusal this contender has recorded.
     pub(crate) fn record_refusal(&self) -> bool {
         self.locked_refusals().insert(std::thread::current().id())
@@ -107,10 +85,6 @@ impl Contenders {
         self.locked_refusals().len()
     }
 
-    /// Record that the calling thread got through the lock, whatever the
-    /// operation behind it then decided: the critical section was entered and
-    /// left, so the lock is changing hands.
-    ///
     pub(crate) fn record_admission(&self) {
         if !self
             .locked_refusals()
@@ -125,44 +99,33 @@ impl Contenders {
         self.admitted.load(Ordering::SeqCst)
     }
 
-    /// How many contenders the lock let through having never refused them.
-    ///
     /// A contender records its refusal before it retries, so one that reaches
     /// the critical section without a refusal to its name never met the lock
     /// held. While a test holds the lock, that can only mean the lock admitted
     /// someone it had to refuse — and that contender is now past the lock, so
-    /// the refusal a waiter is waiting for from it will never arrive. This is
-    /// what tells an unreachable wait apart from a slow one.
+    /// the refusal a waiter is waiting for from it will never arrive.
     pub(crate) fn admitted_unrefused_count(&self) -> usize {
         self.admitted_unrefused.load(Ordering::SeqCst)
     }
 
-    /// What the set has achieved so far, as one comparable observation.
-    ///
-    /// A change in either term is progress by the set, whichever contender made
-    /// it, which is what a waiter's [`ProgressWatch`] is looking for.
     fn achieved(&self) -> (usize, usize) {
         (self.refused_count(), self.admitted_count())
     }
 
-    /// Wait until `contender_count` distinct contenders have each been refused
-    /// the lock.
-    ///
     /// `contender_count` is the whole contended set, every member of which the
     /// caller expects to meet the lock held. Returns on the contenders' own
     /// recorded progress rather than on a clock: as soon as they have all been
     /// refused, however long the host took to schedule them.
     ///
+    /// The bound behind it is spent on the whole set going still, the same term
+    /// [`admitted_when_reached`] watches: a contender newly refused and a
+    /// contender the lock lets through are both the set moving, and either
+    /// restarts it.
     ///
     /// # Panics
     ///
     /// Panics at once when the lock has let a contender through without ever
     /// refusing it.
-    ///
-    /// Panics when no further contender is refused for
-    /// [`CONTENTION_STALL_LIMIT`], which means the missing ones are not asking
-    /// for the lock — a condition that will not arrive, reported rather than
-    /// waited out.
     pub(crate) fn await_refusals(&self, contender_count: usize) {
         let mut watch = ProgressWatch::new();
         let mut achieved = self.achieved();
@@ -199,13 +162,10 @@ impl Contenders {
 /// Repeat `attempt` until the lock decides, treating a refused wait as "this
 /// contender has not reached the critical section yet".
 ///
-/// An expired wait reports only that the caller was still queued when its wait
-/// ran out, which is a fact about the host's scheduler rather than about the
-/// lock. Asking again is what puts the question back to the lock, so load
+/// Asking again is what puts the question back to the lock, so load
 /// changes how many attempts a contender makes and nothing else about the
 /// answer it reads. `is_refusal` is what tells an expired wait apart from an
 /// outcome the locked operation decided.
-///
 ///
 /// # Panics
 ///
@@ -290,10 +250,6 @@ mod tests {
     fn test_the_progress_a_wait_watches_moves_when_the_lock_lets_a_contender_through() {
         let contenders = Contenders::new();
         let contender = Arc::clone(&contenders);
-        // Read from inside the contender so both records belong to one thread:
-        // a contender refused and then let through, with no further contender
-        // refused in between. A wait counting refusals alone sees nothing move
-        // across that interval; the term the wait actually watches must.
         let (refused_only, then_admitted) = std::thread::spawn(move || {
             contender.record_refusal();
             let refused_only = contender.achieved();

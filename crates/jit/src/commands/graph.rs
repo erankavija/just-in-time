@@ -62,8 +62,6 @@ impl DependencyOccurrence {
     }
 }
 
-/// Response for `graph deps` in tree preorder.
-///
 /// `count` counts occurrences; `summary.total` counts unique dependencies.
 pub type GraphDepsTreeResponse =
     ListEnvelope<GraphDepsNodesKey, DependencyOccurrence, DependencyTreeScope>;
@@ -139,10 +137,6 @@ pub struct HierarchyNodeView {
     pub hierarchy: crate::graph::hierarchy::NodeHierarchy,
 }
 
-/// `count` is the number of entries in `nodes`. `root` echoes the optional root
-/// id the view was scoped to (`null` for the whole repository). Each node
-/// carries its DAG-resolved parent, children, cluster, and rank.
-///
 /// # Examples
 ///
 /// ```
@@ -197,11 +191,6 @@ pub struct DivergenceView {
     pub value: String,
 }
 
-/// Response for `query divergence` command.
-///
-/// Each entry in `divergences` is a membership label whose claim the dependency
-/// DAG does not back (the issue carries the label but is not in the closure of
-/// the container that owns it), ordered by `(issue_id, label)`.
 pub type DivergenceResponse = ListEnvelope<MembershipDivergencesKey, DivergenceView>;
 
 impl DivergenceResponse {
@@ -244,9 +233,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GraphOps<'_, S> {
-    /// Returns preorder occurrences with parent indices
-    /// and marks shared dependencies (diamonds in the DAG).
-    ///
     /// Every issue is loaded once up front; the unfolding itself
     /// ([`expand`](DependencyGraph::expand)) runs in memory over the graph.
     pub fn build_dependency_tree(
@@ -284,15 +270,10 @@ impl<S: IssueStore> GraphOps<'_, S> {
         Ok(nodes)
     }
 
-    /// Show what depends on an issue with depth control.
-    ///
-    /// * `depth` - Maximum depth to traverse (1 = immediate, 0 = unlimited)
     pub fn show_rdeps_with_depth(&self, issue_id: &IssueId, depth: u32) -> Result<Vec<Issue>> {
         self.traverse_dependency_edges(issue_id, Direction::Dependents, depth)
     }
 
-    /// Walk the repository's dependency graph from `issue_id`, following edges in
-    /// `direction` up to `depth` (0 = unlimited), and return the issues reached.
     fn traverse_dependency_edges(
         &self,
         issue_id: &IssueId,
@@ -311,17 +292,12 @@ impl<S: IssueStore> GraphOps<'_, S> {
             .collect())
     }
 
-    /// Resolve the canonical hierarchy for `graph tree`, optionally scoped to a
-    /// container's subtree.
-    ///
     /// With `root = None` every issue is included; with `root = Some(id)` the
     /// view is the root plus its transitive dependency closure (the DAG subtree
     /// it contains). Each node still carries its repository-wide resolved
     /// parent/children/cluster/rank — scoping filters which nodes are listed, not
     /// how they resolve — so a scoped node's `parent` may point at a container
-    /// outside the subtree. Nodes are ordered by ascending short id. Membership
-    /// follows the dependency DAG only (labels are advisory), via
-    /// [`resolve_hierarchy`](crate::graph::hierarchy::resolve_hierarchy).
+    /// outside the subtree.
     ///
     /// # Examples
     ///
@@ -402,15 +378,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
         ))
     }
 
-    /// Report membership labels that disagree with DAG-resolved containment
-    /// (`query divergence`).
-    ///
-    /// Thin orchestration over
-    /// [`detect_membership_divergences`](crate::graph::hierarchy::detect_membership_divergences):
-    /// loads every issue and the repo's type hierarchy, then projects each
-    /// divergence to the display shape (adding the issue's short id and title).
-    /// The result is ordered by `(issue_id, label)`.
-    ///
     /// # Examples
     ///
     /// ```
