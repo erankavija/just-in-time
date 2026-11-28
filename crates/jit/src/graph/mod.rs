@@ -11,6 +11,7 @@ pub mod keyed;
 
 pub use keyed::keyed_topological_order;
 
+/// Which way a traversal follows dependency edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     /// Outgoing edges: the nodes a node depends on.
@@ -46,8 +47,11 @@ pub trait GraphNode {
 
 #[derive(Debug, Error, PartialEq)]
 pub enum GraphError<Id> {
+    /// The dependency graph has a cycle. `path` is closed: consecutive ids
+    /// are edges and the first id repeats as the last.
     #[error("Dependency cycle: {}", render_path(path))]
     CycleDetected { path: Vec<Id> },
+    /// Identity of a reference to an absent node.
     #[error("Node not found: {id}")]
     NodeNotFound { id: Id },
 }

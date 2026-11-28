@@ -35,6 +35,7 @@ wire_vocabulary! {
     }
 }
 
+/// Where a report finding came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindingOrigin {
     Local,
@@ -212,18 +213,17 @@ impl ExplainReport {
     }
 }
 
+/// A validation view, computed by [`ValidationReport::select`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Selection {
+    /// Every finding, and the structural failure as [`StructuralFailure`].
     Whole,
     /// The findings concerning one issue, reported as that issue's.
     Issue(IssueIdPrefix),
     /// The findings of a container's bracket scope.
     Scope(IssueIdPrefix),
     /// One graph rule's findings fired by one issue.
-    Rule {
-        issue: IssueIdPrefix,
-        rule: String,
-    },
+    Rule { issue: IssueIdPrefix, rule: String },
 }
 
 impl Selection {
@@ -396,6 +396,7 @@ impl RuleSelectionFault {
     }
 }
 
+/// The membership predicate of one resolved [`Selection`].
 enum Membership<'a> {
     Whole,
     Issue {

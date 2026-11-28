@@ -213,6 +213,7 @@ pub struct IssueIndex<'a> {
     relabelled: BTreeMap<(String, String), BTreeSet<IssueId>>,
 }
 
+/// The records an [`IssueIndex`] changes.
 enum IssueBase<'a> {
     Captured(Box<CapturedIssues<'a>>),
     Layered(IssueView<'a>),
@@ -626,9 +627,14 @@ pub(crate) fn note_repository_pass(records: usize) {
     let _ = records;
 }
 
+/// The issues [`derive_readiness_corrections`] re-derives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadinessScope {
+    /// Issues a mutation can affect: new issues, issues whose dependency list
+    /// changed, and direct dependents of an issue whose effective terminal state
+    /// changed or which was removed.
     Affected,
+    /// Every issue after the mutation.
     All,
 }
 
@@ -723,18 +729,24 @@ fn correct_readiness(
         .collect()
 }
 
+/// A typed reason explaining why an issue is blocked.
+///
 /// Produced by [`query_blocked`]: the CLI matches on these variants to build its
 /// presentation form without re-parsing text. The [`Display`](std::fmt::Display)
 /// implementation renders the human reason string (`dependency:<id>
 /// (<title>:<state>)` and `gate:<key> (<status>)`) with wire tokens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BlockingReason {
+    /// An unmet dependency: the issue waits on `id` (titled `title`), which is in
+    /// `state`, a state that [`is_dependency_met`] rejects (anything short of an
+    /// effective terminal state — `Done`, `Rejected`, or `Archived` retired from
+    /// one of those).
     Dependency {
         id: IssueId,
         title: String,
         state: State,
     },
-    /// `status` is the gate's current
+    /// A required gate that is not yet `Passed`. `status` is the gate's current
     /// status, defaulting to [`GateStatus::Pending`] when it has never been
     /// evaluated.
     Gate { key: GateKey, status: GateStatus },

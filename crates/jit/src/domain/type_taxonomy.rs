@@ -26,13 +26,16 @@ pub enum ValidationFix {
     },
 }
 
+/// Validation warnings (soft constraints that don't block operations).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationWarning {
+    /// A strategic type issue (epic, milestone) is missing its identifying label
     MissingStrategicLabel {
         issue_id: IssueId,
         type_name: String,
         expected_namespace: String,
     },
+    /// A leaf-level issue (task) has no parent association labels
     OrphanedLeaf {
         issue_id: IssueId,
         type_name: String,

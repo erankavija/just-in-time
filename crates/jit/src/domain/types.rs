@@ -182,6 +182,8 @@ impl Assignee {
     }
 }
 
+/// Error returned when a string cannot be parsed as an [`Assignee`].
+///
 /// Distinguishes the failure modes so callers (e.g. agent-identity validation)
 /// can map them to their own user-facing messages while reusing the one parse
 /// path.
@@ -431,6 +433,13 @@ impl TryFrom<IssueWire> for Issue {
     }
 }
 
+/// The readiness change the dependency graph demands for a stored issue.
+///
+/// Readiness is stored on the issue and is also derivable from the graph, so the
+/// two views must agree. [`Issue::derive_readiness_correction`] names the change
+/// that restores agreement for one issue;
+/// [`derive_readiness_corrections`](crate::domain::queries::derive_readiness_corrections)
+/// collects them for the issues a mutation can affect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadinessCorrection {
     /// A [`State::Backlog`] issue nothing blocks belongs in [`State::Ready`].
@@ -1041,8 +1050,10 @@ pub enum LinkedCheckoutWriteStance {
     Allow,
 }
 
+/// Failure to parse a linked-checkout write stance token.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LinkedCheckoutWriteStanceError {
+    /// The value is not one of `"refuse"` or `"allow"`.
     #[error("invalid linked-checkout write stance '{value}'; expected 'refuse' or 'allow'")]
     Invalid { value: String },
 }
@@ -2502,6 +2513,7 @@ wire_vocabulary! {
     }
 }
 
+/// A role that does not resolve to exactly one declaring namespace.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NamespaceRoleError {
     #[error(
