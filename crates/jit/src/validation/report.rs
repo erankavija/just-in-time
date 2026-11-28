@@ -692,9 +692,7 @@ mod tests {
 
     // --- ReportedFinding JSON byte-identical round-trip ----------------------
 
-    /// Serialized `severity` MUST be the snake_case token, not the enum variant
-    /// name. This test locks the JSON output so the refactoring cannot silently
-    /// change the wire format.
+    /// Keep the serialized severity token stable on the wire.
     #[test]
     fn test_reported_finding_json_severity_is_snake_case_token() {
         let cases: &[(Severity, &str)] = &[
@@ -717,7 +715,6 @@ mod tests {
         }
     }
 
-    /// `severity` serializes with the vocabulary's explicit token spelling.
     #[test]
     fn test_reported_finding_json_round_trip_byte_identical() {
         let finding = Finding {
@@ -737,7 +734,6 @@ mod tests {
 
     // --- RuleOutcome JSON byte-identical round-trip --------------------------
 
-    /// `scope` and `severity` serialize with their declared snake_case tokens.
     #[test]
     fn test_rule_outcome_json_scope_severity_byte_identical() {
         let outcome = RuleOutcome {
@@ -754,7 +750,6 @@ mod tests {
         let back: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(back["scope"], "graph", "scope token changed: {json}");
         assert_eq!(back["severity"], "warn", "severity token changed: {json}");
-        // Local scope too.
         let local = RuleOutcome {
             scope: RuleScope::Local,
             severity: Severity::Error,
@@ -771,7 +766,6 @@ mod tests {
 
     // --- is_error / has_errors enum comparisons ------------------------------
 
-    /// `is_error()` must use enum comparison, not a string round-trip.
     #[test]
     fn test_reported_finding_is_error_enum_comparison() {
         let make = |sev: Severity| {
@@ -789,7 +783,6 @@ mod tests {
         assert!(!make(Severity::Off).is_error());
     }
 
-    /// `RuleReport::has_errors()` delegates to `ReportedFinding::is_error()`.
     #[test]
     fn test_rule_report_has_errors_via_enum() {
         let mut report = RuleReport::default();
@@ -805,7 +798,6 @@ mod tests {
         assert!(report.has_errors());
     }
 
-    /// `ExplainReport::has_errors()` uses enum comparison on `severity`.
     #[test]
     fn test_explain_report_has_errors_enum_comparison() {
         let outcome_with = |sev: Severity, passed: bool| RuleOutcome {
@@ -909,7 +901,6 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
             ])
         }
 
-        /// Each finding's message names it.
         fn findings(&self) -> Vec<ReportFinding> {
             let graph = FindingOrigin::Graph {
                 repo_wide_at_transition: false,
@@ -964,7 +955,6 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
             }
         }
 
-        /// A report whose rule set did not load.
         fn unloadable_rules_report(&self) -> ValidationReport {
             ValidationReport {
                 findings: vec![

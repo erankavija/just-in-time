@@ -97,14 +97,11 @@ mod tests {
 
     #[test]
     fn test_levels_are_distinct_on_the_same_violation() {
-        // A single warning-only violation must produce three different outcomes,
-        // so no level is silently a duplicate of another.
         let warn_only = |s: Strictness| s.blocks(false, Severity::Warn);
         assert!(!warn_only(Strictness::Loose));
         assert!(warn_only(Strictness::Strict));
         assert!(!warn_only(Strictness::Permissive));
 
-        // And a single enforced-error violation separates loose from permissive.
         let enforced_error = |s: Strictness| s.blocks(true, Severity::Error);
         assert!(enforced_error(Strictness::Loose));
         assert!(!enforced_error(Strictness::Permissive));

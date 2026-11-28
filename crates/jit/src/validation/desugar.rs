@@ -309,7 +309,6 @@ mod tests {
 
     #[test]
     fn test_require_label_wildcard_default_min_requires_presence() {
-        // No explicit min: "require-label" still demands at least one label.
         let desugared = desugar(&Assertion::RequireLabel {
             label: "req:*".to_string(),
             min: None,
@@ -487,7 +486,6 @@ mod tests {
             heading: "Success Criteria".to_string(),
         })
         .unwrap();
-        // Confirm the slug matched the projection convention.
         assert_eq!(
             desugared["properties"]["sections"]["required"][0],
             "success_criteria"
@@ -537,9 +535,7 @@ mod tests {
 
     #[test]
     fn test_require_section_slug_matches_real_projection() {
-        // End-to-end: desugar a heading, then validate a REAL projection built
-        // from an issue body whose heading text differs in punctuation/case but
-        // slugifies identically. The desugared schema must accept it.
+        // The body heading differs in punctuation and case but slugifies identically.
         use crate::document::MarkdownContentParser;
         use crate::domain::projection::project;
 
@@ -642,8 +638,6 @@ mod tests {
 
     #[test]
     fn test_all_desugared_schemas_compile() {
-        // Every generated schema must be a valid Draft 2020-12 schema the engine
-        // can compile (no findings on an empty object means it compiled and ran).
         let schemas = [
             desugar(&Assertion::RequireLabel {
                 label: "req:*".to_string(),
