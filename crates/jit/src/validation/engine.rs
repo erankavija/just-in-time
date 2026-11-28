@@ -36,27 +36,19 @@ pub type KeywordFactory = dyn for<'a> Fn(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     pub rule: String,
-    /// Severity carried over from the rule that produced this finding.
     pub severity: Severity,
-    /// Human-readable description of the violation (from the validator).
     pub message: String,
 }
 
-/// Error raised when a rule's JSON Schema fails to compile.
-///
 /// Compilation errors are never swallowed: a malformed schema surfaces here as a
 /// `Result::Err` rather than silently producing zero findings.
 #[derive(Debug, Error)]
 #[error("rule '{rule}': failed to compile JSON Schema: {message}")]
 pub struct SchemaCompileError {
-    /// Name of the rule whose schema failed to compile.
     pub rule: String,
-    /// Human-readable description of the compilation failure.
     pub message: String,
 }
 
-/// Compiles and caches JSON Schema validators, then evaluates projections.
-///
 /// The engine owns a cache of compiled [`jsonschema::Validator`]s keyed by
 /// **schema identity** — each schema's canonical serialized form itself (not a
 /// lossy hash) — rather than by rule name. Compilation happens lazily on first use of a
@@ -86,7 +78,6 @@ impl std::fmt::Debug for SchemaEngine {
 }
 
 impl SchemaEngine {
-    /// Create an engine with an empty validator cache.
     pub fn new() -> Self {
         Self::default()
     }
@@ -111,49 +102,6 @@ impl SchemaEngine {
     /// By convention `name` should start with `x-jit-`, but no naming check is
     /// imposed here — `jsonschema` accepts any keyword name.
     ///
-    /// # Examples
-    ///
-    /// ```
-    /// use jit::validation::engine::SchemaEngine;
-    /// use jsonschema::{Keyword, ValidationError};
-    ///
-    /// struct NonEmpty;
-    /// impl Keyword for NonEmpty {
-    ///     fn validate<'i>(&self, i: &'i serde_json::Value) -> Result<(), ValidationError<'i>> {
-    ///         if self.is_valid(i) {
-    ///             Ok(())
-    ///         } else {
-    ///             Err(ValidationError::custom("string must not be empty"))
-    ///         }
-    ///     }
-    ///     fn is_valid(&self, i: &serde_json::Value) -> bool {
-    ///         i.as_str().is_none_or(|s| !s.is_empty())
-    ///     }
-    /// }
-    ///
-    /// let engine = SchemaEngine::new()
-    ///     .with_keyword("x-jit-non-empty", |_p, _s, _l| Ok(Box::new(NonEmpty)));
-    /// assert_eq!(engine.registered_keywords(), vec!["x-jit-non-empty".to_string()]);
-    ///
-    /// let toml = r#"
-    /// [[rules]]
-    /// name = "title-non-empty"
-    /// assert = { json-schema = "schemas/t.json" }
-    /// "#;
-    /// let schema = br#"{ "type": "object",
-    ///     "properties": { "title": { "type": "string", "x-jit-non-empty": true } } }"#;
-    /// let set = jit::declarations::rules::RuleSet::parse(
-    ///     toml,
-    ///     None,
-    ///     [("schemas/t.json".to_string(), schema.to_vec())],
-    /// )
-    /// .unwrap();
-    ///
-    /// let bad = serde_json::json!({ "title": "" });
-    /// assert_eq!(engine.validate(&set.rules[0], &bad).unwrap().len(), 1);
-    /// let ok = serde_json::json!({ "title": "hello" });
-    /// assert!(engine.validate(&set.rules[0], &ok).unwrap().is_empty());
-    /// ```
     #[must_use]
     pub fn with_keyword<N, F>(mut self, name: N, factory: F) -> Self
     where
@@ -269,9 +217,6 @@ fn rule_schema(rule: &Rule) -> Option<&serde_json::Value> {
     }
 }
 
-/// Render a single [`ValidationError`] into an actionable [`Finding`] message
-/// (CC-4).
-///
 /// This is the one renderer shared by [`SchemaEngine::validate`],
 /// [`evaluate_local`](crate::validation::local)'s write-path `iter_errors` loop,
 /// and the `jit validate` command path, so message quality is fixed in exactly
@@ -431,9 +376,6 @@ fn render_contains_message(
     }
 }
 
-/// Walk `schema` using the segments of `schema_path` to locate the `contains`
-/// subschema and return a reference to it, or `None` if the walk fails.
-///
 /// # Schema-path variants
 ///
 /// A `ValidationErrorKind::Contains` error can originate from two different
@@ -492,9 +434,6 @@ fn walk_schema_path<'s>(
     Some(node)
 }
 
-/// Look up the original heading for a section `slug` via the
-/// `x-jit-section-heading` annotation desugar emits on the section subschema.
-///
 /// Returns `None` when the schema carries no annotation for the slug (e.g. a
 /// hand-written `json-schema` rule), in which case the caller falls back to the
 /// slug itself — never a lossy de-slugify.
@@ -532,8 +471,6 @@ fn did_you_mean_section(required_slug: &str, projection: &serde_json::Value) -> 
         .map(|(_, present, value)| section_present_heading(value, present))
 }
 
-/// Recover a present section's display heading from its projected value
-/// (`{"heading": "...", "items": [...]}`), falling back to the slug.
 fn section_present_heading(value: &serde_json::Value, slug: &str) -> String {
     value
         .get("heading")
@@ -541,9 +478,6 @@ fn section_present_heading(value: &serde_json::Value, slug: &str) -> String {
         .map_or_else(|| slug.to_string(), str::to_string)
 }
 
-/// Prefix a message with its readable instance path, e.g.
-/// `at sections.success_criteria.items: <message>`. An empty path (the
-/// projection root) yields the message unchanged.
 fn with_path_prefix(readable_path: &str, message: &str) -> String {
     if readable_path.is_empty() {
         message.to_string()
@@ -564,8 +498,6 @@ fn readable_instance_path(path: &Location) -> String {
         .join(".")
 }
 
-/// Decode the two JSON Pointer escapes (`~1` -> `/`, `~0` -> `~`) in a single
-/// pointer token so a section slug containing them renders literally.
 fn unescape_pointer_token(token: &str) -> String {
     token.replace("~1", "/").replace("~0", "~")
 }
@@ -609,8 +541,7 @@ fn is_zero_width(ch: char) -> bool {
     )
 }
 
-/// Levenshtein edit distance over `char`s, used for the section did-you-mean
-/// hint. Kept local to the renderer so the message layer carries no dependency
+/// Kept local to the renderer so the message layer carries no dependency
 /// on other modules' internals.
 fn levenshtein(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
@@ -905,9 +836,7 @@ assert = { json-schema = "schemas/b.json" }
     fn test_same_name_different_schema_does_not_alias() {
         // Construct TWO Rules with the SAME `name` but DIFFERENT JSON schemas
         // DIRECTLY through the public Rule/RuleSet/Assertion::JsonSchema API,
-        // bypassing the TOML loader (which would reject the duplicate name). Each
-        // rule must validate against ITS OWN schema — no validator reuse across
-        // the two schemas.
+        // bypassing the TOML loader (which would reject the duplicate name).
         use crate::declarations::rules::{Assertion, Rule, SchemaSource, Selector};
         use std::path::PathBuf;
 
