@@ -14,9 +14,7 @@ fn identity_paths(temp_dir: &TempDir) -> WorktreePaths {
 #[test]
 fn test_generate_worktree_id_is_deterministic() {
     let path = PathBuf::from("/home/user/project");
-    let timestamp = chrono::DateTime::parse_from_rfc3339("2026-01-06T20:00:00Z")
-        .unwrap()
-        .with_timezone(&chrono::Utc);
+    let timestamp = "2026-01-06T20:00:00Z".parse::<jiff::Timestamp>().unwrap();
 
     let id1 = generate_worktree_id(&path, timestamp).unwrap();
     let id2 = generate_worktree_id(&path, timestamp).unwrap();
@@ -27,7 +25,7 @@ fn test_generate_worktree_id_is_deterministic() {
 #[test]
 fn test_generate_worktree_id_format() {
     let path = PathBuf::from("/test/path");
-    let timestamp = chrono::Utc::now();
+    let timestamp = jiff::Timestamp::now();
 
     let id = generate_worktree_id(&path, timestamp).unwrap();
 
@@ -48,7 +46,7 @@ fn test_generate_worktree_id_format() {
 
 #[test]
 fn test_generate_worktree_id_different_paths_different_ids() {
-    let timestamp = chrono::Utc::now();
+    let timestamp = jiff::Timestamp::now();
 
     let id1 = generate_worktree_id(&PathBuf::from("/path/one"), timestamp).unwrap();
     let id2 = generate_worktree_id(&PathBuf::from("/path/two"), timestamp).unwrap();
@@ -60,12 +58,8 @@ fn test_generate_worktree_id_different_paths_different_ids() {
 fn test_generate_worktree_id_different_timestamps_different_ids() {
     let path = PathBuf::from("/same/path");
 
-    let time1 = chrono::DateTime::parse_from_rfc3339("2026-01-06T20:00:00Z")
-        .unwrap()
-        .with_timezone(&chrono::Utc);
-    let time2 = chrono::DateTime::parse_from_rfc3339("2026-01-06T20:01:00Z")
-        .unwrap()
-        .with_timezone(&chrono::Utc);
+    let time1 = "2026-01-06T20:00:00Z".parse::<jiff::Timestamp>().unwrap();
+    let time2 = "2026-01-06T20:01:00Z".parse::<jiff::Timestamp>().unwrap();
 
     let id1 = generate_worktree_id(&path, time1).unwrap();
     let id2 = generate_worktree_id(&path, time2).unwrap();
@@ -83,7 +77,7 @@ fn test_worktree_identity_serialization() {
         worktree_id: "wt:abc123ef".parse().unwrap(),
         branch: "main".to_string(),
         root: "/path/to/worktree".to_string(),
-        created_at: chrono::Utc::now(),
+        created_at: jiff::Timestamp::now(),
         relocated_at: None,
     };
 
@@ -183,7 +177,7 @@ fn test_init_removes_copied_worktree_json_with_wrong_path() {
         worktree_id: "wt:wrongid1".parse().unwrap(),
         branch: "main".to_string(),
         root: "/some/other/worktree".to_string(), // Wrong path!
-        created_at: chrono::Utc::now(),
+        created_at: jiff::Timestamp::now(),
         relocated_at: None,
     };
 
@@ -211,7 +205,7 @@ fn test_init_preserves_correct_worktree_json() {
         worktree_id: "wt:correct1".parse().unwrap(),
         branch: "main".to_string(),
         root: cli.root().to_string_lossy().to_string(), // Correct path
-        created_at: chrono::Utc::now(),
+        created_at: jiff::Timestamp::now(),
         relocated_at: None,
     };
 
@@ -242,7 +236,7 @@ fn test_init_is_idempotent() {
         worktree_id: "wt:stable01".parse().unwrap(),
         branch: "main".to_string(),
         root: cli.root().to_string_lossy().to_string(),
-        created_at: chrono::Utc::now(),
+        created_at: jiff::Timestamp::now(),
         relocated_at: None,
     };
 

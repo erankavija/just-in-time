@@ -166,7 +166,7 @@ impl<S: IssueStore + RepositoryStateStore> ProfileOps<'_, S> {
                         gate_run_references: Vec::new(),
                         gate_presets: Vec::new(),
                         document_links: Vec::new(),
-                        now: chrono::Utc::now(),
+                        now: jiff::Timestamp::now(),
                         history: None,
                     },
                 );

@@ -2004,7 +2004,7 @@ fn apply_captured_issue_mutation(
                 issue.gates_status.entry(key.clone()).or_insert(GateState {
                     status: GateStatus::Pending,
                     updated_by: None,
-                    updated_at: chrono::DateTime::default(),
+                    updated_at: jiff::Timestamp::UNIX_EPOCH,
                     run_id: None,
                 });
                 added.push(key.clone());
@@ -2090,7 +2090,7 @@ fn apply_captured_issue_mutation(
             let replacement = GateState {
                 status: *status,
                 updated_by: by.clone(),
-                updated_at: chrono::DateTime::default(),
+                updated_at: jiff::Timestamp::UNIX_EPOCH,
                 run_id: Some(run_id.clone()),
             };
             issue.gates_status.insert(gate_key.clone(), replacement);
@@ -4093,7 +4093,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             GateState {
                 status: GateStatus::Passed,
                 updated_by: Some("human:reviewer".parse().unwrap()),
-                updated_at: chrono::Utc::now(),
+                updated_at: jiff::Timestamp::now(),
                 run_id: None,
             },
         );
@@ -4146,8 +4146,8 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
             commit: None,
             branch: None,
             status: crate::domain::GateRunStatus::Passed,
-            started_at: chrono::Utc::now(),
-            completed_at: Some(chrono::Utc::now()),
+            started_at: jiff::Timestamp::now(),
+            completed_at: Some(jiff::Timestamp::now()),
             duration_ms: Some(1),
             exit_code: Some(0),
             termination: None,
@@ -4255,9 +4255,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         };
         let context = MutationContext::deterministic(
             [7; 32],
-            chrono::DateTime::parse_from_rfc3339("2026-07-20T10:11:12Z")
-                .unwrap()
-                .with_timezone(&chrono::Utc),
+            "2026-07-20T10:11:12Z".parse::<jiff::Timestamp>().unwrap(),
         );
 
         let mut first_session = storage.open_mutation_session(layout.clone()).unwrap();
@@ -4347,7 +4345,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
                 GateState {
                     status,
                     updated_by: Some(actor.clone()),
-                    updated_at: chrono::DateTime::UNIX_EPOCH,
+                    updated_at: jiff::Timestamp::UNIX_EPOCH,
                     run_id: None,
                 },
             );
@@ -4358,9 +4356,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
                 status,
                 by: Some(actor.clone()),
             };
-            let first_time = chrono::DateTime::parse_from_rfc3339("2026-07-20T10:00:00Z")
-                .unwrap()
-                .with_timezone(&chrono::Utc);
+            let first_time = "2026-07-20T10:00:00Z".parse::<jiff::Timestamp>().unwrap();
             let first_context = MutationContext::deterministic([31; 32], first_time);
             let mut first_session = storage.open_mutation_session(layout.clone()).unwrap();
             let first_image = first_session
@@ -4383,9 +4379,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
                 first_time
             );
 
-            let second_time = chrono::DateTime::parse_from_rfc3339("2026-07-20T11:00:00Z")
-                .unwrap()
-                .with_timezone(&chrono::Utc);
+            let second_time = "2026-07-20T11:00:00Z".parse::<jiff::Timestamp>().unwrap();
             let second_context = MutationContext::deterministic([32; 32], second_time);
             let mut second_session = storage.open_mutation_session(layout.clone()).unwrap();
             let second_image = second_session
@@ -4500,9 +4494,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         };
         let context = MutationContext::deterministic(
             [41; 32],
-            chrono::DateTime::parse_from_rfc3339("2026-07-20T12:00:00Z")
-                .unwrap()
-                .with_timezone(&chrono::Utc),
+            "2026-07-20T12:00:00Z".parse::<jiff::Timestamp>().unwrap(),
         );
 
         let mut first_session = storage.open_mutation_session(layout.clone()).unwrap();

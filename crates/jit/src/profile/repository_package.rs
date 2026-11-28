@@ -1186,7 +1186,7 @@ mod tests {
             std::slice::from_ref(&issue),
             &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
             crate::domain::ContentFormat::Markdown,
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         )
     }
 

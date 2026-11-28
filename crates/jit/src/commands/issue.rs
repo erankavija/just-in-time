@@ -43,7 +43,7 @@ impl GateView {
         GateView {
             key: key.clone(),
             status,
-            last_run_at: latest.map(|r| r.started_at.to_rfc3339()),
+            last_run_at: latest.map(|r| r.started_at.to_string()),
             exit_code: latest.and_then(|r| r.exit_code),
             absent_run_id: None,
         }
@@ -195,11 +195,11 @@ impl IssueShowResponse {
                 .collect(),
             labels: issue.labels,
             content_format: issue.content_format,
-            created_at: issue.created_at.to_rfc3339(),
-            updated_at: issue.updated_at.to_rfc3339(),
-            first_ready_at: issue.first_ready_at.map(|t| t.to_rfc3339()),
-            claimed_at: issue.claimed_at.map(|t| t.to_rfc3339()),
-            done_at: issue.done_at.map(|t| t.to_rfc3339()),
+            created_at: issue.created_at.to_string(),
+            updated_at: issue.updated_at.to_string(),
+            first_ready_at: issue.first_ready_at.map(|t| t.to_string()),
+            claimed_at: issue.claimed_at.map(|t| t.to_string()),
+            done_at: issue.done_at.map(|t| t.to_string()),
         }
     }
 
@@ -3583,7 +3583,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             crate::domain::GateState {
                 status: crate::domain::GateStatus::Passed,
                 updated_by: None,
-                updated_at: chrono::Utc::now(),
+                updated_at: jiff::Timestamp::now(),
                 run_id: None,
             },
         );

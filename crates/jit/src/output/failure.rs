@@ -855,7 +855,7 @@ mod exit_code_projection_tests {
             commit: None,
             branch: None,
             status,
-            started_at: chrono::Utc::now(),
+            started_at: jiff::Timestamp::now(),
             completed_at: None,
             duration_ms: None,
             exit_code: Some(1),

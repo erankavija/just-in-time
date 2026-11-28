@@ -49,8 +49,8 @@ pub(in crate::storage) fn cleanup_stale_locks(
     lock_dir: &Path,
 ) -> Result<Vec<StorageWarning>> {
     use crate::storage::lock::LockMetadata;
-    use chrono::Utc;
     use fs4::fs_std::FileExt;
+    use jiff::Timestamp;
 
     let open = |leaf: &Path, write: bool| {
         let mut options = OpenOptions::new();
@@ -87,11 +87,11 @@ pub(in crate::storage) fn cleanup_stale_locks(
         else {
             continue;
         };
-        let age = Utc::now().signed_duration_since(meta.created_at);
-        if age.num_seconds() > 3600 {
+        let age = Timestamp::now().duration_since(meta.created_at);
+        if age.as_secs() > 3600 {
             warnings.push(StorageWarning::LockVeryOld {
                 path,
-                age_secs: age.num_seconds(),
+                age_secs: age.as_secs(),
                 pid: meta.pid,
                 agent_id: meta.agent_id.clone(),
             });
@@ -124,11 +124,7 @@ mod tests {
 
     /// Write `.lock.meta` beside `lock_path`, naming `pid` as holder since
     /// `created_at`; returns its path.
-    fn plant_metadata(
-        lock_path: &Path,
-        pid: u32,
-        created_at: chrono::DateTime<chrono::Utc>,
-    ) -> PathBuf {
+    fn plant_metadata(lock_path: &Path, pid: u32, created_at: jiff::Timestamp) -> PathBuf {
         let meta_path = lock_path.with_extension("lock.meta");
         let metadata = crate::storage::lock::LockMetadata {
             pid,
@@ -160,7 +156,7 @@ mod tests {
     #[test]
     fn test_cleanup_stale_locks_clears_metadata_of_unheld_lock_and_keeps_its_inode() {
         let (_temp_dir, lock_dir, lock_path) = lock_fixture();
-        let meta_path = plant_metadata(&lock_path, std::process::id(), chrono::Utc::now());
+        let meta_path = plant_metadata(&lock_path, std::process::id(), jiff::Timestamp::now());
         let earlier = open_lock(&lock_path);
 
         let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();
@@ -210,7 +206,7 @@ mod tests {
         plant_metadata(
             &paths.shared_jit.join("locks/claims.lock"),
             u32::MAX - 1,
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         );
 
         cleanup_stale_control_locks(&paths).unwrap();
@@ -232,7 +228,7 @@ mod tests {
         let (_temp_dir, lock_dir, lock_path) = lock_fixture();
         let holding = open_lock(&lock_path);
         holding.lock_exclusive().unwrap();
-        let created_at = chrono::Utc::now() - chrono::Duration::hours(2);
+        let created_at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
         let meta_path = plant_metadata(&lock_path, std::process::id(), created_at);
 
         let warnings = cleanup_stale_locks(&held(&lock_dir), &lock_dir).unwrap();

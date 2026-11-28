@@ -1521,10 +1521,8 @@ mod tests {
         let config = VirtualPath::CONFIG;
         let image = ImageBuilder::new().file(config.clone(), b"old").build();
         let delta = RepositoryDelta::new(image.layout(), vec![write(&config, b"new")]).unwrap();
-        let context = MutationContext::deterministic(
-            [7; 32],
-            chrono::DateTime::from_timestamp(1, 0).unwrap(),
-        );
+        let context =
+            MutationContext::deterministic([7; 32], jiff::Timestamp::from_second(1).unwrap());
 
         let first = MaterializationPlan::new(&image, delta.clone(), &context).unwrap();
         let retried = MaterializationPlan::new(&image, delta, &context).unwrap();

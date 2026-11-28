@@ -1178,7 +1178,7 @@ impl From<&Issue> for IssueUpdateResponse {
             id: issue.id.clone(),
             short_id: issue.short_id(),
             state: issue.state,
-            updated_at: issue.updated_at.to_rfc3339(),
+            updated_at: issue.updated_at.to_string(),
         }
     }
 }
@@ -1238,7 +1238,7 @@ impl From<&Issue> for IssueShowSummaryResponse {
 /// # Examples
 ///
 /// ```
-/// use chrono::Utc;
+/// use jiff::Timestamp;
 /// use jit::declarations::GateStage;
 /// use jit::domain::{GateEvaluationStability, GateRunResult, GateRunStatus, GateVerdictOrigin};
 /// use jit::output::GateRunSummary;
@@ -1252,7 +1252,7 @@ impl From<&Issue> for IssueShowSummaryResponse {
 ///     commit: None,
 ///     branch: None,
 ///     status: GateRunStatus::Passed,
-///     started_at: Utc::now(),
+///     started_at: Timestamp::now(),
 ///     completed_at: None,
 ///     duration_ms: None,
 ///     exit_code: Some(0),
@@ -1348,8 +1348,8 @@ impl GateRunSummary {
             key: r.gate_key.clone(),
             stage: r.stage,
             status: r.status,
-            started_at: r.started_at.to_rfc3339(),
-            completed_at: r.completed_at.map(|t| t.to_rfc3339()),
+            started_at: r.started_at.to_string(),
+            completed_at: r.completed_at.map(|t| t.to_string()),
             duration_ms: r.duration_ms,
             exit_code: r.exit_code,
             termination: r.termination,
@@ -1796,7 +1796,7 @@ mod tests {
     #[test]
     fn test_show_response_surfaces_lifecycle_timestamps() {
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
-        let at = chrono::Utc::now();
+        let at = jiff::Timestamp::now();
         issue.mark_first_ready(at);
         issue.mark_claimed(at);
         issue.mark_done(at);
@@ -1806,10 +1806,10 @@ mod tests {
 
         assert_eq!(
             v["first_ready_at"],
-            serde_json::Value::String(at.to_rfc3339())
+            serde_json::Value::String(at.to_string())
         );
-        assert_eq!(v["claimed_at"], serde_json::Value::String(at.to_rfc3339()));
-        assert_eq!(v["done_at"], serde_json::Value::String(at.to_rfc3339()));
+        assert_eq!(v["claimed_at"], serde_json::Value::String(at.to_string()));
+        assert_eq!(v["done_at"], serde_json::Value::String(at.to_string()));
     }
 
     #[test]
@@ -1947,11 +1947,11 @@ mod tests {
     fn test_show_response_gate_with_run_is_enriched() {
         use crate::declarations::GateStage;
         use crate::domain::{GateRunResult, GateRunStatus, GateState, GateStatus};
-        use chrono::Utc;
+        use jiff::Timestamp;
 
         let mut issue = crate::test_utils::fixture_issue("T".to_string(), "B".to_string());
         issue.gates_required = vec!["tests".parse().unwrap()];
-        let run_at = Utc::now();
+        let run_at = Timestamp::now();
         let run_id = crate::test_utils::gate_run_id(1);
         issue.gates_status.insert(
             "tests".parse().unwrap(),
@@ -1995,7 +1995,7 @@ mod tests {
         assert_eq!(gate["key"], "tests");
         assert_eq!(gate["status"], "passed");
         assert_eq!(gate["exit_code"], 0);
-        assert_eq!(gate["last_run_at"], run_at.to_rfc3339());
+        assert_eq!(gate["last_run_at"], run_at.to_string());
     }
 
     #[test]
@@ -2349,7 +2349,7 @@ mod tests {
 
     #[test]
     fn test_lease_list_response_serializes_null_options_and_empty_warnings() {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         let lease = crate::storage::claim_coordinator::Lease {
             lease_id: "00000000-0000-4000-8000-000000000001".parse().unwrap(),
             issue_id: crate::test_utils::issue_id(0x4000_8000_0000_0000_0001_aaaa_aaaa),

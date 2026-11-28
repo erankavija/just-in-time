@@ -653,7 +653,7 @@ fn test_strict_lease_enforced_mutation_leaves_the_claims_log_unchanged() {
     let paths = WorktreePaths::detect_for_data_root(&repo.cli.root().join(".jit"), repo.cli.root())
         .unwrap();
     let y: IssueId = repo.y.parse().unwrap();
-    let acquired_at = chrono::Utc::now() - chrono::Duration::hours(1);
+    let acquired_at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
     plant_lease(
         &paths.shared_jit,
         &Lease {
@@ -664,7 +664,7 @@ fn test_strict_lease_enforced_mutation_leaves_the_claims_log_unchanged() {
             branch: None,
             ttl_secs: 60,
             acquired_at,
-            expires_at: Some(acquired_at + chrono::Duration::seconds(60)),
+            expires_at: Some(acquired_at + jiff::SignedDuration::from_secs(60)),
             last_beat: acquired_at,
         },
     )

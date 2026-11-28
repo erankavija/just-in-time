@@ -9,7 +9,7 @@
 #[cfg(any(test, feature = "test-support"))]
 use crate::domain::identity::IssueId;
 #[cfg(any(test, feature = "test-support"))]
-use chrono::DateTime;
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -237,7 +237,7 @@ impl EventTag {
         };
         Event::new(
             "00000000-0000-0000-0000-000000000000".to_string(),
-            DateTime::UNIX_EPOCH,
+            Timestamp::UNIX_EPOCH,
             body,
         )
     }

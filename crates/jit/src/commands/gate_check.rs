@@ -39,7 +39,7 @@ fn reused_gate_run(
     issue_id: &IssueId,
     stage: GateStage,
 ) -> GateRunResult {
-    let started_at = chrono::Utc::now();
+    let started_at = jiff::Timestamp::now();
     GateRunResult {
         schema_version: crate::domain::GATE_RUN_SCHEMA_VERSION,
         run_id: run_id.clone(),
@@ -163,7 +163,7 @@ impl SharedValidation {
                 residence,
                 issues,
             )?,
-            now: chrono::Utc::now(),
+            now: jiff::Timestamp::now(),
             history,
         })
     }
@@ -718,7 +718,7 @@ pub(super) fn gate_state_from_run(result: &GateRunResult) -> GateState {
     GateState {
         status,
         updated_by: result.by.clone(),
-        updated_at: chrono::DateTime::default(),
+        updated_at: jiff::Timestamp::UNIX_EPOCH,
         run_id: Some(result.run_id.clone()),
     }
 }
@@ -1102,7 +1102,7 @@ fn builtin_fault_run(
         stage,
     }: GateRunSubject<'_>,
     command: &str,
-    started_at: chrono::DateTime<chrono::Utc>,
+    started_at: jiff::Timestamp,
     start: std::time::Instant,
     fault: &anyhow::Error,
 ) -> GateRunResult {
@@ -1117,7 +1117,7 @@ fn builtin_fault_run(
         branch: None,
         status: GateRunStatus::Error,
         started_at,
-        completed_at: Some(chrono::Utc::now()),
+        completed_at: Some(jiff::Timestamp::now()),
         duration_ms: Some(start.elapsed().as_millis() as u64),
         exit_code: Some(gate_execution::CHECKER_TEMPFAIL_EXIT),
         termination: None,
@@ -1574,7 +1574,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             issue_id,
             stage,
         } = subject;
-        let started_at = chrono::Utc::now();
+        let started_at = jiff::Timestamp::now();
         let start = std::time::Instant::now();
 
         let command = match checker {
@@ -1681,7 +1681,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             // named commit for the tree to match.
             status,
             started_at,
-            completed_at: Some(chrono::Utc::now()),
+            completed_at: Some(jiff::Timestamp::now()),
             duration_ms: Some(start.elapsed().as_millis() as u64),
             exit_code: Some(if status == GateRunStatus::Passed {
                 0
@@ -2142,7 +2142,7 @@ mod tests {
     use crate::test_harness::seed_memory_repository_file;
     use crate::test_utils::add_reducing_edge;
     use crate::test_utils::document_reference;
-    use chrono::{TimeZone, Utc};
+    use jiff::Timestamp;
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 
@@ -2445,8 +2445,8 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
             commit: Some("abc123".to_string()),
             branch: Some("main".to_string()),
             status: GateRunStatus::Failed,
-            started_at: Utc.timestamp_opt(started_at, 0).unwrap(),
-            completed_at: Some(Utc.timestamp_opt(started_at + 1, 0).unwrap()),
+            started_at: Timestamp::from_second(started_at).unwrap(),
+            completed_at: Some(Timestamp::from_second(started_at + 1).unwrap()),
             duration_ms: Some(1_000),
             exit_code: Some(1),
             termination: None,
@@ -2977,7 +2977,7 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
                 crate::domain::GateState {
                     status: GateStatus::Passed,
                     updated_by: None,
-                    updated_at: chrono::DateTime::default(),
+                    updated_at: jiff::Timestamp::UNIX_EPOCH,
                     run_id: Some(absent.clone()),
                 },
             );
@@ -3532,7 +3532,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             crate::domain::GateState {
                 status: crate::domain::GateStatus::Failed,
                 updated_by: None,
-                updated_at: Utc::now(),
+                updated_at: Timestamp::now(),
                 run_id: Some(run_id.clone()),
             },
         );
@@ -4219,7 +4219,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                 gate_run_references: Vec::new(),
                 gate_presets: Vec::new(),
                 document_links: Vec::new(),
-                now: chrono::Utc::now(),
+                now: jiff::Timestamp::now(),
                 history: None,
             },
         );
@@ -4531,7 +4531,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_pass_gate_manual_attestation_publishes_attested_gate_run() {
         let executor = setup();
         let issue_id = seed_review_issue(&executor);
-        let before = Utc::now();
+        let before = Timestamp::now();
 
         executor
             .gates()
@@ -4555,7 +4555,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             Some("human:me")
         );
         assert_eq!(run.origin, crate::domain::GateVerdictOrigin::Attested);
-        assert!(run.started_at >= before && run.started_at <= Utc::now());
+        assert!(run.started_at >= before && run.started_at <= Timestamp::now());
         assert_eq!(
             executor
                 .gates()
@@ -5848,7 +5848,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
                     crate::domain::GateState {
                         status: *status,
                         updated_by: None,
-                        updated_at: Utc::now(),
+                        updated_at: Timestamp::now(),
                         run_id: None,
                     },
                 )
@@ -6536,7 +6536,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let mut concurrent = prior_run(
             &crate::test_utils::gate_run_id(0xcc),
             &"run-race".parse().unwrap(),
-            chrono::Utc::now().timestamp(),
+            jiff::Timestamp::now().as_second(),
             None,
         );
         concurrent.issue_id = issue_id.clone();

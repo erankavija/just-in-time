@@ -1353,11 +1353,11 @@ fn derive_document_remove(
 }
 
 fn commit_info_from_git(commit: crate::storage::git::FileHistoryCommit) -> CommitInfo {
-    let datetime = chrono::DateTime::from_timestamp(commit.commit_time(), 0).unwrap_or_default();
+    let datetime = jiff::Timestamp::from_second(commit.commit_time()).unwrap_or_default();
     CommitInfo {
         sha: commit.commit().as_str()[..7].to_string(),
         author: commit.author().to_string(),
-        date: datetime.format("%Y-%m-%d %H:%M:%S").to_string(),
+        date: datetime.strftime("%Y-%m-%d %H:%M:%S").to_string(),
         message: commit.message().trim().to_string(),
     }
 }

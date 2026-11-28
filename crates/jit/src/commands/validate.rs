@@ -903,7 +903,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                     gate_run_references,
                     gate_presets,
                     document_links: Vec::new(),
-                    now: chrono::Utc::now(),
+                    now: jiff::Timestamp::now(),
                     history: Some(crate::validation::HistoryVerdicts { record_fidelity }),
                 };
                 Ok(Some((captured, inputs, divergences)))
@@ -1030,7 +1030,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ValidationOps<'_, S> 
                     gate_run_references,
                     gate_presets: Vec::new(),
                     document_links: Vec::new(),
-                    now: chrono::Utc::now(),
+                    now: jiff::Timestamp::now(),
                     history: None,
                 };
                 Ok(Some((captured, inputs, issues)))
@@ -1578,13 +1578,13 @@ impl<S: IssueStore> ValidationOps<'_, S> {
     /// Vector of invalid lease descriptions with fix suggestions
     pub fn validate_leases(&self) -> Result<Vec<String>> {
         use crate::storage::claim_coordinator::read_leases;
-        use chrono::Utc;
+        use jiff::Timestamp;
         use std::collections::HashSet;
 
         let leases = read_leases(self.exec.require_worktree_paths()?)?;
 
         let mut invalid_leases = Vec::new();
-        let now = Utc::now();
+        let now = Timestamp::now();
         let recorded_worktrees = if leases.is_empty() {
             HashSet::new()
         } else {
@@ -1595,7 +1595,7 @@ impl<S: IssueStore> ValidationOps<'_, S> {
             // Check if lease has expired
             if lease.is_expired(now) {
                 if let Some(expires_at) = lease.expires_at {
-                    let duration = now.signed_duration_since(expires_at);
+                    let duration = now.duration_since(expires_at);
                     invalid_leases.push(format!(
                         "Lease {} (Issue {}): Expired {} ago\n  Fix: jit claim release {}",
                         lease.lease_id,
@@ -1644,8 +1644,8 @@ fn force_evict_remedy(lease: &crate::storage::claim_coordinator::Lease) -> Strin
 }
 
 /// Format duration in human-readable form
-fn format_duration(duration: chrono::Duration) -> String {
-    let secs = duration.num_seconds();
+fn format_duration(duration: jiff::SignedDuration) -> String {
+    let secs = duration.as_secs();
     if secs < 60 {
         if secs == 1 {
             "1 second".to_string()
@@ -1706,7 +1706,7 @@ mod tests {
     use crate::storage::JsonFileStorage;
     use crate::test_utils::read_repo_text;
     use crate::validation::ValidationReport;
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
     use std::path::PathBuf;
 
     const DEFAULT_LABEL_ASSERTION: &str =
@@ -2415,33 +2415,39 @@ mod tests {
 
     #[test]
     fn test_format_duration_seconds() {
-        assert_eq!(format_duration(Duration::seconds(1)), "1 second");
-        assert_eq!(format_duration(Duration::seconds(30)), "30 seconds");
-        assert_eq!(format_duration(Duration::seconds(59)), "59 seconds");
+        assert_eq!(format_duration(SignedDuration::from_secs(1)), "1 second");
+        assert_eq!(format_duration(SignedDuration::from_secs(30)), "30 seconds");
+        assert_eq!(format_duration(SignedDuration::from_secs(59)), "59 seconds");
     }
 
     #[test]
     fn test_format_duration_minutes() {
-        assert_eq!(format_duration(Duration::seconds(60)), "1 minute");
-        assert_eq!(format_duration(Duration::seconds(90)), "1 minute");
-        assert_eq!(format_duration(Duration::seconds(120)), "2 minutes");
-        assert_eq!(format_duration(Duration::seconds(3599)), "59 minutes");
+        assert_eq!(format_duration(SignedDuration::from_secs(60)), "1 minute");
+        assert_eq!(format_duration(SignedDuration::from_secs(90)), "1 minute");
+        assert_eq!(format_duration(SignedDuration::from_secs(120)), "2 minutes");
+        assert_eq!(
+            format_duration(SignedDuration::from_secs(3599)),
+            "59 minutes"
+        );
     }
 
     #[test]
     fn test_format_duration_hours() {
-        assert_eq!(format_duration(Duration::seconds(3600)), "1 hour");
-        assert_eq!(format_duration(Duration::seconds(3700)), "1 hour");
-        assert_eq!(format_duration(Duration::seconds(7200)), "2 hours");
-        assert_eq!(format_duration(Duration::seconds(86399)), "23 hours");
+        assert_eq!(format_duration(SignedDuration::from_secs(3600)), "1 hour");
+        assert_eq!(format_duration(SignedDuration::from_secs(3700)), "1 hour");
+        assert_eq!(format_duration(SignedDuration::from_secs(7200)), "2 hours");
+        assert_eq!(
+            format_duration(SignedDuration::from_secs(86399)),
+            "23 hours"
+        );
     }
 
     #[test]
     fn test_format_duration_days() {
-        assert_eq!(format_duration(Duration::seconds(86400)), "1 day");
-        assert_eq!(format_duration(Duration::seconds(90000)), "1 day");
-        assert_eq!(format_duration(Duration::seconds(172800)), "2 days");
-        assert_eq!(format_duration(Duration::seconds(604800)), "7 days");
+        assert_eq!(format_duration(SignedDuration::from_secs(86400)), "1 day");
+        assert_eq!(format_duration(SignedDuration::from_secs(90000)), "1 day");
+        assert_eq!(format_duration(SignedDuration::from_secs(172800)), "2 days");
+        assert_eq!(format_duration(SignedDuration::from_secs(604800)), "7 days");
     }
 
     // --- dangling-item-link pass (REQ-08 clause i, REQ-03) --------------------
@@ -2998,7 +3004,7 @@ depends_on = ["planning"]
                 gate_run_references: Vec::new(),
                 gate_presets: Vec::new(),
                 document_links: Vec::new(),
-                now: Utc::now(),
+                now: Timestamp::now(),
                 history: None,
             },
         ))
@@ -3039,7 +3045,7 @@ depends_on = ["planning"]
                 gate_run_references: Vec::new(),
                 gate_presets: Vec::new(),
                 document_links: Vec::new(),
-                now: Utc::now(),
+                now: Timestamp::now(),
                 history: None,
             },
         ))

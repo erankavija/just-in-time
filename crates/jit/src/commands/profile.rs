@@ -1037,7 +1037,7 @@ fn final_validation_refusal(plan: &MaterializationPlan) -> Result<Option<Profile
             gate_run_references: Vec::new(),
             gate_presets: Vec::new(),
             document_links: Vec::new(),
-            now: chrono::Utc::now(),
+            now: jiff::Timestamp::now(),
             history: None,
         },
     );
@@ -2707,9 +2707,7 @@ template = true
         let mut session = executor.storage().open_mutation_session(layout).unwrap();
         let context = MutationContext::deterministic(
             [7; 32],
-            chrono::DateTime::parse_from_rfc3339("2026-07-22T12:00:00Z")
-                .unwrap()
-                .with_timezone(&chrono::Utc),
+            "2026-07-22T12:00:00Z".parse::<jiff::Timestamp>().unwrap(),
         );
 
         let (plan, changes) = prepared_plan(&executor, session.as_mut(), &package, &context);
@@ -2831,7 +2829,7 @@ template = true
         let complete_record = serde_json::to_vec(&crate::test_utils::stamped_event(
             EventBody::draft_files_published(vec!["prior".into()]),
             String::new(),
-            chrono::DateTime::UNIX_EPOCH,
+            jiff::Timestamp::UNIX_EPOCH,
         ))
         .unwrap();
         for tail in [b"{\"partial\":".as_slice(), &complete_record] {

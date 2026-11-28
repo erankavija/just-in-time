@@ -901,7 +901,7 @@ impl RawGateRecency {
                 message: "gate-recency max age must be greater than zero".to_string(),
             });
         }
-        // The evaluator compares against `chrono` hour counts, which are i64.
+        // The evaluator compares against signed hour counts, which are i64.
         // Reject ages beyond that range at load so the comparison can never
         // wrap a huge-but-parseable age into a negative threshold.
         if max_age_hours > i64::MAX as u64 {

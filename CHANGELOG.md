@@ -110,6 +110,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`rust-version` in `Cargo.toml`), keeping it within one minor release of
   current stable.
 
+- Replaced the unmaintained `chrono` crate with `jiff`. Timestamps stay
+  RFC 3339 UTC; JSON output now writes the `Z` suffix where it wrote
+  `+00:00`, and fractional seconds carry no trailing zeros.
+
 - **Dependency output is a flat occurrence list.** `jit graph deps --json`
   replaces nested `children` with preorder entries carrying `parent` indices,
   `level`, `reference` and `shared` flags; `count` counts all occurrences.

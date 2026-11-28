@@ -458,7 +458,7 @@ mod tests {
             crate::test_utils::stamped_event(
                 crate::domain::EventBody::draft_issue_created(&issue),
                 id,
-                chrono::DateTime::UNIX_EPOCH,
+                jiff::Timestamp::UNIX_EPOCH,
             )
         }
 

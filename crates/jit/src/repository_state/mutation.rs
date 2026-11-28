@@ -27,7 +27,7 @@ use crate::domain::{
     Assignee, Event, EventBody, GateRunResult, GateStatus, GateVerdictRecord, Issue,
     LinkedCheckoutWriteStance, State,
 };
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::cell::Cell;
@@ -38,7 +38,7 @@ use std::cell::Cell;
 /// so serialized lifecycle timestamps are deterministic and byte-comparable.
 pub trait MutationClock: Send + Sync {
     /// The instant applied to every transition that occurs in one mutation.
-    fn now(&self) -> DateTime<Utc>;
+    fn now(&self) -> Timestamp;
 }
 
 /// Production clock sampling the operating-system wall clock.
@@ -46,24 +46,24 @@ pub trait MutationClock: Send + Sync {
 pub struct SystemMutationClock;
 
 impl MutationClock for SystemMutationClock {
-    fn now(&self) -> DateTime<Utc> {
-        Utc::now()
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }
 
 /// Deterministic clock returning one fixed instant, for memory and tests.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct FixedMutationClock(DateTime<Utc>);
+pub(crate) struct FixedMutationClock(Timestamp);
 
 impl FixedMutationClock {
     /// Construct a clock that always returns `instant`.
-    pub(crate) fn new(instant: DateTime<Utc>) -> Self {
+    pub(crate) fn new(instant: Timestamp) -> Self {
         Self(instant)
     }
 }
 
 impl MutationClock for FixedMutationClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         self.0
     }
 }
@@ -179,7 +179,7 @@ pub struct MutationContext {
     ids: IdAuthority,
     clock: Box<dyn MutationClock>,
     dispatch_annotation: Option<MutationContextAnnotation>,
-    sampled: Cell<Option<DateTime<Utc>>>,
+    sampled: Cell<Option<Timestamp>>,
     next_index: Cell<u64>,
 }
 
@@ -270,7 +270,7 @@ impl MutationContext {
     }
 
     /// A deterministic context for memory and tests: fixed seed and clock.
-    pub fn deterministic(seed: [u8; 32], instant: DateTime<Utc>) -> Self {
+    pub fn deterministic(seed: [u8; 32], instant: Timestamp) -> Self {
         Self::new(
             IdAuthority::from_seed(seed),
             Box::new(FixedMutationClock::new(instant)),
@@ -279,10 +279,7 @@ impl MutationContext {
 
     /// Stable non-publishing context for deterministic previews.
     pub fn preview() -> Self {
-        Self::deterministic(
-            [0; 32],
-            DateTime::<Utc>::from_timestamp(0, 0).expect("the epoch is representable"),
-        )
+        Self::deterministic([0; 32], Timestamp::UNIX_EPOCH)
     }
 
     /// Invocation-scoped annotation captured by the production factory, if any.
@@ -314,7 +311,7 @@ impl MutationContext {
     }
 
     /// Sample the single mutation timestamp on first use; memoized thereafter.
-    pub(crate) fn timestamp(&self) -> DateTime<Utc> {
+    pub(crate) fn timestamp(&self) -> Timestamp {
         match self.sampled.get() {
             Some(instant) => instant,
             None => {
@@ -691,7 +688,7 @@ pub fn finalize(
 }
 
 /// The issue as persisted for `draft` created at `now`.
-pub(crate) fn created_issue(draft: &Issue, now: DateTime<Utc>) -> Issue {
+pub(crate) fn created_issue(draft: &Issue, now: Timestamp) -> Issue {
     let mut issue = draft.clone();
     issue.created_at = now;
     issue.updated_at = now;
@@ -707,7 +704,7 @@ pub(crate) fn mutated_issue(
     image: &RepositoryImage,
     id: &IssueId,
     intents: &[MutationIntent],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<Issue, MutationError> {
     let preimage =
         captured_issue(image, id)?.ok_or_else(|| MutationError::MissingIssue(id.clone()))?;
@@ -724,7 +721,7 @@ fn updated_issue(
     preimage: &Issue,
     issue: &Issue,
     intents: &[MutationIntent],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Issue {
     let mut updated = issue.clone();
     updated.created_at = preimage.created_at;
@@ -1320,10 +1317,8 @@ mod tests {
         );
     }
 
-    fn fixed_instant() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-07-19T12:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn fixed_instant() -> Timestamp {
+        "2026-07-19T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
     fn ctx() -> MutationContext {
@@ -1333,7 +1328,7 @@ mod tests {
     struct PanicMutationClock;
 
     impl MutationClock for PanicMutationClock {
-        fn now(&self) -> DateTime<Utc> {
+        fn now(&self) -> Timestamp {
             panic!("a no-op must not sample the mutation clock");
         }
     }
@@ -1348,9 +1343,7 @@ mod tests {
     fn seeded_issue(id: &IssueId, assignee: Option<Assignee>) -> Issue {
         let mut issue = Issue::draft(id.clone(), "Title".into(), "Body".into());
         issue.assignee = assignee;
-        issue.created_at = DateTime::parse_from_rfc3339("2020-01-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
+        issue.created_at = "2020-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap();
         issue.updated_at = issue.created_at;
         issue
     }
@@ -1805,9 +1798,7 @@ mod tests {
         // Deliberately prove the finalizer owns these values rather than accepting
         // caller timestamps embedded in the draft.
         for gate in draft.gates_status.values_mut() {
-            gate.updated_at = DateTime::parse_from_rfc3339("2001-02-03T04:05:06Z")
-                .unwrap()
-                .with_timezone(&Utc);
+            gate.updated_at = "2001-02-03T04:05:06Z".parse::<jiff::Timestamp>().unwrap();
         }
         let plan = finalize(
             &synthetic_layout(),
@@ -1889,9 +1880,7 @@ mod tests {
     #[test]
     fn test_update_issue_stamps_changed_gate_state_from_mutation_context() {
         let id = &crate::test_utils::issue_id(0x1111_4111_8111_1111_1111_1111_1111_1111);
-        let old_time = DateTime::parse_from_rfc3339("2020-01-01T00:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
+        let old_time = "2020-01-01T00:00:00Z".parse::<jiff::Timestamp>().unwrap();
         let mut preimage = seeded_issue(id, None);
         preimage.gates_status.insert(
             "tests".parse().unwrap(),
@@ -1909,7 +1898,7 @@ mod tests {
                 status: GateStatus::Passed,
                 updated_by: Some("agent:reviewer".parse().unwrap()),
                 // Checker/manual callers submit no lifecycle timestamp.
-                updated_at: DateTime::default(),
+                updated_at: Timestamp::UNIX_EPOCH,
                 run_id: None,
             },
         );
@@ -2796,8 +2785,8 @@ mod tests {
         let created_at = issue.created_at;
         let mut updated = issue.clone();
         updated.state = State::Done;
-        updated.created_at = DateTime::UNIX_EPOCH;
-        updated.done_at = Some(DateTime::UNIX_EPOCH);
+        updated.created_at = Timestamp::UNIX_EPOCH;
+        updated.done_at = Some(Timestamp::UNIX_EPOCH);
         let bytes = serialize_issue(&issue).unwrap();
         let image = ImageBuilder::new()
             .entry(VirtualPath::issue_record(&issue.id), file_entry(&bytes))

@@ -58,7 +58,7 @@ impl HumanRender for ClaimRenewResponse {
             lease.lease_id, lease.issue_id, self.extension
         );
         if let Some(expires_at) = lease.expires_at {
-            let _ = writeln!(text, "  New expiry: {}", expires_at.to_rfc3339());
+            let _ = writeln!(text, "  New expiry: {expires_at}");
         }
         text
     }
@@ -138,7 +138,7 @@ impl HumanRender for LeaseListResponse {
 
 fn render_lease(text: &mut String, listed: &ListedLease) {
     let lease = &listed.lease;
-    let now = chrono::Utc::now();
+    let now = jiff::Timestamp::now();
     let _ = writeln!(text, "Lease: {}", lease.lease_id);
     let _ = writeln!(text, "  Issue:    {}", lease.issue_id);
     let _ = writeln!(text, "  Agent:    {}", lease.agent_id);
@@ -149,27 +149,27 @@ fn render_lease(text: &mut String, listed: &ListedLease) {
     let _ = writeln!(text, "  Acquired: {}", lease.acquired_at);
     if lease.ttl_secs > 0 {
         if let Some(expires_at) = lease.expires_at {
-            let remaining = expires_at.signed_duration_since(now);
+            let remaining = expires_at.duration_since(now);
             let _ = writeln!(
                 text,
                 "  Expires:  {expires_at} ({} seconds remaining)",
-                remaining.num_seconds().max(0)
+                remaining.as_secs().max(0)
             );
         }
     } else {
-        let since_beat = now.signed_duration_since(lease.last_beat);
+        let since_beat = now.duration_since(lease.last_beat);
         let _ = writeln!(text, "  TTL:      indefinite");
         let _ = writeln!(
             text,
             "  Last beat: {} ({} seconds ago)",
             lease.last_beat,
-            since_beat.num_seconds()
+            since_beat.as_secs()
         );
         if listed.stale {
             let _ = writeln!(
                 text,
                 "  STALE: Lease marked stale (no heartbeat for {} minutes)",
-                since_beat.num_minutes()
+                since_beat.as_mins()
             );
             let _ = writeln!(
                 text,

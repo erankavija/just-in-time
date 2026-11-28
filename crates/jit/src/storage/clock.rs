@@ -6,10 +6,10 @@
 //! the assertion against build load. This module lets those code paths obtain the
 //! current time from a [`Clock`] so tests can drive time deterministically.
 //!
-//! Production code uses [`SystemClock`], which delegates to [`chrono::Utc::now`],
+//! Production code uses [`SystemClock`], which delegates to [`jiff::Timestamp::now`],
 //! so behavior is identical to reading the system clock directly.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 /// Source of the current time for expiry and freshness computations.
 ///
@@ -18,19 +18,19 @@ use chrono::{DateTime, Utc};
 /// TTL/staleness boundaries are exercised without real delays.
 pub trait Clock: std::fmt::Debug + Send + Sync {
     /// Return the current time as a UTC timestamp.
-    fn now(&self) -> DateTime<Utc>;
+    fn now(&self) -> Timestamp;
 }
 
 /// Production [`Clock`] that reads the real system clock.
 ///
-/// Delegates to [`chrono::Utc::now`], so code routed through a `SystemClock`
-/// behaves exactly as if it called `Utc::now()` directly.
+/// Delegates to [`jiff::Timestamp::now`], so code routed through a `SystemClock`
+/// behaves exactly as if it called `Timestamp::now()` directly.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemClock;
 
 impl Clock for SystemClock {
-    fn now(&self) -> DateTime<Utc> {
-        Utc::now()
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }
 
@@ -50,22 +50,22 @@ mod test_support {
 
     impl FixedClock {
         /// Create a clock reporting `instant` as the current time.
-        pub(crate) fn new(instant: DateTime<Utc>) -> Self {
+        pub(crate) fn new(instant: Timestamp) -> Self {
             Self {
-                millis: AtomicI64::new(instant.timestamp_millis()),
+                millis: AtomicI64::new(instant.as_millisecond()),
             }
         }
 
         /// Overwrite the reported time.
-        pub(crate) fn set(&self, instant: DateTime<Utc>) {
+        pub(crate) fn set(&self, instant: Timestamp) {
             self.millis
-                .store(instant.timestamp_millis(), Ordering::SeqCst);
+                .store(instant.as_millisecond(), Ordering::SeqCst);
         }
     }
 
     impl Clock for FixedClock {
-        fn now(&self) -> DateTime<Utc> {
-            DateTime::from_timestamp_millis(self.millis.load(Ordering::SeqCst))
+        fn now(&self) -> Timestamp {
+            Timestamp::from_millisecond(self.millis.load(Ordering::SeqCst))
                 .expect("FixedClock millis in range")
         }
     }
@@ -77,7 +77,7 @@ pub(crate) use test_support::FixedClock;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
+    use jiff::SignedDuration;
 
     #[test]
     fn test_system_clock_is_monotonic() {
@@ -89,12 +89,12 @@ mod tests {
 
     #[test]
     fn test_fixed_clock_reports_and_advances() {
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = FixedClock::new(base);
-        assert_eq!(clock.now().timestamp_millis(), base.timestamp_millis());
+        assert_eq!(clock.now().as_millisecond(), base.as_millisecond());
 
-        let later = base + Duration::seconds(90);
+        let later = base + SignedDuration::from_secs(90);
         clock.set(later);
-        assert_eq!(clock.now().timestamp_millis(), later.timestamp_millis());
+        assert_eq!(clock.now().as_millisecond(), later.as_millisecond());
     }
 }

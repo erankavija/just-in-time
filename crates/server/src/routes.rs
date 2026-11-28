@@ -372,8 +372,8 @@ struct IssueListQuery {
     /// An issue whose containment subtree, itself included, the list holds.
     under: Option<String>,
     /// With `closed_before`: issues first completed in `[closed_after, closed_before)`.
-    closed_after: Option<chrono::DateTime<chrono::Utc>>,
-    closed_before: Option<chrono::DateTime<chrono::Utc>>,
+    closed_after: Option<jiff::Timestamp>,
+    closed_before: Option<jiff::Timestamp>,
     /// Keep only [`BRIEF_FIELDS`] of each record and [`BRIEF_NODE_FIELDS`] of
     /// each node, for a reader that lays records out in time.
     #[serde(default)]
@@ -506,7 +506,7 @@ async fn get_theme<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 /// One UTC day's first completions.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct DayCount {
-    day: chrono::NaiveDate,
+    day: jiff::civil::Date,
     count: usize,
 }
 
@@ -3355,23 +3355,24 @@ mod tests {
             },
         );
         let taxonomy = jit::test_taxonomy::test_taxonomy();
-        let at = |day: u32| {
-            chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2026, 1, day, 12, 0, 0).unwrap()
+        let at = |day: i8| {
+            jiff::tz::Offset::UTC
+                .to_timestamp(jiff::civil::date(2026, 1, day).at(12, 0, 0, 0))
+                .unwrap()
         };
-        let seed =
-            |n: u128, level: u8, state: IssueState, done: Option<u32>, deps: Vec<IssueId>| {
-                let mut issue = Issue::draft(
-                    jit::test_utils::issue_id(n),
-                    format!("Issue {n}"),
-                    String::new(),
-                );
-                issue.labels = vec![format!("type:{}", taxonomy.type_at_level(level))];
-                issue.state = state;
-                issue.done_at = done.map(at);
-                issue.dependencies = deps;
-                jit::test_harness::seed_memory_issue(executor.storage(), &issue);
-                issue.id
-            };
+        let seed = |n: u128, level: u8, state: IssueState, done: Option<i8>, deps: Vec<IssueId>| {
+            let mut issue = Issue::draft(
+                jit::test_utils::issue_id(n),
+                format!("Issue {n}"),
+                String::new(),
+            );
+            issue.labels = vec![format!("type:{}", taxonomy.type_at_level(level))];
+            issue.state = state;
+            issue.done_at = done.map(at);
+            issue.dependencies = deps;
+            jit::test_harness::seed_memory_issue(executor.storage(), &issue);
+            issue.id
+        };
         let open = seed(1, 4, IssueState::Ready, None, vec![]);
         let closed = seed(2, 4, IssueState::Done, Some(2), vec![]);
         let container = seed(

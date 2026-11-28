@@ -54,8 +54,8 @@ pub fn query_listing(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
 /// Issues first completed within `[after, before)`, in input order.
 pub fn closed_within(
     issues: &[Issue],
-    after: chrono::DateTime<chrono::Utc>,
-    before: chrono::DateTime<chrono::Utc>,
+    after: jiff::Timestamp,
+    before: jiff::Timestamp,
 ) -> Vec<&Issue> {
     CompletionOrder::new(issues).within(issues, after, before)
 }
@@ -63,7 +63,7 @@ pub fn closed_within(
 /// The completed records of a capture in first-completion order, so a caller
 /// that keeps it answers a completion range by binary search.
 #[derive(Debug, Clone, Default)]
-pub struct CompletionOrder(Vec<(chrono::DateTime<chrono::Utc>, usize)>);
+pub struct CompletionOrder(Vec<(jiff::Timestamp, usize)>);
 
 impl CompletionOrder {
     pub fn new(records: &[Issue]) -> Self {
@@ -81,8 +81,8 @@ impl CompletionOrder {
     pub fn within<'r>(
         &self,
         records: &'r [Issue],
-        after: chrono::DateTime<chrono::Utc>,
-        before: chrono::DateTime<chrono::Utc>,
+        after: jiff::Timestamp,
+        before: jiff::Timestamp,
     ) -> Vec<&'r Issue> {
         let start = self.0.partition_point(|(at, _)| *at < after);
         let end = self.0.partition_point(|(at, _)| *at < before).max(start);
@@ -93,12 +93,14 @@ impl CompletionOrder {
 }
 
 /// First completions per UTC day, oldest day first.
-pub fn completions_per_day(issues: &[Issue]) -> BTreeMap<chrono::NaiveDate, usize> {
+pub fn completions_per_day(issues: &[Issue]) -> BTreeMap<jiff::civil::Date, usize> {
     issues
         .iter()
         .filter_map(|issue| issue.done_at)
         .fold(BTreeMap::new(), |mut days, at| {
-            *days.entry(at.date_naive()).or_default() += 1;
+            *days
+                .entry(jiff::tz::Offset::UTC.to_datetime(at).date())
+                .or_default() += 1;
             days
         })
 }
@@ -1040,7 +1042,6 @@ mod tests {
     use super::*;
     use crate::domain::identity::IssueId;
     use crate::test_utils::issue_id;
-    use chrono::TimeZone;
 
     fn scope_of(
         container: &IssueId,
@@ -1099,7 +1100,11 @@ mod tests {
 
     #[test]
     fn test_closed_within_admits_first_completions_from_after_up_to_before() {
-        let at = |h: u32| chrono::Utc.with_ymd_and_hms(2026, 1, 1, h, 0, 0).unwrap();
+        let at = |h: i8| {
+            jiff::tz::Offset::UTC
+                .to_timestamp(jiff::civil::date(2026, 1, 1).at(h, 0, 0, 0))
+                .unwrap()
+        };
         let issues: Vec<Issue> = [None, Some(1), Some(2), Some(3)]
             .into_iter()
             .enumerate()
@@ -1126,8 +1131,8 @@ mod tests {
             .map(|(k, &(day, hour))| {
                 let mut issue = state_issue(k, State::Done);
                 issue.done_at = Some(
-                    chrono::Utc
-                        .with_ymd_and_hms(2026, 1, day, hour, 0, 0)
+                    jiff::tz::Offset::UTC
+                        .to_timestamp(jiff::civil::date(2026, 1, day).at(hour, 0, 0, 0))
                         .unwrap(),
                 );
                 issue
@@ -1135,9 +1140,9 @@ mod tests {
             .chain(std::iter::once(state_issue(9, State::Ready)))
             .collect();
 
-        let counted: Vec<(u32, usize)> = completions_per_day(&issues)
+        let counted: Vec<(i8, usize)> = completions_per_day(&issues)
             .into_iter()
-            .map(|(date, n)| (chrono::Datelike::day(&date), n))
+            .map(|(date, n)| (date.day(), n))
             .collect();
         assert_eq!(counted, vec![(1, 1), (2, 2), (5, 1)]);
     }
@@ -1747,7 +1752,7 @@ mod tests {
             GateState {
                 status: GateStatus::Failed,
                 updated_by: None,
-                updated_at: chrono::Utc::now(),
+                updated_at: jiff::Timestamp::now(),
                 run_id: None,
             },
         );

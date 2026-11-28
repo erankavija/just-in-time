@@ -687,13 +687,13 @@ fn test_claim_workflow_end_to_end() {
 
 #[test]
 fn test_recover_reports_a_reclaimed_stale_lease_without_appending_an_event() {
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     let cli = JitCli::initialised().unwrap();
     cli.init_git().unwrap().commit("Initial commit").unwrap();
     let issue_id = parse_issue_id(&cli.create_issue(["--title", "Abandoned lease"]).unwrap());
-    let silent_since = Utc::now()
-        - Duration::seconds(jit::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64 + 60);
+    let silent_since = Timestamp::now()
+        - SignedDuration::from_secs(jit::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64 + 60);
     let lease = jit::storage::Lease {
         lease_id: "00000000-0000-4000-8000-0000000000ab".parse().unwrap(),
         issue_id: issue_id.clone(),
@@ -1792,13 +1792,13 @@ fn test_issue_claim_ready_issue_transitions_to_in_progress() {
 
 #[test]
 fn test_claim_list_text_marks_a_stale_unexpired_lease_with_its_heartbeat_remedy() {
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     let cli = JitCli::initialised().unwrap();
     cli.init_git().unwrap().commit("Initial commit").unwrap();
     let issue_id = parse_issue_id(&cli.create_issue(["--title", "Stale lease"]).unwrap());
-    let silent_since = Utc::now()
-        - Duration::seconds(jit::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64 + 60);
+    let silent_since = Timestamp::now()
+        - SignedDuration::from_secs(jit::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64 + 60);
     let lease = jit::storage::Lease {
         lease_id: "00000000-0000-4000-8000-0000000000aa".parse().unwrap(),
         issue_id,

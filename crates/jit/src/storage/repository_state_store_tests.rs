@@ -1421,9 +1421,7 @@ fn test_memory_apply_rejects_stale_preimage_as_retryable_conflict() {
 #[test]
 fn test_backends_publish_prebuilt_gate_run_and_event_bytes() {
     let worktree = TempDir::new().unwrap();
-    let timestamp = chrono::DateTime::parse_from_rfc3339("2026-07-19T12:00:00Z")
-        .unwrap()
-        .with_timezone(&chrono::Utc);
+    let timestamp = "2026-07-19T12:00:00Z".parse::<jiff::Timestamp>().unwrap();
     let data = worktree.path().join(".jit");
     let run_id = crate::test_utils::gate_run_id(1);
     let result = crate::domain::GateRunResult {
@@ -2845,7 +2843,7 @@ fn test_redo_record_for_finalized_gate_run_precedes_issue_naming_it() {
     use crate::repository_state::{finalize, serialize_issue, MutationContext, MutationIntent};
     use crate::test_harness::image::{synthetic_layout, ImageBuilder};
 
-    let context = MutationContext::deterministic([7; 32], chrono::Utc::now());
+    let context = MutationContext::deterministic([7; 32], jiff::Timestamp::now());
     let mut issue = crate::test_utils::fixture_issue("T".into(), String::new());
     let issue_path = VirtualPath::issue_record(&issue.id);
     let image = ImageBuilder::new()

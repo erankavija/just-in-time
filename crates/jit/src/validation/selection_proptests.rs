@@ -398,7 +398,7 @@ proptest! {
                 gate_run_references: Vec::new(),
                 gate_presets: Vec::new(),
                 document_links: Vec::new(),
-                now: chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap(),
+                now: jiff::Timestamp::from_second(1_700_000_000).unwrap(),
                 history: (history_mode != 0).then(|| HistoryVerdicts {
                     record_fidelity: if history_mode == 2 { Err("fidelity failure".into()) } else { Ok(()) },
                 }),

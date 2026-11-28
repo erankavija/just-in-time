@@ -18,7 +18,7 @@ use crate::storage::lock::{FileLocker, LockGuard};
 use crate::storage::worktree_paths::WorktreePaths;
 use crate::storage::{RepositoryNotFoundError, StorageWarning};
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -45,11 +45,11 @@ pub struct WorktreeIdentity {
     pub root: String,
 
     /// When this worktree identity was created
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
 
     /// When this worktree was relocated (if applicable)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub relocated_at: Option<DateTime<Utc>>,
+    pub relocated_at: Option<Timestamp>,
 }
 
 /// Generate a deterministic worktree ID from path and timestamp.
@@ -60,10 +60,10 @@ pub struct WorktreeIdentity {
 /// # Format
 ///
 /// `wt:{8-hex-chars}` (e.g., `wt:abc123ef`)
-pub fn generate_worktree_id(path: &Path, created_at: DateTime<Utc>) -> Result<WorktreeId> {
+pub fn generate_worktree_id(path: &Path, created_at: Timestamp) -> Result<WorktreeId> {
     let mut hasher = Sha256::new();
     hasher.update(path.to_string_lossy().as_bytes());
-    hasher.update(created_at.to_rfc3339().as_bytes());
+    hasher.update(created_at.to_string().as_bytes());
     let hash = hasher.finalize();
 
     // Truncate to first 4 bytes (8 hex chars)
@@ -137,14 +137,14 @@ pub fn load_or_create_worktree_identity_with_warnings(
                 to: current_root.clone(),
             }];
             identity.root = current_root;
-            identity.relocated_at = Some(Utc::now());
+            identity.relocated_at = Some(Timestamp::now());
             write_identity_atomic(paths, &wt_file, &identity)?;
             return Ok((identity, warnings));
         }
         fs::remove_file(wt_file.path()).context("Failed to remove copied worktree identity")?;
     }
 
-    let now = Utc::now();
+    let now = Timestamp::now();
     let identity = WorktreeIdentity {
         schema_version: 1,
         worktree_id: generate_worktree_id(Path::new(&current_root), now)?,
@@ -309,7 +309,7 @@ mod tests {
     #[test]
     fn test_generate_worktree_id_format() {
         let path = PathBuf::from("/test/path");
-        let timestamp = Utc::now();
+        let timestamp = Timestamp::now();
 
         let id = generate_worktree_id(&path, timestamp).unwrap();
 
@@ -320,9 +320,7 @@ mod tests {
     #[test]
     fn test_generate_worktree_id_deterministic() {
         let path = PathBuf::from("/test/path");
-        let timestamp = DateTime::parse_from_rfc3339("2026-01-06T20:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
+        let timestamp = "2026-01-06T20:00:00Z".parse::<jiff::Timestamp>().unwrap();
 
         let id1 = generate_worktree_id(&path, timestamp).unwrap();
         let id2 = generate_worktree_id(&path, timestamp).unwrap();
@@ -398,7 +396,7 @@ mod tests {
             worktree_id: "wt:deadbeef".parse().unwrap(),
             branch: "main".to_string(),
             root: "/nonexistent/old/worktree/path".to_string(),
-            created_at: Utc::now(),
+            created_at: Timestamp::now(),
             relocated_at: None,
         };
         let new_root = temp.path().to_path_buf();

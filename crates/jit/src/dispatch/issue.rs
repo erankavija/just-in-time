@@ -818,7 +818,7 @@ mod tests {
                         GateState {
                             status,
                             updated_by: None,
-                            updated_at: chrono::DateTime::default(),
+                            updated_at: jiff::Timestamp::UNIX_EPOCH,
                             run_id: None,
                         },
                     )

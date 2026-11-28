@@ -67,7 +67,7 @@ fn has_local_finding(issue: &Issue, set: &RuleSet) -> bool {
 fn issue_graph_findings_at(
     rules: &[&Rule],
     issues: &[Issue],
-    now: chrono::DateTime<chrono::Utc>,
+    now: jiff::Timestamp,
 ) -> Vec<GraphFinding> {
     let findings = evaluate_graph(
         rules,
@@ -89,9 +89,8 @@ fn issue_graph_findings(rules: &[&Rule], issues: &[Issue]) -> Vec<GraphFinding> 
 }
 
 /// A fixed clock instant for deterministic example evaluation.
-fn fixed_now() -> chrono::DateTime<chrono::Utc> {
-    use chrono::TimeZone;
-    chrono::Utc.with_ymd_and_hms(2026, 6, 10, 12, 0, 0).unwrap()
+fn fixed_now() -> jiff::Timestamp {
+    "2026-06-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
 }
 
 // ---------------------------------------------------------------------------
@@ -826,7 +825,7 @@ mod sdd_lifecycle {
 
 mod fresh_evidence {
     use super::*;
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use jit::domain::{GateState, GateStatus};
 
     /// A done issue whose `code-review` gate was recorded `hours_ago` before
@@ -840,7 +839,7 @@ mod fresh_evidence {
             GateState {
                 status: GateStatus::Passed,
                 updated_by: Some("agent:reviewer".parse().unwrap()),
-                updated_at: fixed_now() - Duration::hours(hours_ago),
+                updated_at: fixed_now() - SignedDuration::from_hours(hours_ago),
                 run_id: None,
             },
         );

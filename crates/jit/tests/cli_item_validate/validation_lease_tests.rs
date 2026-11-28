@@ -2,7 +2,7 @@
 //!
 //! Tests `jit validate --leases` command with real git worktrees and claims.
 
-use chrono::{Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use jit::storage::claim_coordinator::Lease;
 use jit::storage::worktree_paths::WorktreePaths;
 use jit::test_cli::JitCli;
@@ -15,10 +15,10 @@ fn create_test_lease(
     issue_id: &str,
     worktree_id: &str,
     ttl_secs: i64,
-    acquired_at: chrono::DateTime<Utc>,
+    acquired_at: jiff::Timestamp,
 ) -> Lease {
     let expires_at = if ttl_secs > 0 {
-        Some(acquired_at + Duration::seconds(ttl_secs))
+        Some(acquired_at + SignedDuration::from_secs(ttl_secs))
     } else {
         None
     };
@@ -60,7 +60,7 @@ fn test_validate_leases_detects_expired_lease() {
         &issue_id,
         &worktree_id,
         3600,
-        Utc::now() - Duration::days(2),
+        Timestamp::now() - SignedDuration::from_hours(48),
     );
     let paths =
         WorktreePaths::detect_for_data_root(&primary.root().join(".jit"), primary.root()).unwrap();
@@ -93,7 +93,7 @@ fn test_validate_leases_detects_missing_worktree() {
         &issue_id,
         &worktree_id,
         7200,
-        Utc::now(),
+        Timestamp::now(),
     );
     let paths =
         WorktreePaths::detect_for_data_root(&primary.root().join(".jit"), primary.root()).unwrap();
@@ -143,7 +143,7 @@ fn test_validate_leases_detects_missing_issue() {
         fake_issue_id,
         &worktree_id,
         7200,
-        Utc::now(),
+        Timestamp::now(),
     );
     let paths =
         WorktreePaths::detect_for_data_root(&primary.root().join(".jit"), primary.root()).unwrap();
@@ -181,7 +181,7 @@ fn test_validate_leases_all_valid_succeeds() {
         &issue_id,
         &worktree_id,
         7200,
-        Utc::now(),
+        Timestamp::now(),
     );
     let paths =
         WorktreePaths::detect_for_data_root(&primary.root().join(".jit"), primary.root()).unwrap();
@@ -205,7 +205,7 @@ fn test_validate_leases_json_output_on_failure() {
         &issue_id,
         &worktree_id,
         3600,
-        Utc::now() - Duration::days(1),
+        Timestamp::now() - SignedDuration::from_hours(24),
     );
     let paths =
         WorktreePaths::detect_for_data_root(&primary.root().join(".jit"), primary.root()).unwrap();
@@ -261,7 +261,7 @@ fn test_validate_leases_lists_worktrees_once_for_multiple_leases() {
             &issue_id,
             &worktree_id,
             7200,
-            Utc::now(),
+            Timestamp::now(),
         );
         plant_lease(&paths.shared_jit, &lease).unwrap();
     }
@@ -307,7 +307,7 @@ fn test_validate_leases_without_git_requires_checkout_only_with_stored_leases() 
         &issue_id,
         "missing-worktree",
         7200,
-        Utc::now(),
+        Timestamp::now(),
     );
     plant_lease(&paths.shared_jit, &lease).unwrap();
 

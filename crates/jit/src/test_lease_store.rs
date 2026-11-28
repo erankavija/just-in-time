@@ -62,13 +62,13 @@ mod tests {
     use super::*;
     use crate::storage::claim_coordinator::Lease;
     use crate::test_utils::issue_id;
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     #[test]
     fn test_plant_lease_replaces_only_its_issue_in_the_supplied_store() {
         let dir = tempfile::tempdir().unwrap();
         let shared_jit = dir.path().join("control-plane");
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut lease = Lease {
             lease_id: "00000000-0000-4000-8000-000000000001".parse().unwrap(),
             issue_id: issue_id(1),
@@ -76,9 +76,9 @@ mod tests {
             worktree_id: "fixture-worktree".parse().unwrap(),
             branch: None,
             ttl_secs: 60,
-            acquired_at: now - Duration::hours(1),
-            expires_at: Some(now - Duration::minutes(59)),
-            last_beat: now - Duration::hours(1),
+            acquired_at: now - SignedDuration::from_hours(1),
+            expires_at: Some(now - SignedDuration::from_mins(59)),
+            last_beat: now - SignedDuration::from_hours(1),
         };
         let other = Lease {
             issue_id: issue_id(2),

@@ -54,9 +54,8 @@ fn graph_rules(set: &RuleSet) -> Vec<&Rule> {
 }
 
 /// A fixed clock instant for deterministic example evaluation.
-fn fixed_now() -> chrono::DateTime<chrono::Utc> {
-    use chrono::TimeZone;
-    chrono::Utc.with_ymd_and_hms(2026, 6, 17, 12, 0, 0).unwrap()
+fn fixed_now() -> jiff::Timestamp {
+    "2026-06-17T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
 }
 
 /// Evaluate the graph rules over `issues`, asserting no config-error findings

@@ -25,7 +25,7 @@ use crate::repository_state::{
 use crate::validation::engine::SchemaEngine;
 use crate::validation::report::{BuiltInPass, ReportFinding, RuleReport, Selectable};
 use anyhow::{anyhow, Context, Result};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -210,7 +210,7 @@ impl CapturedValidation<'static> {
 #[derive(Debug)]
 pub struct ReportInputs {
     /// The instant `gate-recency` rules judge recorded gate results against.
-    pub now: DateTime<Utc>,
+    pub now: Timestamp,
     /// Verdicts read from repository history; only whole-repository validation
     /// supplies them.
     pub history: Option<HistoryVerdicts>,
@@ -796,7 +796,7 @@ fn collect_rule_findings(
     rules: &RuleSet,
     namespaces: &crate::domain::LabelNamespaces,
     config: &JitConfig,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<Vec<ReportFinding>> {
     let repo_format = config.content_format();
     let engine = SchemaEngine::new();
@@ -1379,7 +1379,7 @@ mod tests {
         report(
             &CapturedValidation::from_image(image),
             &ReportInputs {
-                now: Utc::now(),
+                now: Timestamp::now(),
                 history: None,
                 document_references: Vec::new(),
                 gate_run_references: Vec::new(),
@@ -1578,7 +1578,7 @@ mod tests {
             failure(&report(
                 &captured,
                 &ReportInputs {
-                    now: Utc::now(),
+                    now: Timestamp::now(),
                     history,
                     document_references: Vec::new(),
                     gate_run_references: Vec::new(),

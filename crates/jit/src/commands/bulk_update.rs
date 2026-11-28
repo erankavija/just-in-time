@@ -1371,7 +1371,7 @@ mod tests {
         stored
             .gates_status
             .values_mut()
-            .for_each(|state| state.updated_at = chrono::DateTime::default());
+            .for_each(|state| state.updated_at = jiff::Timestamp::UNIX_EPOCH);
         (stored, event_payloads_for(&reader, &initial.id))
     }
 
@@ -1408,7 +1408,7 @@ mod tests {
                         crate::domain::GateState {
                             status: GateStatus::Pending,
                             updated_by: None,
-                            updated_at: chrono::DateTime::default(),
+                            updated_at: jiff::Timestamp::UNIX_EPOCH,
                             run_id: None,
                         },
                     )

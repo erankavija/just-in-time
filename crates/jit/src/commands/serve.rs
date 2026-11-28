@@ -2,7 +2,7 @@
 //! Manages a `jit-server` process per repository through its data-root PID
 //! record for lifecycle tracking and collision detection.
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -20,7 +20,7 @@ use anyhow::{bail, Context, Result};
 pub struct ServerPidFile {
     pub pid: u32,
     pub port: u16,
-    pub started_at: DateTime<Utc>,
+    pub started_at: Timestamp,
     pub data_dir: PathBuf,
     pub log_file: PathBuf,
 }
@@ -503,7 +503,7 @@ pub fn start_server(opts: ServeOptions, watch: StartupWatch<'_>) -> Result<Serve
     let pf = ServerPidFile {
         pid,
         port,
-        started_at: Utc::now(),
+        started_at: Timestamp::now(),
         data_dir: data_dir.to_path_buf(),
         log_file: log_file.clone(),
     };
@@ -674,7 +674,7 @@ mod tests {
         let pf = ServerPidFile {
             pid: 42,
             port: 3000,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             data_dir: data_dir.to_path_buf(),
             log_file: test_log_path(data_dir),
         };
@@ -703,7 +703,7 @@ mod tests {
         let pf = ServerPidFile {
             pid: 1,
             port: 3001,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             data_dir: data_dir.to_path_buf(),
             log_file: test_log_path(data_dir),
         };
@@ -727,7 +727,7 @@ mod tests {
         let pf = ServerPidFile {
             pid: 99,
             port: 3005,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             data_dir: data_dir.to_path_buf(),
             log_file: test_log_path(data_dir),
         };
@@ -883,7 +883,7 @@ mod tests {
         let pf = ServerPidFile {
             pid: dead_pid(),
             port: 3000,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             data_dir: data_dir.to_path_buf(),
             log_file: test_log_path(data_dir),
         };
@@ -919,7 +919,7 @@ mod tests {
         let pf = ServerPidFile {
             pid: dead_pid(),
             port: 3000,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             data_dir: data_dir.to_path_buf(),
             log_file: test_log_path(data_dir),
         };
@@ -937,7 +937,7 @@ mod tests {
         let pf = ServerPidFile {
             pid: u32::MAX,
             port: 3000,
-            started_at: Utc::now(),
+            started_at: Timestamp::now(),
             data_dir: data_dir.to_path_buf(),
             log_file: test_log_path(data_dir),
         };

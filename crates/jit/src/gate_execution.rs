@@ -94,7 +94,7 @@ pub fn execute_gate_checker_with_context(
     documents: &[DocumentReference],
 ) -> Result<GateRunResult> {
     let start_time = Instant::now();
-    let started_at = chrono::Utc::now();
+    let started_at = jiff::Timestamp::now();
 
     let commit = head.map(|head| head.commit().as_str().to_string());
     let branch = head.map(|head| head.branch_label().to_string());
@@ -142,7 +142,7 @@ pub fn execute_gate_checker_with_context(
     };
 
     let duration = start_time.elapsed();
-    let completed_at = chrono::Utc::now();
+    let completed_at = jiff::Timestamp::now();
 
     // Parse the checker's machine-readable findings block (if any) once, at
     // record time, so every downstream view reads structured data instead of
@@ -1651,8 +1651,8 @@ mod tests {
             commit: Some("abc123".to_string()),
             branch: Some("main".to_string()),
             status: RS::Failed,
-            started_at: chrono::Utc::now(),
-            completed_at: Some(chrono::Utc::now()),
+            started_at: jiff::Timestamp::now(),
+            completed_at: Some(jiff::Timestamp::now()),
             duration_ms: Some(100),
             exit_code: Some(1),
             termination: None,

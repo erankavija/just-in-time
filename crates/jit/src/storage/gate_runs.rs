@@ -11,7 +11,7 @@ mod tests {
     use crate::storage::{
         discover_repository_layout, IssueStore, JsonFileStorage, RepositoryStateStore,
     };
-    use chrono::Utc;
+    use jiff::Timestamp;
     use tempfile::TempDir;
 
     fn record_gate_run(
@@ -66,8 +66,8 @@ mod tests {
             commit: Some("abc123".to_string()),
             branch: Some("main".to_string()),
             status: GateRunStatus::Passed,
-            started_at: Utc::now(),
-            completed_at: Some(Utc::now()),
+            started_at: Timestamp::now(),
+            completed_at: Some(Timestamp::now()),
             duration_ms: Some(1500),
             exit_code: Some(0),
             termination: None,
@@ -137,8 +137,8 @@ mod tests {
             commit: None, // No git context
             branch: None, // No git context
             status: GateRunStatus::Passed,
-            started_at: Utc::now(),
-            completed_at: Some(Utc::now()),
+            started_at: Timestamp::now(),
+            completed_at: Some(Timestamp::now()),
             duration_ms: Some(500),
             exit_code: Some(0),
             termination: None,

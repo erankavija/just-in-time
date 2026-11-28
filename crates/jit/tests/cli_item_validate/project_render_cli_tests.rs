@@ -291,10 +291,13 @@ fn test_project_render_appends_one_files_published_event() {
         serde_json::json!(changed),
         "render names the paths it wrote"
     );
-    let timestamp =
-        chrono::DateTime::parse_from_rfc3339(appended[0]["timestamp"].as_str().unwrap()).unwrap();
+    let timestamp = appended[0]["timestamp"]
+        .as_str()
+        .unwrap()
+        .parse::<jiff::Timestamp>()
+        .unwrap();
     assert!(
-        timestamp.timestamp() > 0,
+        timestamp.as_second() > 0,
         "the event carries a real timestamp"
     );
     assert_eq!(

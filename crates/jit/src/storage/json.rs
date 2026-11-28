@@ -1320,7 +1320,7 @@ mod tests {
         let event = crate::test_utils::stamped_event(
             crate::domain::EventBody::draft_issue_created(&issue),
             "event",
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         );
         fs::write(
             data.join("events.jsonl"),
@@ -1860,7 +1860,7 @@ mod tests {
             let primary_event = crate::test_utils::stamped_event(
                 crate::domain::EventBody::draft_issue_created(&primary_only),
                 "primary-event",
-                chrono::Utc::now(),
+                jiff::Timestamp::now(),
             );
             fs::write(
                 crate::test_utils::repository_layout_for_data_root(&repo_path.join(".jit"))
@@ -1877,7 +1877,7 @@ mod tests {
             let linked_event = crate::test_utils::stamped_event(
                 crate::domain::EventBody::draft_issue_created(&linked_issue),
                 "linked-event",
-                chrono::Utc::now(),
+                jiff::Timestamp::now(),
             );
             fs::write(
                 secondary_data_layout.resolve(&VirtualPath::EVENTS).unwrap(),

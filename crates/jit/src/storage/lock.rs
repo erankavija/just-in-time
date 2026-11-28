@@ -6,8 +6,8 @@
 use super::capability_fs::capability_metadata_identity;
 use super::warnings::StorageWarning;
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
 use fs4::fs_std::FileExt as Fs4FileExt;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -100,9 +100,9 @@ pub struct LockMetadata {
     /// Agent identifier (e.g., "agent:copilot-1")
     pub agent_id: String,
     /// When the lock was acquired
-    pub created_at: DateTime<Utc>,
+    pub created_at: Timestamp,
     /// Last time the lock was updated
-    pub last_updated: DateTime<Utc>,
+    pub last_updated: Timestamp,
 }
 
 /// Attempts an acquisition makes to lock the file currently at its path before
@@ -469,8 +469,8 @@ impl FileLocker {
                 let metadata = LockMetadata {
                     pid: std::process::id(),
                     agent_id: agent_id.to_string(),
-                    created_at: Utc::now(),
-                    last_updated: Utc::now(),
+                    created_at: Timestamp::now(),
+                    last_updated: Timestamp::now(),
                 };
                 let bytes = serde_json::to_vec_pretty(&metadata)
                     .context("Failed to serialize lock metadata")?;

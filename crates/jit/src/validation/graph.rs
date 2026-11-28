@@ -6,7 +6,7 @@
 use crate::domain::identity::{is_short_id_match, GateKey};
 use std::collections::BTreeSet;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use crate::document::content_parser_for;
 use crate::domain::item::{
@@ -155,7 +155,7 @@ pub fn evaluate_graph(
     issues: &[Issue],
     hierarchy: &HierarchyConfig,
     repo_default_format: ContentFormat,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Vec<GraphFinding> {
     let index = IssueIndex::new(issues);
     let context = GraphEvaluationContext {
@@ -221,7 +221,7 @@ pub struct GraphEvaluationContext<'a> {
     pub issues: IssueView<'a>,
     pub hierarchy: &'a HierarchyConfig,
     pub repo_default_format: ContentFormat,
-    pub now: DateTime<Utc>,
+    pub now: Timestamp,
 }
 
 fn evaluate_one(
@@ -716,7 +716,7 @@ fn evaluate_gate_recency(
     max_age_hours: u64,
     gates: &[GateKey],
     issues: &[Issue],
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Vec<GraphFinding> {
     let in_days = max_age_hours.is_multiple_of(24);
     let unit = if in_days { "days" } else { "hours" };
@@ -755,7 +755,7 @@ fn evaluate_gate_recency(
                         )),
                         Some(state) => {
                             // Whole hours elapsed since the gate was recorded.
-                            let age_hours = (now - state.updated_at).num_hours();
+                            let age_hours = (now - state.updated_at).as_hours();
                             if age_hours > max_age_hours as i64 {
                                 Some(issue_finding(
                                     rule,
@@ -978,9 +978,8 @@ mod tests {
         issue
     }
 
-    fn fixed_now() -> DateTime<Utc> {
-        use chrono::TimeZone;
-        Utc.with_ymd_and_hms(2026, 6, 10, 12, 0, 0).unwrap()
+    fn fixed_now() -> Timestamp {
+        "2026-06-10T12:00:00Z".parse::<jiff::Timestamp>().unwrap()
     }
 
     fn satisfies(owner: &Issue, id: &str) -> String {
@@ -1890,7 +1889,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             GateState {
                 status: GateStatus::Passed,
                 updated_by: Some("ci:x".parse().unwrap()),
-                updated_at: fixed_now() - chrono::Duration::hours(hours_ago),
+                updated_at: fixed_now() - jiff::SignedDuration::from_hours(hours_ago),
                 run_id: None,
             },
         );

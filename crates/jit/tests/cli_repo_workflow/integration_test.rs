@@ -399,12 +399,12 @@ fn test_issue_timestamps_on_create() {
     assert!(!updated_at.is_empty(), "updated_at should not be empty");
 
     // Parse as RFC 3339 (will panic if invalid)
-    use chrono::DateTime;
-    let created_dt = created_at.parse::<DateTime<chrono::Utc>>().unwrap();
-    let updated_dt = updated_at.parse::<DateTime<chrono::Utc>>().unwrap();
+    use jiff::Timestamp;
+    let created_dt = created_at.parse::<Timestamp>().unwrap();
+    let updated_dt = updated_at.parse::<Timestamp>().unwrap();
 
     // For a new issue, created_at should equal updated_at (or be very close)
-    let diff = (updated_dt.timestamp() - created_dt.timestamp()).abs();
+    let diff = (updated_dt.as_second() - created_dt.as_second()).abs();
     assert!(
         diff <= 1,
         "For new issue, created_at and updated_at should be same (or within 1s)"
@@ -460,9 +460,9 @@ fn test_issue_timestamps_persist() {
     // Note: Currently update might not change updated_at if not implemented
     // This test documents expected behavior
     if final_updated != initial_updated {
-        use chrono::DateTime;
-        let initial_dt = initial_updated.parse::<DateTime<chrono::Utc>>().unwrap();
-        let final_dt = final_updated.parse::<DateTime<chrono::Utc>>().unwrap();
+        use jiff::Timestamp;
+        let initial_dt = initial_updated.parse::<Timestamp>().unwrap();
+        let final_dt = final_updated.parse::<Timestamp>().unwrap();
         assert!(
             final_dt >= initial_dt,
             "updated_at should be >= original timestamp"

@@ -3,7 +3,7 @@
 
 use crate::storage::clock::{Clock, SystemClock};
 use anyhow::{bail, Context, Result};
-use chrono::{DateTime, Duration, Utc};
+use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -38,11 +38,14 @@ pub struct Lease {
     /// Time-to-live in seconds (0 = indefinite)
     pub ttl_secs: u64,
     /// When the lease was acquired
-    pub acquired_at: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    pub acquired_at: Timestamp,
     /// When the lease expires (None if TTL=0)
-    pub expires_at: Option<DateTime<Utc>>,
+    #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    pub expires_at: Option<Timestamp>,
     /// Last heartbeat timestamp (for indefinite leases)
-    pub last_beat: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    pub last_beat: Timestamp,
 }
 
 fn deserialize_agent_id<'de, D>(deserializer: D) -> std::result::Result<Assignee, D::Error>
@@ -57,7 +60,7 @@ where
 impl Lease {
     /// Finite leases expire strictly after `expires_at`; indefinite leases and
     /// leases without an expiry never expire.
-    pub fn is_expired(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_expired(&self, now: Timestamp) -> bool {
         if self.ttl_secs > 0 {
             if let Some(expires_at) = self.expires_at {
                 return now > expires_at;
@@ -69,13 +72,13 @@ impl Lease {
     /// Return whether this lease is stale at `now`: an indefinite lease whose
     /// last heartbeat is older than
     /// [`CLAIM_STALE_THRESHOLD_SECS`](crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS).
-    pub fn is_stale(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_stale(&self, now: Timestamp) -> bool {
         self.ttl_secs == 0
-            && now.signed_duration_since(self.last_beat).num_seconds()
+            && now.duration_since(self.last_beat).as_secs()
                 > crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64
     }
 
-    pub fn is_active(&self, now: DateTime<Utc>) -> bool {
+    pub fn is_active(&self, now: Timestamp) -> bool {
         !self.is_expired(now) && !self.is_stale(now)
     }
 }
@@ -90,33 +93,33 @@ pub enum ClaimOp {
     },
     Renew {
         lease_id: LeaseId,
-        new_expires_at: Option<DateTime<Utc>>,
-        new_last_beat: DateTime<Utc>,
+        new_expires_at: Option<Timestamp>,
+        new_last_beat: Timestamp,
     },
     /// Heartbeat for indefinite leases (updates last_beat only)
     Heartbeat {
         lease_id: LeaseId,
-        new_last_beat: DateTime<Utc>,
+        new_last_beat: Timestamp,
     },
     Release {
         lease_id: LeaseId,
-        released_at: DateTime<Utc>,
+        released_at: Timestamp,
     },
     AutoEvict {
         lease_id: LeaseId,
-        evicted_at: DateTime<Utc>,
+        evicted_at: Timestamp,
         reason: String,
     },
     /// Force evict a lease (admin operation)
     ForceEvict {
         lease_id: LeaseId,
-        evicted_at: DateTime<Utc>,
+        evicted_at: Timestamp,
         reason: String,
     },
     /// Recovery reclaims an indefinite lease whose heartbeat lapsed
     Reclaim {
         lease_id: LeaseId,
-        reclaimed_at: DateTime<Utc>,
+        reclaimed_at: Timestamp,
         reason: String,
     },
 }
@@ -126,7 +129,7 @@ pub struct ClaimLogEntry {
     pub schema_version: u32,
     /// Sequence number for total ordering
     pub seq: u64,
-    pub timestamp: DateTime<Utc>,
+    pub timestamp: Timestamp,
     #[serde(flatten)]
     pub operation: ClaimOp,
 }
@@ -162,7 +165,7 @@ pub fn read_leases(paths: &WorktreePaths) -> Result<Vec<Lease>> {
 pub fn read_active_lease(
     paths: &WorktreePaths,
     issue_id: &IssueId,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<Option<Lease>> {
     Ok(read_lease_record(paths, issue_id)?.filter(|lease| lease.is_active(now)))
 }
@@ -314,7 +317,7 @@ impl LeaseLock {
     pub fn apply(
         &mut self,
         issue_id: &IssueId,
-        op: impl FnOnce(Option<&Lease>, DateTime<Utc>) -> Result<LeaseChange>,
+        op: impl FnOnce(Option<&Lease>, Timestamp) -> Result<LeaseChange>,
     ) -> Result<Option<Lease>> {
         let now = self.coordinator.clock.now();
         let (expired, current) = match self.load(issue_id)? {
@@ -354,7 +357,7 @@ impl LeaseLock {
         issue_id: &IssueId,
         records: &[ClaimOp],
         next: Option<&Lease>,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<()> {
         if records.is_empty() {
             return Ok(());
@@ -388,7 +391,7 @@ fn resolve_change(
     issue_id: &IssueId,
     current: Option<&Lease>,
     change: LeaseChange,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> Result<(Option<ClaimOp>, Option<Lease>)> {
     match change {
         LeaseChange::Keep => Ok((None, current.cloned())),
@@ -462,7 +465,7 @@ pub(crate) fn no_active_lease(issue: impl std::fmt::Display) -> anyhow::Error {
 /// across its session; it writes nothing.
 pub(crate) struct ClaimsMutationGuard {
     lock: LeaseLock,
-    now: DateTime<Utc>,
+    now: Timestamp,
 }
 
 impl ClaimsMutationGuard {
@@ -666,7 +669,7 @@ impl ClaimCoordinator {
                         ttl_secs,
                         acquired_at: now,
                         expires_at: (ttl_secs > 0)
-                            .then(|| now + Duration::seconds(ttl_secs as i64)),
+                            .then(|| now + SignedDuration::from_secs(ttl_secs as i64)),
                         last_beat: now,
                     }))
                 }
@@ -693,7 +696,7 @@ impl ClaimCoordinator {
     fn change_own_lease(
         &self,
         issue_id: &IssueId,
-        change: impl FnOnce(&Lease, DateTime<Utc>) -> Lease,
+        change: impl FnOnce(&Lease, Timestamp) -> Lease,
     ) -> Result<Lease> {
         self.lock()?
             .apply(issue_id, |current, now| match current {
@@ -809,7 +812,7 @@ impl ClaimCoordinator {
                 ..current.clone()
             },
             _ => Lease {
-                expires_at: Some(now + Duration::seconds(extension_secs as i64)),
+                expires_at: Some(now + SignedDuration::from_secs(extension_secs as i64)),
                 ..current.clone()
             },
         })
@@ -909,8 +912,8 @@ mod tests {
     use std::time::Duration as StdDuration;
     use tempfile::TempDir;
 
-    fn make_lease(ttl_secs: u64, expires_at: Option<DateTime<Utc>>) -> Lease {
-        let now = Utc::now();
+    fn make_lease(ttl_secs: u64, expires_at: Option<Timestamp>) -> Lease {
+        let now = Timestamp::now();
         Lease {
             lease_id: "00000000-0000-4000-8000-000000000001".parse().unwrap(),
             issue_id: crate::test_utils::issue_id(8),
@@ -926,17 +929,27 @@ mod tests {
 
     #[test]
     fn test_lease_is_active_at_expiry_and_heartbeat_boundaries() {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let threshold = crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64;
         let cases = [
-            (600, Some(now - Duration::nanoseconds(1)), now, false),
+            (600, Some(now - SignedDuration::from_nanos(1)), now, false),
             (600, Some(now), now, true),
-            (600, Some(now + Duration::nanoseconds(1)), now, true),
+            (600, Some(now + SignedDuration::from_nanos(1)), now, true),
             (600, None, now, true),
-            (600, Some(now), now - Duration::seconds(threshold + 1), true),
-            (0, None, now - Duration::seconds(threshold), true),
-            (0, None, now - Duration::seconds(threshold + 1), false),
-            (0, Some(now - Duration::seconds(1)), now, true),
+            (
+                600,
+                Some(now),
+                now - SignedDuration::from_secs(threshold + 1),
+                true,
+            ),
+            (0, None, now - SignedDuration::from_secs(threshold), true),
+            (
+                0,
+                None,
+                now - SignedDuration::from_secs(threshold + 1),
+                false,
+            ),
+            (0, Some(now - SignedDuration::from_secs(1)), now, true),
         ];
         for (ttl_secs, expires_at, last_beat, expected) in cases {
             let lease = Lease {
@@ -947,17 +960,17 @@ mod tests {
         }
     }
 
-    fn stored_read_leases(coordinator: &ClaimCoordinator, now: DateTime<Utc>) -> Vec<Lease> {
+    fn stored_read_leases(coordinator: &ClaimCoordinator, now: Timestamp) -> Vec<Lease> {
         let leases = vec![
-            make_lease(600, Some(now + Duration::seconds(600))),
+            make_lease(600, Some(now + SignedDuration::from_secs(600))),
             Lease {
                 issue_id: crate::test_utils::issue_id(9),
-                ..make_lease(600, Some(now - Duration::seconds(1)))
+                ..make_lease(600, Some(now - SignedDuration::from_secs(1)))
             },
             Lease {
                 issue_id: crate::test_utils::issue_id(10),
                 last_beat: now
-                    - Duration::seconds(
+                    - SignedDuration::from_secs(
                         crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64 + 1,
                     ),
                 ..make_lease(0, None)
@@ -994,7 +1007,7 @@ mod tests {
     fn test_read_leases_returns_every_stored_lease_without_locking_or_writing() {
         let temp = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp);
-        let leases = stored_read_leases(&coordinator, Utc::now());
+        let leases = stored_read_leases(&coordinator, Timestamp::now());
         let _lock = hold_claims_lock(&temp);
         let before = control_plane_files(&coordinator);
 
@@ -1006,7 +1019,7 @@ mod tests {
     fn test_read_leases_and_lease_lock_list_skip_names_that_are_not_lease_records() {
         let temp = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp);
-        let leases = stored_read_leases(&coordinator, Utc::now());
+        let leases = stored_read_leases(&coordinator, Timestamp::now());
         let dir = WorktreePaths::leases_dir(&coordinator.paths.shared_jit);
         let issue = crate::test_utils::issue_id(12);
         for name in [
@@ -1027,7 +1040,7 @@ mod tests {
     fn test_read_active_lease_selects_only_the_requested_active_issue_without_locking() {
         let temp = TempDir::new().unwrap();
         let coordinator = setup_coordinator(&temp);
-        let now = Utc::now();
+        let now = Timestamp::now();
         let leases = stored_read_leases(&coordinator, now);
         let _lock = hold_claims_lock(&temp);
 
@@ -1055,7 +1068,7 @@ mod tests {
 
         for error in [
             read_leases(&paths).unwrap_err(),
-            read_active_lease(&paths, &issue, Utc::now()).unwrap_err(),
+            read_active_lease(&paths, &issue, Timestamp::now()).unwrap_err(),
         ] {
             assert!(
                 error.to_string().contains("Failed to parse lease record")
@@ -1158,7 +1171,7 @@ mod tests {
         use std::cell::Cell;
 
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         coordinator
@@ -1170,7 +1183,7 @@ mod tests {
                 |_| Ok(()),
             )
             .unwrap();
-        clock.set(base + Duration::seconds(2));
+        clock.set(base + SignedDuration::from_secs(2));
         let repository_sync_ran = Cell::new(false);
 
         let (lease, ()) = coordinator
@@ -1470,7 +1483,7 @@ mod tests {
     }
 
     fn acquire_entry_value() -> serde_json::Value {
-        let now = Utc::now();
+        let now = Timestamp::now();
         serde_json::to_value(ClaimLogEntry {
             schema_version: 1,
             seq: 1,
@@ -1535,14 +1548,14 @@ mod tests {
         use crate::storage::clock::FixedClock;
 
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         let seq_path = coordinator.paths.shared_jit.join("claims.seq");
         let issue_id = crate::test_utils::issue_id(20);
         acquire(&coordinator, &issue_id, 1, ClaimAcquireLimits::new(1, 1));
         fs::write(&seq_path, "41").unwrap();
-        clock.set(base + Duration::seconds(2));
+        clock.set(base + SignedDuration::from_secs(2));
 
         // Evicting the expired lease and acquiring anew log two records.
         acquire(&coordinator, &issue_id, 600, ClaimAcquireLimits::new(1, 1));
@@ -1561,13 +1574,13 @@ mod tests {
         use crate::storage::clock::FixedClock;
 
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let mut coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         let issue_id = crate::test_utils::issue_id(23);
         coordinator.agent_id = "agent:old".parse().unwrap();
         let (expired, ()) = acquire(&coordinator, &issue_id, 1, ClaimAcquireLimits::new(1, 1));
-        clock.set(base + Duration::seconds(2));
+        clock.set(base + SignedDuration::from_secs(2));
         coordinator.agent_id = "agent:test".parse().unwrap();
 
         let (lease, ()) = acquire(&coordinator, &issue_id, 600, ClaimAcquireLimits::new(1, 1));
@@ -1623,7 +1636,7 @@ mod tests {
         use crate::storage::clock::FixedClock;
 
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         let (expired, ()) = acquire(
@@ -1632,7 +1645,7 @@ mod tests {
             1,
             ClaimAcquireLimits::new(1, 1),
         );
-        clock.set(base + Duration::seconds(2));
+        clock.set(base + SignedDuration::from_secs(2));
 
         for _ in 0..2 {
             let error = coordinator.renew_lease(&expired.issue_id, 600).unwrap_err();
@@ -1647,12 +1660,12 @@ mod tests {
         use crate::storage::clock::FixedClock;
 
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let issue_id = crate::test_utils::issue_id(25);
         let owner = coordinator_for(&temp_dir, "agent:owner", clock.clone());
         let (expired, ()) = acquire(&owner, &issue_id, 1, ClaimAcquireLimits::new(1, 1));
-        clock.set(base + Duration::seconds(2));
+        clock.set(base + SignedDuration::from_secs(2));
         let at_limit = setup_coordinator(&temp_dir).with_clock(clock);
 
         let error = at_limit
@@ -1675,7 +1688,7 @@ mod tests {
 
         let threshold = crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64;
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         let limits = ClaimAcquireLimits::new(1, 1);
@@ -1693,7 +1706,7 @@ mod tests {
         };
         assert!(blocked(27), "an active indefinite lease counts");
 
-        clock.set(base + Duration::seconds(threshold + 1));
+        clock.set(base + SignedDuration::from_secs(threshold + 1));
 
         assert!(!blocked(27), "a stale indefinite lease does not count");
     }
@@ -1735,13 +1748,13 @@ mod tests {
 
         let threshold = crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64;
         let temp_dir = TempDir::new().unwrap();
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         let limits = ClaimAcquireLimits::new(10, 10);
         let (silent, ()) = acquire(&coordinator, &crate::test_utils::issue_id(41), 0, limits);
         let (expired, ()) = acquire(&coordinator, &crate::test_utils::issue_id(42), 1, limits);
-        clock.set(base + Duration::seconds(threshold + 1));
+        clock.set(base + SignedDuration::from_secs(threshold + 1));
         let (current, ()) = acquire(&coordinator, &crate::test_utils::issue_id(43), 0, limits);
         let logged_before = logged_operations(&temp_dir).len();
 
@@ -1844,7 +1857,7 @@ mod tests {
         use crate::storage::clock::FixedClock;
 
         let temp_dir = TempDir::new().unwrap();
-        let clock = Arc::new(FixedClock::new(Utc::now()));
+        let clock = Arc::new(FixedClock::new(Timestamp::now()));
         let owner = coordinator_for(&temp_dir, "agent:owner", clock.clone());
         let (lease, ()) = acquire(
             &owner,
@@ -2218,13 +2231,13 @@ mod tests {
         use crate::storage::clock::FixedClock;
 
         let threshold = crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS as i64;
-        let base = Utc::now();
+        let base = Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(temp_dir).with_clock(clock.clone());
         let limits = ClaimAcquireLimits::new(1, 1);
         let (expired, ()) = acquire(&coordinator, &crate::test_utils::issue_id(60), 1, limits);
         let (stale, ()) = acquire(&coordinator, &crate::test_utils::issue_id(61), 0, limits);
-        clock.set(base + Duration::seconds(threshold + 1));
+        clock.set(base + SignedDuration::from_secs(threshold + 1));
         (coordinator, clock, expired, stale)
     }
 
@@ -2370,7 +2383,7 @@ mod tests {
         let renewed = lock
             .apply(&lease.issue_id, |current, now| {
                 Ok(LeaseChange::Put(Lease {
-                    expires_at: Some(now + Duration::seconds(1200)),
+                    expires_at: Some(now + SignedDuration::from_secs(1200)),
                     ..current.unwrap().clone()
                 }))
             })

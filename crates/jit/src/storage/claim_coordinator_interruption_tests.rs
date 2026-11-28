@@ -87,13 +87,13 @@ fn no_lease(_: &TempDir, _: &Arc<FixedClock>) {}
 /// `HOLDER`'s finite lease, ten seconds into its term.
 fn held_lease(temp: &TempDir, clock: &Arc<FixedClock>) {
     acquire_leased_issue(&uninterrupted(temp, HOLDER, clock), 600).unwrap();
-    clock.set(clock.now() + Duration::seconds(10));
+    clock.set(clock.now() + SignedDuration::from_secs(10));
 }
 
 /// Another agent's lease, past its expiry.
 fn expired_lease(temp: &TempDir, clock: &Arc<FixedClock>) {
     acquire_leased_issue(&uninterrupted(temp, "agent:other", clock), 1).unwrap();
-    clock.set(clock.now() + Duration::seconds(2));
+    clock.set(clock.now() + SignedDuration::from_secs(2));
 }
 
 fn cases() -> [Case; 6] {
@@ -156,11 +156,7 @@ struct Run {
 }
 
 impl Run {
-    fn start(
-        case: &Case,
-        base: DateTime<Utc>,
-        injector: Arc<dyn LeaseInterruptionInjector>,
-    ) -> Self {
+    fn start(case: &Case, base: Timestamp, injector: Arc<dyn LeaseInterruptionInjector>) -> Self {
         let temp = TempDir::new().unwrap();
         let clock = Arc::new(FixedClock::new(base));
         (case.prior)(&temp, &clock);
@@ -209,7 +205,7 @@ fn logged_seqs(temp: &TempDir) -> Vec<u64> {
 
 #[test]
 fn test_lease_lock_apply_interrupted_at_any_step_leaves_the_prior_or_the_next_lease() {
-    let base = Utc::now();
+    let base = Timestamp::now();
     for case in cases() {
         let recorded = Arc::new(RecordedPoints::default());
         let reference = Run::start(&case, base, recorded.clone());
@@ -273,7 +269,7 @@ fn test_acquire_claim_synchronized_retried_past_the_commit_point_finds_its_lease
         LeasePoint::AfterHistory,
     ] {
         let temp = TempDir::new().unwrap();
-        let clock = Arc::new(FixedClock::new(Utc::now()));
+        let clock = Arc::new(FixedClock::new(Timestamp::now()));
         let interrupted = actor(&temp, HOLDER, &clock, Arc::new(InterruptAt(point.clone())));
         assert!(
             acquire_leased_issue(&interrupted, 600).is_err(),
@@ -292,7 +288,7 @@ fn test_acquire_claim_synchronized_retried_past_the_commit_point_finds_its_lease
 #[test]
 fn test_lease_lock_apply_failing_before_the_commit_leaves_the_prior_lease_and_no_stage() {
     let temp = TempDir::new().unwrap();
-    let clock = Arc::new(FixedClock::new(Utc::now()));
+    let clock = Arc::new(FixedClock::new(Timestamp::now()));
     held_lease(&temp, &clock);
     let prior = stored_lease(&temp);
     let interrupted = actor(

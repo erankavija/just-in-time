@@ -251,7 +251,7 @@ fn issue_created(event_id: &str) -> Event {
     crate::test_utils::stamped_event(
         EventBody::draft_issue_created(&issue),
         event_id,
-        chrono::Utc::now(),
+        jiff::Timestamp::now(),
     )
 }
 
@@ -264,7 +264,7 @@ fn executed_run(
     second: i64,
 ) -> GateRunResult {
     GateRunResult {
-        started_at: chrono::DateTime::from_timestamp(second, 0).unwrap(),
+        started_at: jiff::Timestamp::from_second(second).unwrap(),
         origin: GateVerdictOrigin::Executed,
         ..GateRunResult::attestation(
             run_id,

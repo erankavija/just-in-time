@@ -175,7 +175,7 @@ pub(crate) fn seed_issue_naming_absent_runs(
                 crate::domain::GateState {
                     status: crate::domain::GateStatus::Passed,
                     updated_by: None,
-                    updated_at: chrono::DateTime::default(),
+                    updated_at: jiff::Timestamp::UNIX_EPOCH,
                     run_id: Some(run.clone()),
                 },
             )
@@ -520,7 +520,7 @@ pub fn plant_foreign_lease<S: IssueStore>(
     issue_id: &crate::domain::identity::IssueId,
 ) -> crate::domain::Assignee {
     let holder: crate::domain::Assignee = "agent:foreign-lease-holder".parse().unwrap();
-    let now = chrono::Utc::now();
+    let now = jiff::Timestamp::now();
     crate::test_lease_store::plant_lease(
         &executor.require_worktree_paths().unwrap().shared_jit,
         &crate::storage::claim_coordinator::Lease {
@@ -531,7 +531,7 @@ pub fn plant_foreign_lease<S: IssueStore>(
             branch: None,
             ttl_secs: 600,
             acquired_at: now,
-            expires_at: Some(now + chrono::Duration::seconds(600)),
+            expires_at: Some(now + jiff::SignedDuration::from_secs(600)),
             last_beat: now,
         },
     )

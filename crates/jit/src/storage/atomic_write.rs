@@ -845,7 +845,7 @@ mod tests {
 
         let log = link("claims.jsonl");
         let issue = crate::test_utils::issue_id(1);
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         let expired = crate::storage::claim_coordinator::Lease {
             lease_id: uuid::Uuid::new_v4().to_string().try_into().unwrap(),
             issue_id: issue.clone(),
@@ -853,9 +853,9 @@ mod tests {
             worktree_id: "wt:0000aaaa".parse().unwrap(),
             branch: None,
             ttl_secs: 1,
-            acquired_at: now - chrono::Duration::hours(1),
-            expires_at: Some(now - chrono::Duration::minutes(59)),
-            last_beat: now - chrono::Duration::hours(1),
+            acquired_at: now - jiff::SignedDuration::from_hours(1),
+            expires_at: Some(now - jiff::SignedDuration::from_mins(59)),
+            last_beat: now - jiff::SignedDuration::from_hours(1),
         };
         std::fs::create_dir_all(WorktreePaths::leases_dir(&paths.shared_jit)).unwrap();
         std::fs::write(
@@ -891,7 +891,7 @@ mod tests {
         std::fs::create_dir_all(&leases).unwrap();
         let issue = crate::test_utils::issue_id(1);
         std::fs::write(WorktreePaths::lease_path(&paths.shared_jit, &issue), "{}").unwrap();
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
 
         for dir in [&leases, &paths.shared_jit] {
             std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o000)).unwrap();

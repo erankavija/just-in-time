@@ -1,7 +1,7 @@
 //! The `jit serve` response and its human rendering.
 
 use super::{HumanRender, OutputMode};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -31,7 +31,8 @@ pub enum ServeResponse {
         #[serde(skip_serializing_if = "Option::is_none")]
         log_file: Option<PathBuf>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        started_at: Option<DateTime<Utc>>,
+        #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+        started_at: Option<Timestamp>,
     },
     Started {
         pid: u32,

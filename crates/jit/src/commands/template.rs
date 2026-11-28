@@ -1121,7 +1121,7 @@ fn attach_captured_gates(
                 GateState {
                     status: GateStatus::Pending,
                     updated_by: None,
-                    updated_at: chrono::DateTime::default(),
+                    updated_at: jiff::Timestamp::UNIX_EPOCH,
                     run_id: None,
                 },
             );

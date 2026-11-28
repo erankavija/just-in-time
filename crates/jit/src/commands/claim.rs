@@ -368,7 +368,7 @@ fn unexpired_leases(
     issue: Option<&IssueIdPrefix>,
     agent_id: Option<&str>,
 ) -> Result<Vec<ListedLease>> {
-    let now = chrono::Utc::now();
+    let now = jiff::Timestamp::now();
     let mut leases = read_leases(paths)?
         .into_iter()
         .filter(|lease| !lease.is_expired(now))
@@ -1445,7 +1445,7 @@ mod tests {
             "agent:test".parse()?,
         )
         .with_clock(std::sync::Arc::new(FixedClock::new(
-            chrono::Utc::now() - chrono::Duration::seconds(threshold + 60),
+            jiff::Timestamp::now() - jiff::SignedDuration::from_secs(threshold + 60),
         )));
         let acquire = |issue_id, ttl_secs| {
             past.acquire_claim_synchronized(
@@ -1904,7 +1904,7 @@ mod tests {
         ensure_git_checkout(&temp)?;
         let leased = crate::test_utils::issue_id(1);
         let shared_jit = create_test_paths(&temp).shared_jit;
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         crate::test_lease_store::plant_lease(
             &shared_jit,
             &Lease {
@@ -1915,7 +1915,7 @@ mod tests {
                 branch: None,
                 ttl_secs: 600,
                 acquired_at: now,
-                expires_at: Some(now + chrono::Duration::seconds(600)),
+                expires_at: Some(now + jiff::SignedDuration::from_secs(600)),
                 last_beat: now,
             },
         )?;

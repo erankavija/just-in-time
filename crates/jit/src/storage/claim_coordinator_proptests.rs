@@ -241,7 +241,7 @@ proptest! {
     fn test_staleness_consistent_with_threshold(
         secs_since_beat in 0u64..2 * crate::runtime_defaults::CLAIM_STALE_THRESHOLD_SECS
     ) {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         let lease = Lease {
             lease_id: uuid::Uuid::new_v4().to_string().parse().unwrap(),
             issue_id: crate::test_utils::issue_id(53),
@@ -249,9 +249,9 @@ proptest! {
             worktree_id: "wt:test".parse().unwrap(),
             branch: None,
             ttl_secs: 0, // Indefinite
-            acquired_at: now - chrono::Duration::seconds(secs_since_beat as i64),
+            acquired_at: now - jiff::SignedDuration::from_secs(secs_since_beat as i64),
             expires_at: None,
-            last_beat: now - chrono::Duration::seconds(secs_since_beat as i64),
+            last_beat: now - jiff::SignedDuration::from_secs(secs_since_beat as i64),
         };
 
         let is_stale = lease.is_stale(now);
@@ -273,14 +273,14 @@ proptest! {
         use crate::storage::clock::FixedClock;
 
         let temp_dir = TempDir::new().unwrap();
-        let base = chrono::Utc::now();
+        let base = jiff::Timestamp::now();
         let clock = Arc::new(FixedClock::new(base));
         let coordinator = setup_coordinator(&temp_dir).with_clock(clock.clone());
         let lease = coordinator.acquire_claim_synchronized(
             &crate::test_utils::issue_id(54), 0, Some("test lease"),
             ClaimAcquireLimits::new(1, 1), |_| Ok(()),
         ).unwrap().0;
-        let now = base + chrono::Duration::seconds(secs_since_beat as i64);
+        let now = base + jiff::SignedDuration::from_secs(secs_since_beat as i64);
         clock.set(now);
 
         let lapsed = coordinator.evict_lapsed().unwrap();
@@ -298,7 +298,7 @@ proptest! {
         ttl in 1u64..7200u64,
         secs_since_beat in 0u64..100000u64
     ) {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         let lease = Lease {
             lease_id: uuid::Uuid::new_v4().to_string().parse().unwrap(),
             issue_id: crate::test_utils::issue_id(53),
@@ -306,9 +306,9 @@ proptest! {
             worktree_id: "wt:test".parse().unwrap(),
             branch: None,
             ttl_secs: ttl,
-            acquired_at: now - chrono::Duration::seconds(secs_since_beat as i64),
-            expires_at: Some(now + chrono::Duration::seconds(3600)),
-            last_beat: now - chrono::Duration::seconds(secs_since_beat as i64),
+            acquired_at: now - jiff::SignedDuration::from_secs(secs_since_beat as i64),
+            expires_at: Some(now + jiff::SignedDuration::from_secs(3600)),
+            last_beat: now - jiff::SignedDuration::from_secs(secs_since_beat as i64),
         };
 
         let is_stale = lease.is_stale(now);

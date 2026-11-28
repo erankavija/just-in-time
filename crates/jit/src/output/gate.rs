@@ -452,7 +452,7 @@ mod tests {
                 commit: None,
                 branch: None,
                 status: GateRunStatus::Failed,
-                started_at: chrono::Utc::now(),
+                started_at: jiff::Timestamp::now(),
                 completed_at: None,
                 duration_ms: None,
                 exit_code: Some(1),
@@ -535,10 +535,7 @@ mod tests {
     #[test]
     fn test_render_run_details_attestation_line_carries_rfc3339_started_at() {
         use crate::domain::{GateEvaluationStability, GateRunResult, GateRunStatus};
-        use chrono::TimeZone;
-        let started_at = chrono::Utc
-            .with_ymd_and_hms(2026, 11, 4, 12, 30, 5)
-            .unwrap();
+        let started_at = "2026-11-04T12:30:05Z".parse::<jiff::Timestamp>().unwrap();
         let run = GateRunResult {
             schema_version: crate::domain::GATE_RUN_SCHEMA_VERSION,
             run_id: crate::test_utils::gate_run_id(1),
@@ -566,11 +563,8 @@ mod tests {
 
         let text = render_run_details(&GateRunSummary::full(&run));
 
-        assert!(text.contains(&format!(
-            "  Attested by human:alice at {}\n",
-            started_at.to_rfc3339()
-        )));
-        assert!(text.contains("at 2026-11-04T12:30:05+00:00\n"));
+        assert!(text.contains(&format!("  Attested by human:alice at {started_at}\n")));
+        assert!(text.contains("at 2026-11-04T12:30:05Z\n"));
     }
 
     /// A run that jit ended at its timeout.

@@ -29,7 +29,7 @@ thiserror = { workspace = true }
 cap-std = "4.0.2"
 cap-primitives = "4.0.2"
 uuid = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 fs4 = { version = "0.13", features = ["sync"] }
 which = "6.0"
 regex = "1.12.2"

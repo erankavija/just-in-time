@@ -4,7 +4,7 @@ use crate::declarations::GateStage;
 use crate::domain::gate_findings::GateFindings;
 use crate::domain::identity::{GateKey, GateRunId, IssueId, IssueSlug, ProfileId};
 use crate::domain::vocabulary::wire_vocabulary;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -12,6 +12,33 @@ use std::collections::HashMap;
 use std::str::FromStr;
 
 pub const SHORT_ID_LENGTH: usize = 8;
+
+/// JSON-schema stand-in for a [`Timestamp`] field (`#[schemars(with = ...)]`):
+/// an inline RFC 3339 `date-time` string, which `jiff` does not describe itself.
+pub struct TimestampSchema;
+
+impl JsonSchema for TimestampSchema {
+    fn is_referenceable() -> bool {
+        false
+    }
+
+    fn schema_name() -> String {
+        "DateTime".to_owned()
+    }
+
+    fn schema_id() -> Cow<'static, str> {
+        Cow::Borrowed("jiff::Timestamp")
+    }
+
+    fn json_schema(_: &mut schemars::r#gen::SchemaGenerator) -> schemars::schema::Schema {
+        schemars::schema::SchemaObject {
+            instance_type: Some(schemars::schema::InstanceType::String.into()),
+            format: Some("date-time".to_owned()),
+            ..Default::default()
+        }
+        .into()
+    }
+}
 
 wire_vocabulary! {
     /// Issue lifecycle state
@@ -283,7 +310,8 @@ pub struct GateState {
     #[schemars(with = "Option<String>")]
     pub updated_by: Option<Assignee>,
     /// When the gate was last updated
-    pub updated_at: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    pub updated_at: Timestamp,
     /// The gate run this status was projected from, which every latest-run view
     /// selects; absent while no run has been recorded since the gate became
     /// required.
@@ -332,9 +360,11 @@ pub struct Issue {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_format: Option<ContentFormat>,
     /// When the issue was created (serialized as an RFC 3339 timestamp)
-    pub created_at: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    pub created_at: Timestamp,
     /// When the issue was last updated (serialized as an RFC 3339 timestamp)
-    pub updated_at: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    pub updated_at: Timestamp,
     /// When the issue FIRST entered [`State::Ready`] (RFC 3339 timestamp).
     ///
     /// Set once, at the first Ready transition (including the auto-promotion of a
@@ -343,7 +373,8 @@ pub struct Issue {
     /// while the issue has never been Ready, which current writers leave in
     /// every state except `ready`. Skipped on serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first_ready_at: Option<DateTime<Utc>>,
+    #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    pub first_ready_at: Option<Timestamp>,
     /// When the issue was FIRST claimed/assigned (RFC 3339 timestamp).
     ///
     /// Set once, at the first assignment (`jit issue claim`/`assign`); a later
@@ -352,7 +383,8 @@ pub struct Issue {
     /// leave in every state; never while an assignee is set. Skipped on serialize
     /// when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub claimed_at: Option<DateTime<Utc>>,
+    #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    pub claimed_at: Option<Timestamp>,
     /// When the issue FIRST reached [`State::Done`] (RFC 3339 timestamp).
     ///
     /// Set once, at the first Done transition; re-opening and re-completing does
@@ -361,7 +393,8 @@ pub struct Issue {
     /// except `done` and an `archived` state entered from `done`. Skipped on
     /// serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub done_at: Option<DateTime<Utc>>,
+    #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    pub done_at: Option<Timestamp>,
     /// The lifecycle state this issue held immediately before entering
     /// [`State::Archived`], making `Archived` terminality-preserving
     /// (`jit:45a140ae`).
@@ -393,14 +426,14 @@ struct IssueWire {
     labels: Vec<String>,
     #[serde(default)]
     content_format: Option<ContentFormat>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    created_at: Timestamp,
+    updated_at: Timestamp,
     #[serde(default)]
-    first_ready_at: Option<DateTime<Utc>>,
+    first_ready_at: Option<Timestamp>,
     #[serde(default)]
-    claimed_at: Option<DateTime<Utc>>,
+    claimed_at: Option<Timestamp>,
     #[serde(default)]
-    done_at: Option<DateTime<Utc>>,
+    done_at: Option<Timestamp>,
     #[serde(default)]
     archived_from: Option<State>,
 }
@@ -463,7 +496,7 @@ impl Issue {
     /// authority stays solely in the finalizer. A created issue's `id` is the one
     /// its mutation context derived for it.
     pub fn draft(id: IssueId, title: String, description: String) -> Self {
-        let sentinel = DateTime::from_timestamp(0, 0).expect("epoch is representable");
+        let sentinel = Timestamp::from_second(0).expect("epoch is representable");
         Self {
             id,
             title,
@@ -561,15 +594,15 @@ impl Issue {
         matches!(self.state, State::InProgress | State::Gated) && !self.has_unpassed_gates()
     }
 
-    pub fn mark_first_ready(&mut self, at: DateTime<Utc>) {
+    pub fn mark_first_ready(&mut self, at: Timestamp) {
         self.first_ready_at.get_or_insert(at);
     }
 
-    pub fn mark_claimed(&mut self, at: DateTime<Utc>) {
+    pub fn mark_claimed(&mut self, at: Timestamp) {
         self.claimed_at.get_or_insert(at);
     }
 
-    pub fn mark_done(&mut self, at: DateTime<Utc>) {
+    pub fn mark_done(&mut self, at: Timestamp) {
         self.done_at.get_or_insert(at);
     }
 }
@@ -794,9 +827,11 @@ pub struct GateRunResult {
     /// Result status
     pub status: GateRunStatus,
     /// When execution started
-    pub started_at: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    pub started_at: Timestamp,
     /// When execution completed
-    pub completed_at: Option<DateTime<Utc>>,
+    #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    pub completed_at: Option<Timestamp>,
     /// Duration in milliseconds
     pub duration_ms: Option<u64>,
     /// Exit code (for command execution)
@@ -897,7 +932,7 @@ impl GateRunResult {
                 GateStatus::Failed => GateRunStatus::Failed,
                 GateStatus::Pending => GateRunStatus::Pending,
             },
-            started_at: DateTime::UNIX_EPOCH,
+            started_at: Timestamp::UNIX_EPOCH,
             completed_at: None,
             duration_ms: None,
             exit_code: None,
@@ -1326,14 +1361,15 @@ pub struct Event {
     /// Finalizer-assigned event id.
     id: String,
     /// The single timestamp of the mutation that recorded this event.
-    timestamp: DateTime<Utc>,
+    #[schemars(with = "crate::domain::TimestampSchema")]
+    timestamp: Timestamp,
     /// What this event records.
     #[serde(flatten)]
     body: EventBody,
 }
 
 impl Event {
-    pub(crate) fn new(id: String, timestamp: DateTime<Utc>, body: EventBody) -> Self {
+    pub(crate) fn new(id: String, timestamp: Timestamp, body: EventBody) -> Self {
         Self {
             id,
             timestamp,
@@ -1349,7 +1385,7 @@ impl Event {
         self.id.as_str()
     }
 
-    pub fn timestamp(&self) -> DateTime<Utc> {
+    pub fn timestamp(&self) -> Timestamp {
         self.timestamp
     }
 
@@ -1700,7 +1736,7 @@ mod tests {
             crate::test_utils::issue_id(0x4000_8000_0000_0000_0001_0000_0000),
             "tests".parse().unwrap(),
         );
-        let timestamp = DateTime::from_timestamp(1_700_000_000, 0).unwrap();
+        let timestamp = Timestamp::from_second(1_700_000_000).unwrap();
 
         let event = crate::test_utils::stamped_event(body.clone(), "event", timestamp);
 
@@ -1906,8 +1942,8 @@ mod tests {
     #[test]
     fn test_mark_lifecycle_timestamps_are_first_occurrence_only() {
         let mut issue = fixture_issue("t".to_string(), String::new());
-        let first = Utc::now();
-        let later = first + chrono::Duration::hours(1);
+        let first = Timestamp::now();
+        let later = first + jiff::SignedDuration::from_hours(1);
 
         issue.mark_first_ready(first);
         issue.mark_first_ready(later);
@@ -1938,7 +1974,7 @@ mod tests {
     #[test]
     fn test_issue_with_timestamps_serializes_the_fields() {
         let mut issue = fixture_issue("t".to_string(), String::new());
-        let at = Utc::now();
+        let at = Timestamp::now();
         issue.mark_first_ready(at);
         issue.mark_claimed(at);
         issue.mark_done(at);
@@ -2009,7 +2045,7 @@ mod tests {
             GateState {
                 status: GateStatus::Pending,
                 updated_by: None,
-                updated_at: Utc::now(),
+                updated_at: Timestamp::now(),
                 run_id: None,
             },
         );
@@ -2029,7 +2065,7 @@ mod tests {
             GateState {
                 status: GateStatus::Failed,
                 updated_by: Some("human:reviewer".parse().unwrap()),
-                updated_at: Utc::now(),
+                updated_at: Timestamp::now(),
                 run_id: None,
             },
         );
@@ -2049,7 +2085,7 @@ mod tests {
             GateState {
                 status: GateStatus::Passed,
                 updated_by: Some("human:reviewer".parse().unwrap()),
-                updated_at: Utc::now(),
+                updated_at: Timestamp::now(),
                 run_id: None,
             },
         );
@@ -2447,15 +2483,20 @@ mod tests {
     }
 
     #[test]
-    fn test_issue_timestamps_serialize_as_rfc3339() {
-        let issue = fixture_issue("Test".to_string(), "Desc".to_string());
+    fn test_issue_timestamps_round_trip_stored_rfc3339_utc_form() {
+        let stored = "2026-06-09T22:04:45.056922663Z";
+        let mut value = serde_json::to_value(fixture_issue("Test".into(), "Desc".into())).unwrap();
+        value["created_at"] = stored.into();
 
-        let value: serde_json::Value =
-            serde_json::from_str(&serde_json::to_string(&issue).unwrap()).unwrap();
-        let created = value["created_at"].as_str().unwrap();
-
-        let reparsed = DateTime::parse_from_rfc3339(created).unwrap();
-        assert_eq!(reparsed.with_timezone(&Utc), issue.created_at);
+        let issue: Issue = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            issue.created_at,
+            Timestamp::from_second(1_781_042_685)
+                .unwrap()
+                .checked_add(jiff::SignedDuration::from_nanos(56_922_663))
+                .unwrap()
+        );
+        assert_eq!(serde_json::to_value(&issue).unwrap()["created_at"], stored);
     }
 
     mod event_assignee_tests {

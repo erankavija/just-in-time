@@ -14,7 +14,7 @@ use crate::repository_state::{
     serialize_event, serialize_gate_run, serialize_gate_verdict, VirtualPath,
 };
 use anyhow::Result;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -350,8 +350,8 @@ fn documented_gate_verdict_path() -> String {
 
 /// Fixed timestamp for the reference's sample records, so the projection is
 /// deterministic.
-fn sample_timestamp() -> DateTime<Utc> {
-    DateTime::from_timestamp(1_768_000_000, 0).unwrap_or_default()
+fn sample_timestamp() -> Timestamp {
+    Timestamp::from_second(1_768_000_000).unwrap_or_default()
 }
 
 /// A gate run with every optional field set: the widest record the encoding can
@@ -383,7 +383,7 @@ fn sample_gate_run() -> GateRunResult {
         branch: Some("main".to_string()),
         status: crate::gate_execution::exec_run_status(termination, exit_code),
         started_at: sample_timestamp(),
-        completed_at: Some(sample_timestamp() + chrono::TimeDelta::milliseconds(910_480)),
+        completed_at: Some(sample_timestamp() + jiff::SignedDuration::from_millis(910_480)),
         duration_ms: Some(910_480),
         exit_code,
         termination,

@@ -140,7 +140,7 @@ pub fn fixture_issue(title: String, description: String) -> crate::domain::Issue
 pub fn stamped_event(
     body: crate::domain::EventBody,
     id: impl Into<String>,
-    timestamp: chrono::DateTime<chrono::Utc>,
+    timestamp: jiff::Timestamp,
 ) -> crate::domain::Event {
     crate::domain::Event::new(id.into(), timestamp, body)
 }
@@ -159,7 +159,7 @@ pub(crate) fn show_response_naming_absent_run(
         crate::domain::GateState {
             status: crate::domain::GateStatus::Passed,
             updated_by: None,
-            updated_at: chrono::DateTime::default(),
+            updated_at: jiff::Timestamp::UNIX_EPOCH,
             run_id: Some(run.clone()),
         },
     );
@@ -886,7 +886,7 @@ pub fn grow_event_log_beyond(storage: &JsonFileStorage, bytes: u64) -> Result<()
     let template = serde_json::to_string(&stamped_event(
         crate::domain::EventBody::draft_issue_created(&template_issue),
         template_event_id.clone(),
-        chrono::Utc::now(),
+        jiff::Timestamp::now(),
     ))?;
     let mut ordinal = 0_u64;
     while written <= bytes {
