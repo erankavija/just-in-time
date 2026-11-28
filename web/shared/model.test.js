@@ -47,13 +47,6 @@ test('test_openWork_orders_dependencies_first_and_folds_closed_dependencies_into
   assert.ok(work.issues.every((n) => n.state !== 'done'));
 });
 
-test('test_openWork_limit_keeps_a_dependency_closed_prefix', () => {
-  const work = openWork(store().graph, 3);
-  const kept = new Set(work.issues.map((n) => n.id));
-  assert.equal(kept.size, 3);
-  work.openDeps.forEach((deps) => deps.forEach((d) => assert.ok(kept.has(d))));
-});
-
 test('test_groupAt_puts_issues_without_a_container_in_one_ungrouped_group_last', () => {
   const s = store();
   const groups = groupAt(openWork(s.graph), s.hierarchy, 2);

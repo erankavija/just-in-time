@@ -17,6 +17,8 @@ import { TimelineView } from '../src/timeline-view.js';
 import { RENDERERS } from '../src/renderers.js';
 
 const AREA = { width: 1400, height: 800 };
+/** Too small for the cards, so the graph shows groups. */
+const TIGHT = { width: 1000, height: 40 };
 const store = makeSnapshot([
   { id: 'box', type: 'inner', state: 'backlog' },
   { id: 'a', parent: 'box', claimed: 30, done: 20 },
@@ -27,21 +29,21 @@ const count = (/** @type {string} */ html, /** @type {RegExp} */ re) => (html.ma
 const noop = () => {};
 
 test('test_OpenWorkGraph_renders_one_title_per_scene_node', () => {
-  for (const threshold of [0, 100]) {
-    const view = prepareOpenWork(store, { ...readParams(''), threshold }, AREA);
-    const html = renderToString(h(OpenWorkGraph, { view, font: 12, onToggle: noop }));
+  for (const area of [TIGHT, AREA]) {
+    const view = prepareOpenWork(store, readParams(''), area);
+    const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop }));
     assert.equal(count(html, /data-title/g), view.scene.nodes.length);
     assert.equal(html.includes('Ungrouped'), view.scene.mode === 'groups');
   }
 });
 
 test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_with_a_collapse_control', () => {
-  const params = { ...readParams(''), threshold: 0 };
-  const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, AREA), font: 12, onToggle: noop }));
+  const params = { ...readParams(''), level: 2 };
+  const grouped = renderToString(h(OpenWorkGraph, { view: prepareOpenWork(store, params, TIGHT), onToggle: noop }));
   // A group node names its container's type in a chip before the open count, in its level's tone.
   assert.match(grouped, /class="node group lv-1"(?:(?!<\/div>).)*?<span class="type">inner<\/span><span class="count">3 open {2}2 ready {2}1 backlog<\/span>/s);
-  const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, AREA);
-  const html = renderToString(h(OpenWorkGraph, { view, font: 12, onToggle: noop, onCollapse: noop }));
+  const view = prepareOpenWork(store, { ...params, expanded: new Set([`group:${fullId('box')}`]) }, TIGHT);
+  const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop, onCollapse: noop }));
   assert.equal(view.scene.frames.length, 1);
   assert.equal(count(html, /<div class="frame[ "]/g), 1);
   assert.equal(count(html, /class="x" aria-label="Collapse Title box"/g), 1);
@@ -52,9 +54,9 @@ test('test_OpenWorkGraph_names_container_types_first_and_frames_expanded_groups_
 });
 
 test('test_cards_are_keyboard_reachable_buttons_with_an_id_copy_control', () => {
-  for (const threshold of [0, 100]) {
-    const view = prepareOpenWork(store, { ...readParams(''), threshold }, AREA);
-    const html = renderToString(h(OpenWorkGraph, { view, font: 12, onToggle: noop, onSelect: noop, selected: null }));
+  for (const area of [TIGHT, AREA]) {
+    const view = prepareOpenWork(store, readParams(''), area);
+    const html = renderToString(h(OpenWorkGraph, { view, onToggle: noop, onSelect: noop, selected: null }));
     assert.equal(count(html, /<button type="button" class="stretch"/g), view.scene.nodes.length);
     const containers = view.scene.nodes.filter((n) => n.kind === 'card' || n.group?.container).length;
     assert.equal(count(html, /<button type="button" class="copy sid"/g), containers);

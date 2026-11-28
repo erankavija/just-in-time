@@ -104,10 +104,9 @@ export const chooseLevel = (levels, requested, fallback) =>
 /**
  * Open issues in dependency order (ties by short id), with closed dependencies folded into counts.
  * @param {GraphData} graph
- * @param {number} [limit]  Keep only the first `limit` open issues of that order.
  * @returns {OpenWork}
  */
-export function openWork(graph, limit) {
+export function openWork(graph) {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const open = graph.nodes.filter(isOpen);
   const openIds = new Set(open.map((n) => n.id));
@@ -119,7 +118,7 @@ export function openWork(graph, limit) {
     open,
     (n) => (depsOf.get(n.id) ?? []).map((e) => e.to).filter((id) => openIds.has(id)),
   );
-  const issues = limit === undefined ? ordered : ordered.slice(0, limit);
+  const issues = ordered;
   const kept = new Set(issues.map((n) => n.id));
   const deps = (/** @type {string} */ id) => (depsOf.get(id) ?? []).map((e) => e.to);
   return {

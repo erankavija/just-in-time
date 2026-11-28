@@ -25,7 +25,7 @@ export function GraphView({ view, params, update }) {
   }, [params.sel]);
   return html`<div class="split" style=${{ '--aside': `${DETAIL_WIDTH}px` }}>
     <div class="main graph-main">
-      <${OpenWorkGraph} view=${view} font=${params.font} selected=${params.sel}
+      <${OpenWorkGraph} view=${view} selected=${params.sel}
         onToggle=${(/** @type {string} */ key) => update(cardRoute.group(key, params.expanded))}
         onCollapse=${(/** @type {Set<string>} */ keys) => update(cardRoute.collapse(keys, params.expanded))}
         onSelect=${(/** @type {{id: string, short_id: string}} */ issue) => update(cardRoute.graphIssue(issue))} />

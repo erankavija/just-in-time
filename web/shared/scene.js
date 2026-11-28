@@ -27,20 +27,20 @@ import { layoutDag } from './layout.js';
  */
 
 /**
- * Cards up to `threshold` open issues; above it, one node per group at
- * `level`. An expanded group is a frame holding its members grouped at the
+ * In `cards` mode, or without a level, one card per open issue; in `groups`
+ * mode, one node per group at `level`. An expanded group is a frame holding its members grouped at the
  * next declared level, those groups expandable in turn; members with no
  * container at that level, or every member at the deepest level, are cards.
  * A group whose only open member is its container is that container's card.
  * @param {OpenWork} work
  * @param {Hierarchy} hierarchy
- * @param {{level: number|null, threshold: number, expanded: Set<string>}} options  `expanded` holds group keys.
+ * @param {{level: number|null, mode: 'cards'|'groups', expanded: Set<string>}} options  `expanded` holds group keys.
  * @returns {Scene}
  */
-export function buildScene(work, hierarchy, { level, threshold, expanded }) {
+export function buildScene(work, hierarchy, { level, mode: asked, expanded }) {
   const levels = containerLevels(hierarchy).map((l) => l.level);
   const groups = level === null ? [] : groupAt(work, hierarchy, level);
-  const mode = work.issues.length <= threshold || level === null ? 'cards' : 'groups';
+  const mode = level === null ? 'cards' : asked;
   /** @type {Map<string, string>} */
   const keyOf = new Map();
   /** @type {SceneNode[]} */

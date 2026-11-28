@@ -9,48 +9,62 @@ import { DETAIL_WIDTH } from './container.js';
 
 /** Least height and width of a touch control, in px. */
 const TAP = 36;
+/** The minimum title size, px: cards and groups are laid out at it, and fit when nothing scrolls. */
+export const TITLE_PX = 12;
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
 /** @typedef {import('./params.js').Params} Params */
 
 /**
+ * The open-work graph: cards whenever they fit at the minimum title size,
+ * else groups at the chosen level. When the default level's groups do not
+ * fit either, the graph moves up to the next more strategic level whose
+ * groups fit (to the most strategic level when none does) and says which
+ * level it left; a level the URL chose stays.
  * @param {Snapshot} snapshot
  * @param {Params} params
  * @param {{width: number, height: number}} available
  */
 export function prepareOpenWork(snapshot, params, available) {
-  const work = openWork(snapshot.graph, params.limit);
+  const work = openWork(snapshot.graph);
   const levels = containerLevels(snapshot.hierarchy);
   const covered = coverage(work.issues, work.byId, snapshot.hierarchy);
   const fallback = defaultLevel(covered);
-  const level = chooseLevel(levels, params.level, fallback);
-  const scene = buildScene(work, snapshot.hierarchy, {
-    level,
-    threshold: params.threshold,
-    expanded: params.expanded,
-  });
+  const chosen = chooseLevel(levels, params.level, fallback);
   const narrow = available.width < NARROW;
-  const sized = geometryFor(params.font, params.orientation ?? (narrow ? 'tb' : 'lr'));
+  const sized = geometryFor(TITLE_PX, narrow ? 'tb' : 'lr');
   // Never narrower than a short id beside the longest declared type chip; a
   // touch-sized frame header; on top-to-bottom phones, columns sized to fit at every frame depth.
-  const least = Math.max(13 * params.font, metaWidth(snapshot.hierarchy, params.font));
+  const least = Math.max(13 * TITLE_PX, metaWidth(snapshot.hierarchy, TITLE_PX));
   const font = { ...sized, width: Math.max(sized.width, least) };
   const base = narrow ? { ...font, frameHead: Math.max(font.frameHead, TAP) } : font;
-  /** @type {(f: string|null) => number} */
-  const depth = (f) => (f === null ? 0 : 1 + depth(scene.frames.find((x) => x.key === f)?.frame ?? null));
-  const inset = 2 * base.framePad * Math.max(0, ...scene.frames.map((f) => depth(f.key)));
-  const geometry = narrow && base.orientation === 'tb' ? fitColumns(base, available.width - inset, least) : base;
-  const layout = layoutScene(scene, geometry, available);
+  /** @param {'cards'|'groups'} mode @param {number|null} level @param {Set<string>} expanded */
+  const draw = (mode, level, expanded) => {
+    const scene = buildScene(work, snapshot.hierarchy, { level, mode, expanded });
+    /** @type {(f: string|null) => number} */
+    const depth = (f) => (f === null ? 0 : 1 + depth(scene.frames.find((x) => x.key === f)?.frame ?? null));
+    const inset = 2 * base.framePad * Math.max(0, ...scene.frames.map((f) => depth(f.key)));
+    const geometry = narrow ? fitColumns(base, available.width - inset, least) : base;
+    return { scene, geometry, layout: layoutScene(scene, geometry, available) };
+  };
+  /** @param {{layout: {width: number, height: number}}} d */
+  const fits = (d) => d.layout.width <= available.width && d.layout.height <= available.height;
+  // Fit is judged collapsed, so expanding a group never moves the graph to another level.
+  const cards = draw('cards', chosen, new Set());
+  const upward = levels.filter((l) => chosen !== null && l.level <= chosen).map((l) => l.level).reverse();
+  const tried = params.level !== null || fits(cards) ? [] : upward;
+  const level = tried.find((l) => fits(draw('groups', l, new Set()))) ?? tried.at(-1) ?? chosen;
+  const shown = fits(cards) ? cards : draw('groups', level, params.expanded);
   return {
     work,
     tones: levelTones(snapshot.hierarchy),
     levels,
     level,
+    /** The default level the graph moved up from, when its groups did not fit. */
+    movedFrom: level !== chosen ? chosen : null,
     defaultLevel: fallback,
     coverage: covered,
-    scene,
-    geometry,
-    layout,
+    ...shown,
   };
 }
 

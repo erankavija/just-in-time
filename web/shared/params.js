@@ -6,10 +6,6 @@
  * @property {string} api  API origin; empty for the page's own origin.
  * @property {number|null} level  Grouping level; null selects the default.
  * @property {Set<string>} expanded  Expanded group keys.
- * @property {number} threshold  Most open issues shown as cards.
- * @property {number} font  Title font size in px; card geometry scales with it.
- * @property {'lr'|'tb'|null} orientation  Null picks by width (see `NARROW`).
- * @property {number|undefined} limit  Measurement only: keep the first `limit` open issues.
  * @property {number|null} from  Start of the time range shown, epoch ms.
  * @property {number|null} to  End of the time range shown, epoch ms.
  * @property {string|null} id  The container or issue shown, or the item address on the item page.
@@ -33,9 +29,6 @@
 
 export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'feed', 'doc', 'file', 'issue', 'project', 'item']);
 
-/** Cards up to this many open issues; measured in web-poc/REPORT.md. */
-export const DEFAULT_THRESHOLD = 40;
-export const DEFAULT_FONT = 12;
 /** Feed events hidden until shown, and events read per "Load older". */
 export const FEED_HIDDEN = 'issue_updated';
 export const FEED_PAGE = 200;
@@ -60,10 +53,6 @@ export function readParams(search, hash = '') {
     api: q.get('api') ?? '',
     level: num('level') ?? null,
     expanded: new Set((q.get('expand') ?? '').split(',').filter(Boolean)),
-    threshold: num('threshold') ?? DEFAULT_THRESHOLD,
-    font: num('font') ?? DEFAULT_FONT,
-    orientation: q.get('orient') === 'tb' ? 'tb' : q.get('orient') === 'lr' ? 'lr' : null,
-    limit: num('limit'),
     from: time('from'),
     to: time('to'),
     id: q.get('id'),
@@ -92,10 +81,6 @@ export function writeParams(p) {
   if (p.api) q.set('api', p.api);
   if (p.level !== null) q.set('level', String(p.level));
   if (p.expanded.size) q.set('expand', [...p.expanded].join(','));
-  if (p.threshold !== DEFAULT_THRESHOLD) q.set('threshold', String(p.threshold));
-  if (p.font !== DEFAULT_FONT) q.set('font', String(p.font));
-  if (p.orientation) q.set('orient', p.orientation);
-  if (p.limit !== undefined) q.set('limit', String(p.limit));
   if (p.from !== null) q.set('from', localIso(p.from));
   if (p.to !== null) q.set('to', localIso(p.to));
   if (p.id) q.set('id', p.id);

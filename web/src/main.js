@@ -7,7 +7,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import htm from 'htm';
 import { loadAround, loadBase, loadClosed, loadCompletions, loadIssue, loadUnder, toSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
-import { measureTitles } from '../shared/measure.js';
 import { chipLabel, frameKeys, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
@@ -129,7 +128,7 @@ function App() {
     </div>`;
 }
 
-/** @param {{view: {levels: Level[], level: number|null, defaultLevel: number|null, coverage: {level: number, covered: number, total: number}[]}, update: (p: Partial<Params>) => void}} props */
+/** @param {{view: {levels: Level[], level: number|null, defaultLevel: number|null, movedFrom?: number|null, coverage: {level: number, covered: number, total: number}[]}, update: (p: Partial<Params>) => void}} props */
 function LevelSelect({ view, update }) {
   const cover = new Map(view.coverage.map((c) => [c.level, c]));
   return html`<label class="muted">Group by
@@ -138,12 +137,12 @@ function LevelSelect({ view, update }) {
       ${view.levels.map((l) => {
         const c = cover.get(l.level);
         const pct = c?.total ? Math.round((100 * c.covered) / c.total) : 0;
+        const note = l.level === view.movedFrom ? ' · groups do not fit' : view.movedFrom != null && l.level === view.level ? ' · moved up to fit' : '';
         return html`<option key=${l.level} value=${String(l.level)}>
-          ${levelName(l)} (${pct}%)${l.level === view.defaultLevel ? ' · default' : ''}</option>`;
+          ${levelName(l)} (${pct}%)${l.level === view.defaultLevel ? ' · default' : ''}${note}</option>`;
       })}
     </select>
   </label>`;
 }
 
-Object.assign(window, { __poc: { measure: (/** @type {number} */ px) => measureTitles(document, px) } });
 render(html`<${App} />`, /** @type {HTMLElement} */ (document.getElementById('app')));

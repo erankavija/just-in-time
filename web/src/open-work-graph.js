@@ -7,7 +7,7 @@ import { h } from 'preact';
 import htm from 'htm';
 import { edgePath } from '../shared/layout.js';
 import { groupKey } from '../shared/model.js';
-import { frameKeys, stateCounts } from '../shared/openwork.js';
+import { frameKeys, stateCounts, TITLE_PX } from '../shared/openwork.js';
 import { CopyButton } from './copy-button.js';
 import { TypeChip } from './legend-view.js';
 
@@ -21,10 +21,10 @@ const html = htm.bind(h);
 /** @typedef {import('../shared/model.js').Group} Group */
 
 /**
- * @param {{view: OpenWorkView, font: number, onToggle: (key: string) => void, onCollapse: (keys: Set<string>) => void,
+ * @param {{view: OpenWorkView, onToggle: (key: string) => void, onCollapse: (keys: Set<string>) => void,
  *   onSelect: (issue: GraphNode) => void, selected: string|null}} props
  */
-export function OpenWorkGraph({ view, font, onToggle, onCollapse, onSelect, selected }) {
+export function OpenWorkGraph({ view, onToggle, onCollapse, onSelect, selected }) {
   const { scene, layout, geometry: g, work, tones } = view;
   const at = (/** @type {string} */ key) => /** @type {Box} */ (layout.boxes.get(key));
   const box = (/** @type {string} */ key) => ({
@@ -37,7 +37,7 @@ export function OpenWorkGraph({ view, font, onToggle, onCollapse, onSelect, sele
     <div class="stage" data-orient=${g.orientation} style=${{
       width: `${layout.width}px`,
       height: `${layout.height}px`,
-      '--font': `${font}px`,
+      '--font': `${TITLE_PX}px`,
       '--head': `${g.frameHead}px`,
     }}>
       ${scene.frames.map((f) => html`<${FrameBox} key=${f.key} frame=${f} tones=${tones} style=${box(f.key)} onCollapse=${() => onCollapse(frameKeys(scene, f.key))} />`)}

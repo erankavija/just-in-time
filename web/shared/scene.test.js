@@ -23,13 +23,13 @@ const store = () =>
 const group = (/** @type {string} */ id) => `group:${fullId(id)}`;
 const AREA = { width: 1400, height: 800 };
 
-test('test_buildScene_shows_cards_up_to_the_threshold_and_groups_above_it', () => {
+test('test_buildScene_draws_one_card_per_open_issue_in_cards_mode_and_groups_in_groups_mode', () => {
   const s = store();
   const work = openWork(s.graph);
-  const at = (/** @type {number} */ threshold) => buildScene(work, s.hierarchy, { level: 2, threshold, expanded: new Set() });
-  assert.equal(at(work.issues.length).mode, 'cards');
-  assert.equal(at(work.issues.length).nodes.length, work.issues.length);
-  const grouped = at(work.issues.length - 1);
+  const at = (/** @type {'cards'|'groups'} */ mode) => buildScene(work, s.hierarchy, { level: 2, mode, expanded: new Set() });
+  assert.equal(at('cards').mode, 'cards');
+  assert.equal(at('cards').nodes.length, work.issues.length);
+  const grouped = at('groups');
   assert.equal(grouped.mode, 'groups');
   assert.ok(grouped.nodes.every((n) => n.kind === 'group' || n.key === fullId('i3')));
   assert.ok(grouped.last.has(UNGROUPED_KEY));
@@ -38,42 +38,42 @@ test('test_buildScene_shows_cards_up_to_the_threshold_and_groups_above_it', () =
 test('test_buildScene_expands_a_deepest_level_group_into_a_frame_of_cards_and_weights_edges_between_groups', () => {
   const s = store();
   const work = openWork(s.graph);
-  const scene = buildScene(work, s.hierarchy, { level: 2, threshold: 0, expanded: new Set([group('i1')]) });
+  const scene = buildScene(work, s.hierarchy, { level: 2, mode: 'groups', expanded: new Set([group('i1')]) });
   assert.deepEqual(scene.frames.map((f) => f.key), [group('i1')]);
   const cards = scene.nodes.filter((n) => n.frame === group('i1'));
   assert.deepEqual(new Set(cards.map((n) => n.key)), new Set(['i1', 'a', 'b'].map(fullId)));
   assert.ok(cards.every((n) => n.kind === 'card'));
   assert.ok(scene.edges.some((e) => e.from === fullId('b') && e.to === group('i2')));
-  const collapsed = buildScene(work, s.hierarchy, { level: 2, threshold: 0, expanded: new Set() });
+  const collapsed = buildScene(work, s.hierarchy, { level: 2, mode: 'groups', expanded: new Set() });
   assert.ok(collapsed.edges.every((e) => e.from !== e.to && e.weight >= 1));
 });
 
 test('test_buildScene_expands_a_group_into_its_next_level_groups_and_expands_those_in_turn', () => {
   const s = store();
   const work = openWork(s.graph);
-  const outer = buildScene(work, s.hierarchy, { level: 1, threshold: 0, expanded: new Set([group('o1')]) });
+  const outer = buildScene(work, s.hierarchy, { level: 1, mode: 'groups', expanded: new Set([group('o1')]) });
   const inside = outer.nodes.filter((n) => n.frame === group('o1'));
   assert.deepEqual(new Set(inside.filter((n) => n.kind === 'group').map((n) => n.key)), new Set([group('i1'), group('i2')]));
   // The outer container and a member with no inner container are cards.
   assert.deepEqual(new Set(inside.filter((n) => n.kind === 'card').map((n) => n.key)), new Set(['o1', 'd', 'i3'].map(fullId)));
-  const nested = buildScene(work, s.hierarchy, { level: 1, threshold: 0, expanded: new Set([group('o1'), group('i1')]) });
+  const nested = buildScene(work, s.hierarchy, { level: 1, mode: 'groups', expanded: new Set([group('o1'), group('i1')]) });
   assert.deepEqual(nested.frames.map((f) => [f.key, f.frame]), [[group('o1'), null], [group('i1'), group('o1')]]);
   assert.ok(nested.nodes.some((n) => n.key === fullId('a') && n.frame === group('i1')));
   // A nested key under a collapsed group has no effect.
-  const hidden = buildScene(work, s.hierarchy, { level: 1, threshold: 0, expanded: new Set([group('i1')]) });
+  const hidden = buildScene(work, s.hierarchy, { level: 1, mode: 'groups', expanded: new Set([group('i1')]) });
   assert.equal(hidden.frames.length, 0);
 });
 
 test('test_buildScene_draws_a_container_whose_only_open_member_is_itself_as_a_card', () => {
   const s = store();
-  const scene = buildScene(openWork(s.graph), s.hierarchy, { level: 2, threshold: 0, expanded: new Set() });
+  const scene = buildScene(openWork(s.graph), s.hierarchy, { level: 2, mode: 'groups', expanded: new Set() });
   assert.ok(scene.nodes.some((n) => n.key === fullId('i3') && n.kind === 'card'));
   assert.ok(scene.nodes.every((n) => n.kind === 'card' || n.group?.members.some((m) => m.id !== n.group?.id)));
 });
 
 test('test_frameKeys_holds_a_frame_and_every_frame_inside_it', () => {
   const s = store();
-  const scene = buildScene(openWork(s.graph), s.hierarchy, { level: 1, threshold: 0, expanded: new Set([group('o1'), group('i1')]) });
+  const scene = buildScene(openWork(s.graph), s.hierarchy, { level: 1, mode: 'groups', expanded: new Set([group('o1'), group('i1')]) });
   assert.deepEqual(frameKeys(scene, group('o1')), new Set([group('o1'), group('i1')]));
   assert.deepEqual(frameKeys(scene, group('i1')), new Set([group('i1')]));
 });
@@ -95,7 +95,7 @@ for (const orientation of /** @type {const} */ (['lr', 'tb'])) {
     const g = geometryFor(12, orientation);
     for (let seed = 1; seed <= 100; seed++) {
       const { snapshot, expanded } = randomCase(seed);
-      const scene = buildScene(openWork(snapshot.graph), snapshot.hierarchy, { level: 1, threshold: 0, expanded });
+      const scene = buildScene(openWork(snapshot.graph), snapshot.hierarchy, { level: 1, mode: 'groups', expanded });
       const { boxes } = layoutScene(scene, g, AREA);
       const holder = new Map([...scene.nodes, ...scene.frames].map((n) => [n.key, n.frame]));
       const within = (/** @type {string} */ k, /** @type {string} */ f) => {
@@ -124,9 +124,9 @@ for (const orientation of /** @type {const} */ (['lr', 'tb'])) {
     for (let seed = 1; seed <= 100; seed++) {
       const { snapshot, expanded } = randomCase(seed);
       const work = openWork(snapshot.graph);
-      const open = buildScene(work, snapshot.hierarchy, { level: 1, threshold: 0, expanded });
+      const open = buildScene(work, snapshot.hierarchy, { level: 1, mode: 'groups', expanded });
       for (const f of open.frames) {
-        const shut = buildScene(work, snapshot.hierarchy, { level: 1, threshold: 0, expanded: new Set([...expanded].filter((k) => !frameKeys(open, f.key).has(k))) });
+        const shut = buildScene(work, snapshot.hierarchy, { level: 1, mode: 'groups', expanded: new Set([...expanded].filter((k) => !frameKeys(open, f.key).has(k))) });
         // Siblings of `f` in reading order: along the main axis, then across it.
         const sequence = (/** @type {import('./scene.js').Scene} */ scene) => {
           const { boxes } = layoutScene(scene, g, AREA);
