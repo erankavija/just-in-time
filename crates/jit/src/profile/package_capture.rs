@@ -1,32 +1,4 @@
 //! Reading of a package tree from the repository files its manifest declares.
-//!
-//! A package is a directory: a manifest, the assets it declares, and the region
-//! sources it declares. An asset declared under [`LIVE_ASSET_SOURCE_PREFIX`]
-//! names a repository file as its target and carries that file's bytes, so the
-//! repository file is its authority and a capture draws the asset from there.
-//! Everything else — the manifest, the install-only assets, the region sources
-//! — is content the package itself carries, drawn from the package's own
-//! directory. Which side owns a source is therefore data in the manifest rather
-//! than an inventory this module keeps.
-//!
-//! What a capture produces is exactly what the manifest declares: a source the
-//! manifest stopped declaring is absent from the result, and the tree is
-//! validated as a package before a caller publishes it. Because a live asset's
-//! bytes come from the repository file rather than from a checked-in copy, an
-//! in-place edit to profile-owned content reaches the package that owns it, and
-//! the package identity a capture reports reflects that edit. The manifest is
-//! the package author's and is carried as written.
-//!
-//! Every source is read through one no-follow open beneath a handle on the
-//! worktree root (`storage::capability_fs`), so that open is where containment is
-//! established rather than checked: a resolution leaving the worktree is
-//! refused, a link at the name itself is refused, and the bytes and the mode a
-//! source is judged against both come from the handle it returns. Whether a
-//! source may be read at all is the layout's answer — it resolves each declared
-//! target, and one placed outside the worktree is refused before any open.
-//!
-//! Publication belongs to the caller — this module reads and validates, and the
-//! command layer packs or places the result.
 
 use super::{
     ProfilePackage, ProfilePackageError, ProfilePackageModel, LIVE_ASSET_SOURCE_PREFIX,
@@ -57,7 +29,6 @@ enum SourceAuthority {
 struct DeclaredSource {
     /// Package-relative source the manifest declares.
     source: String,
-    /// Where a capture draws its bytes from.
     authority: SourceAuthority,
 }
 
@@ -153,6 +124,10 @@ fn declared_sources(model: &ProfilePackageModel) -> Vec<DeclaredSource> {
         .collect()
 }
 
+/// Everything else — the manifest, the install-only assets, the region sources
+/// — is content the package itself carries, drawn from the package's own
+/// directory.
+///
 /// Capture the package whose directory is `package_source`, drawing every live
 /// asset from the repository file its declaration targets and everything else
 /// from the package's own directory.
@@ -160,6 +135,7 @@ fn declared_sources(model: &ProfilePackageModel) -> Vec<DeclaredSource> {
 /// The result holds exactly the manifest, the declared asset sources, and the
 /// declared region sources, validated as a package. Nothing is published: a
 /// caller decides where the tree goes.
+/// The manifest is the package author's and is carried as written.
 ///
 /// # Errors
 ///
@@ -178,9 +154,6 @@ pub fn capture_package_tree(
     package_source: &VirtualPath,
     layout: &RepositoryLayout,
 ) -> Result<ProfilePackage, PackageCaptureError> {
-    // Every source below is opened through this one handle, so "inside the
-    // worktree" is established once, by the directory a capture may read,
-    // rather than re-derived from a pathname per source.
     let worktree = CapDir::open_ambient_dir(layout.worktree_root(), ambient_authority()).map_err(
         |source| PackageCaptureError::UnreadableSource {
             declared: MANIFEST_FILE_NAME.to_string(),
@@ -208,8 +181,6 @@ pub fn capture_package_tree(
         .map(|declared| {
             let path = source_path(package_source, &declared, layout)?;
             let read = read_confined(&declared.source, &path, layout, &worktree)?;
-            // The mode that was read decides validity below, so a source carrying
-            // permission its declaration did not is refused.
             Ok((declared.source, read))
         })
         .collect::<Result<BTreeMap<String, ReadSource>, PackageCaptureError>>()?;
@@ -336,8 +307,6 @@ fn source_outside_worktree(declared: String, path: String) -> PackageCaptureErro
     PackageCaptureError::SourceOutsideWorktree { declared, path }
 }
 
-/// Where one declared source sits relative to the worktree root.
-///
 /// The layout resolves the identity to its physical location — which is how a
 /// target under the data root reaches the directory that root actually names —
 /// and the worktree root then decides whether a capture may read it. Both are
@@ -375,8 +344,6 @@ mod tests {
     use std::path::PathBuf;
     use tempfile::TempDir;
 
-    /// A manifest declaring two live assets drawn from repository files, one
-    /// install-only asset and one region source the package itself carries.
     const SYNTHETIC_MANIFEST: &str = r#"
 [profile]
 manifest-version = 2
@@ -418,15 +385,12 @@ identity = "widget"
 value = 3
 "#;
 
-    /// The declaration of the live asset a test drops to observe a capture that
-    /// no longer carries it.
     const DROPPED_ASSET: &str = r#"
 [[asset]]
 source = "assets/live/docs/guide.md"
 target = "docs/guide.md"
 "#;
 
-    /// Write one file, creating its parents, with the mode its role calls for.
     fn write_file(path: &Path, bytes: &[u8], executable: bool) {
         fs::create_dir_all(path.parent().expect("a file has a parent")).expect("create a parent");
         fs::write(path, bytes).expect("write a file");
@@ -492,9 +456,6 @@ target = "docs/guide.md"
         }
     }
 
-    /// Each declared source is drawn from the side that owns it: a live asset
-    /// from the repository file its declaration targets, everything else from
-    /// the package's own directory, with the manifest alongside them.
     #[test]
     fn test_capture_package_tree_draws_each_declared_source_from_the_side_that_owns_it() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -539,8 +500,6 @@ target = "docs/guide.md"
         assert_eq!(captured.model().id.as_str(), "synthetic-capture");
     }
 
-    /// The captured tree carries exactly the manifest, the declared asset
-    /// sources and the declared region sources, and nothing else.
     #[test]
     fn test_capture_package_tree_carries_exactly_what_the_manifest_declares() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -584,9 +543,6 @@ target = "docs/guide.md"
         assert!(after.files().contains_key("assets/live/bin/check.sh"));
     }
 
-    /// A file mode is published from the declaration that names it, so a
-    /// declared-executable asset is captured executable however its repository
-    /// file is stored, and nothing else is.
     #[test]
     fn test_capture_package_tree_publishes_the_mode_each_declaration_names() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -629,15 +585,6 @@ target = "docs/guide.md"
         assert_eq!(added.package_hash(), packed.package_hash());
     }
 
-    /// The mode a source is judged against is the mode of the very object whose
-    /// bytes were captured, taken from one opened handle rather than from a
-    /// separate look at the name.
-    ///
-    /// Observed by moving only the mode: the same declaration over the same
-    /// unchanged bytes is admitted, refused, and admitted again as the file's
-    /// executable bit is set and cleared, and the bytes captured either side of
-    /// the refusal are identical. A mode read from anywhere other than the
-    /// source that supplied those bytes could not track that.
     #[test]
     fn test_capture_package_tree_judges_the_mode_of_the_source_whose_bytes_it_captured() {
         use std::os::unix::fs::PermissionsExt;
@@ -672,8 +619,6 @@ target = "docs/guide.md"
         assert_eq!(before.package_hash(), after.package_hash());
     }
 
-    /// A repository file carrying executable permission its declaration did not
-    /// is refused, so a capture cannot quietly widen what a package publishes.
     #[test]
     fn test_capture_package_tree_refuses_a_source_carrying_undeclared_executable_permission() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -698,8 +643,6 @@ target = "docs/guide.md"
         );
     }
 
-    /// A declared target that is a symbolic link is refused rather than
-    /// dereferenced, so a link cannot decide what a package carries.
     #[test]
     fn test_capture_package_tree_refuses_a_declared_target_that_is_a_symlink() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -719,8 +662,6 @@ target = "docs/guide.md"
         );
     }
 
-    /// A declared target reached through a link out of the worktree is refused,
-    /// so nothing outside the repository reaches a package.
     #[test]
     fn test_capture_package_tree_refuses_a_declared_target_resolving_outside_the_worktree() {
         let outside = TempDir::new().expect("a directory outside the worktree");
@@ -740,7 +681,6 @@ target = "docs/guide.md"
         );
     }
 
-    /// A declared source that is not an ordinary file is refused, naming it.
     #[test]
     fn test_capture_package_tree_refuses_a_declared_source_that_is_not_an_ordinary_file() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -758,8 +698,6 @@ target = "docs/guide.md"
         );
     }
 
-    /// A declared source with no file behind it names both the declaration and
-    /// the path it was drawn from, on either side of the draw.
     #[test]
     fn test_capture_package_tree_reports_an_absent_source_on_either_side_of_the_draw() {
         let live = Fixture::new(SYNTHETIC_MANIFEST);
@@ -794,9 +732,6 @@ target = "docs/guide.md"
         );
     }
 
-    /// Capturing twice from unchanged sources answers one identity, and an
-    /// in-place edit to an owned repository file changes it — which is what
-    /// makes re-applying a captured package reconcile that edit.
     #[test]
     fn test_capture_package_tree_identity_follows_an_edit_to_an_owned_repository_file() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
@@ -823,8 +758,6 @@ target = "docs/guide.md"
         );
     }
 
-    /// A package directory with no manifest is reported as an invalid manifest
-    /// naming the path, rather than as an empty package.
     #[test]
     fn test_capture_package_tree_reports_a_package_directory_with_no_manifest() {
         let fixture = Fixture::new(SYNTHETIC_MANIFEST);
