@@ -1305,6 +1305,10 @@ fn is_unreadable_location(error: &anyhow::Error) -> bool {
         })
 }
 
+/// A package directory is repository material an adopter reads and commits, so
+/// the separate data root and anything outside the repository are refused —
+/// the same rule [`package_origin`] applies to the directory a package's bytes
+/// were read from, applied here to a directory the caller only named.
 /// Resolution goes through the shared export classifier, so a relative path
 /// means what the invoking shell means by it.
 fn worktree_directory(
@@ -1656,6 +1660,10 @@ mod tests {
             .collect()
     }
 
+    /// Every package this repository authors publishes targets of its own, so
+    /// two packages claiming one target — which is what a conflict between
+    /// packages is — are authored from the same fixture tree the other
+    /// scenarios read (`@/invariant/shared-test-contracts`).
     fn authored_package(
         temp: &TempDir,
         relative: &str,
@@ -2223,6 +2231,9 @@ mod tests {
             .expect("this repository's package captures")
     }
 
+    /// A configuration declaring only the project, whose name both routes of a
+    /// composition share, so what an application writes afterwards is what the
+    /// applied packages declare and the repositories differ only in that.
     const COMPOSITION_CONFIG: &str = "[project]\nname = \"composition\"\n";
 
     /// The configuration a repository carries, parsed rather than read as
@@ -2330,6 +2341,8 @@ mod tests {
             );
         }
 
+        // Nothing is left out: every registry initialization writes and can hold
+        // addressable items is claimed by one of these kinds.
         let declared_sources: BTreeSet<&str> = kinds
             .values()
             .filter_map(|kind| item_kind_source(kind))
@@ -3610,6 +3623,9 @@ template = true
         let (temp, _) = setup_test_repo().unwrap();
         let executor = file_executor(temp.path()).unwrap();
         let dependant = package_declaring(&temp, "vendor/workflow", "workflow", &["base"]);
+        // A directory that is there under the dependency's name and holds no
+        // readable package: passing over it would answer with bytes the adopter
+        // did not put there.
         fs::create_dir_all(temp.path().join("vendor/base")).unwrap();
         fs::write(
             temp.path().join("vendor/base/manifest.toml"),
