@@ -1609,6 +1609,7 @@ fn derive_dependent_readiness(
     derive_corrected_readiness(projected, corrections, graph)
 }
 
+/// Newly created drafts promoted directly, without a transition event.
 fn derive_draft_promotions<'a>(
     projected: crate::domain::queries::IssueView<'_>,
     created: impl IntoIterator<Item = &'a IssueId>,
@@ -1940,6 +1941,9 @@ fn derive_prechecked_field_update(
     Ok(derived)
 }
 
+/// Derive the full-record low-level intent and its audit events from one captured
+/// issue. Keeping this pure makes the retry contract directly testable: every
+/// attempt receives the new image's record and cannot retain an ambient preimage.
 fn derive_captured_issue_mutation(
     issue: Issue,
     registry: &crate::declarations::GateRegistry,
@@ -2599,6 +2603,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             else {
                 return Ok(None);
             };
+            // The final round derived from the returned image; no later round follows it.
             let declarations = derived
                 .ok_or_else(|| anyhow!("declaration discovery ended without deriving a bundle"))?;
             Ok(Some((declarations, image)))
@@ -4139,6 +4144,7 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         );
     }
 
+    /// Seed a ready issue with one automated and one passed manual precheck gate.
     fn seed_precheck_evidence(storage: &crate::storage::InMemoryStorage) -> IssueId {
         use crate::declarations::{GateChecker, GateDefinition, GateRegistry, GateStage};
         use std::collections::HashMap;
@@ -4373,6 +4379,8 @@ assert = {{ label-coverage = {{ container-from-label = "brackets", marker = "[ha
         .unwrap();
         let first_plan = finalize(&layout, &first_image, &context, &first.intents, None).unwrap();
 
+        // Model an unrelated writer between capture and apply. The stale plan
+        // conflicts instead of replacing that writer's label.
         let mut concurrent = storage.load_issue(&id).unwrap();
         concurrent.labels.push("owner:concurrent".to_string());
         crate::commands::test_helpers::seed_issue(&storage, concurrent);
