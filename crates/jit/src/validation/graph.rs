@@ -610,9 +610,12 @@ fn evaluate_label_reference(
         .collect()
 }
 
+/// Outcome of resolving a `container-from-label` value to a container issue.
 enum ContainerMatch<'a> {
     Unique(&'a Issue),
+    /// More than one issue has the pointer as its short id.
     Ambiguous,
+    /// No issue in the slice matched the pointer.
     None,
 }
 
@@ -1366,8 +1369,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert!(findings.is_empty(), "any link covers regardless of edges");
     }
 
-    // --- label-coverage: transitive closure (T3) ---------------------------
-
     fn initiative_chain_head(ids: &[&str]) -> Issue {
         initiative_with_criteria(ids)
     }
@@ -1442,8 +1443,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             "transitive dependent must cover: {findings:?}"
         );
     }
-
-    // --- label-coverage: child-type-exclude (T3) ---------------------------
 
     #[test]
     fn test_child_type_exclude_drops_candidate_and_halts_walk() {

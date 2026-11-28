@@ -17,17 +17,22 @@ use crate::repository_state::{RepositoryLayoutError, VirtualPath};
 
 pub const DEFAULT_CRITERION_ID_PATTERN: &str = "[A-Z][A-Z0-9]*-[0-9]+";
 
+/// Errors that can occur while loading and parsing `.jit/rules.toml`.
 #[derive(Debug, Error)]
 pub enum RuleConfigError {
+    /// A failure derived once and shared by every reader of that derivation.
     #[error(transparent)]
     Shared(Arc<RuleConfigError>),
 
+    /// The rules bytes are not valid UTF-8; decoded once and shared.
     #[error(transparent)]
     Utf8(Arc<std::str::Utf8Error>),
 
+    /// The repository layout could not resolve a rules or schema path.
     #[error(transparent)]
     Layout(#[from] RepositoryLayoutError),
 
+    /// The rules file could not be read from disk.
     #[error("failed to read rules file '{path}': {source}")]
     Io {
         path: PathBuf,
@@ -38,6 +43,7 @@ pub enum RuleConfigError {
     #[error("failed to parse rules file: {0}")]
     Toml(#[from] toml::de::Error),
 
+    /// A referenced `.jit/schemas/<name>.json` file could not be read.
     #[error("rule '{rule}': failed to read schema file '{path}': {source}")]
     SchemaIo {
         rule: String,
@@ -45,6 +51,7 @@ pub enum RuleConfigError {
         source: std::io::Error,
     },
 
+    /// A referenced schema file did not contain valid JSON.
     #[error("rule '{rule}': schema file '{path}' is not valid JSON: {source}")]
     SchemaJson {
         rule: String,
@@ -52,6 +59,7 @@ pub enum RuleConfigError {
         source: serde_json::Error,
     },
 
+    /// Pure parsing required schema bytes that were not supplied.
     #[error("rule '{rule}': schema bytes for '{reference}' were not supplied")]
     MissingSchema { rule: String, reference: String },
 
@@ -59,6 +67,7 @@ pub enum RuleConfigError {
     #[error("rule '{rule}': explicit JitConfig is required for {purpose}")]
     MissingConfiguration { rule: String, purpose: &'static str },
 
+    /// The boundary could not supply a valid explicit repository configuration.
     #[error("failed to load explicit rule configuration: {message}")]
     Configuration { message: String },
 
@@ -67,6 +76,9 @@ pub enum RuleConfigError {
     #[error("rule '{rule}': {message}")]
     InvalidAssertion { rule: String, message: String },
 
+    /// A `json-schema` reference does not name a safe `.jit/schemas/<name>.json`
+    /// file. References MUST be relative paths under `schemas/` ending in
+    /// `.json`, with no `..` traversal and no absolute paths.
     #[error("rule '{rule}': invalid schema reference '{reference}': {message}")]
     InvalidSchemaReference {
         rule: String,
@@ -92,9 +104,11 @@ pub enum RuleConfigError {
     )]
     InvalidRuleName { name: String },
 
-    /// Rule names MUST be unique so
+    /// Two or more rules share the same `name`. Rule names MUST be unique so
     /// that every finding attributes unambiguously to exactly one rule: a
-    /// finding naming rule `"foo"` must refer to a single rule.
+    /// finding naming rule `"foo"` must refer to a single rule. (The engine
+    /// keys its validator cache by schema identity, not by name, so this guard
+    /// is about attribution clarity rather than cache correctness.)
     #[error("duplicate rule name '{name}': rule names must be unique")]
     DuplicateRuleName { name: String },
 
@@ -264,6 +278,9 @@ pub struct StatePredicate {
     states: BTreeSet<State>,
 }
 
+/// Untagged deserialization shape for a `state` predicate: a single token or a
+/// list of tokens. Converted into [`StatePredicate`] (which parses the typed
+/// state set) via `#[serde(from = ...)]`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 enum AuthoredStates {
@@ -363,8 +380,15 @@ pub struct SchemaRequest {
     pub required: bool,
 }
 
+/// A single assertion kind. Exactly one kind is present per rule.
+///
+/// Shorthand kinds carry simple scalars and desugar to JSON Schema downstream.
+/// [`Assertion::JsonSchema`] carries a raw schema loaded from a file. Graph
+/// kinds run only on demand. Payloads are parsed/stored but not yet evaluated.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Assertion {
+    /// Require a label (by exact value or `ns:*` wildcard) with optional
+    /// cardinality bounds. Shorthand; local scope.
     RequireLabel {
         label: String,
         /// Minimum number of matching labels (inclusive).
@@ -372,39 +396,54 @@ pub enum Assertion {
         /// Maximum number of matching labels (inclusive).
         max: Option<u32>,
     },
-    RequireSection {
-        heading: String,
-    },
-    RequireDocType {
-        doc_type: String,
-    },
-    /// The regex is authored as a TOML literal string and stored as-is.
-    LabelValuePattern {
-        namespace: String,
-        regex: String,
-    },
+    /// Require a section with the given heading in the description. Shorthand;
+    /// local scope.
+    RequireSection { heading: String },
+    /// Require an attached document of the given `doc_type`. Shorthand; local
+    /// scope.
+    RequireDocType { doc_type: String },
+    /// Require label values in a namespace to match a regex. Shorthand; local
+    /// scope. The regex is authored as a TOML literal string and stored as-is.
+    LabelValuePattern { namespace: String, regex: String },
+    /// Validate the projection against a raw JSON Schema from a file. Raw;
+    /// local scope.
     JsonSchema(SchemaSource),
+    /// Run an external checker command (escape hatch). Local scope.
     CheckerCommand(String),
-    LabelCoverage {
-        config: LabelCoverageConfig,
-    },
-    LabelReference {
-        config: LabelReferenceConfig,
-    },
-    DependencyShape {
-        config: DependencyShapeConfig,
-    },
+    /// Every source criterion is satisfied by at least one child. Graph scope.
+    LabelCoverage { config: LabelCoverageConfig },
+    /// A from-reference resolves to a declared source. Graph scope.
+    LabelReference { config: LabelReferenceConfig },
+    /// A selector must/should depend on a target selector. Graph scope.
+    DependencyShape { config: DependencyShapeConfig },
+    /// An issue's recorded gate results must be no older than a configured age.
+    /// Graph scope. Age is computed against `GateState.updated_at` at evaluation
+    /// time, with the clock injected into
+    /// [`evaluate_graph`](crate::validation::graph::evaluate_graph) (never read
+    /// from wall-clock inside the engine).
     GateRecency {
         /// Maximum permitted age of a gate result, in whole hours. Authored as
         /// `max-age-days` (multiplied by 24) or `max-age-hours`.
         max_age_hours: u64,
         gates: Vec<GateKey>,
     },
-    TypeHierarchy {
-        kind: TypeHierarchyKind,
-    },
-    /// Graph scope (per-issue; the body
+    /// A type-hierarchy warning, one [`TypeHierarchyKind`] check.
+    /// Graph scope. Authorable in `rules.toml` via the `type-hierarchy` assert
+    /// kind; the workflow profile contributes the standard instances.
+    /// Evaluation reuses the existing [`crate::domain::type_taxonomy`] domain functions
+    /// rather than reimplementing the hierarchy logic; the repo's
+    /// [`crate::domain::type_taxonomy::HierarchyConfig`] is NOT stored in the parsed rule — it is injected by
+    /// the graph evaluator at evaluation time (see
+    /// [`evaluate_graph`](crate::validation::graph::evaluate_graph)).
+    TypeHierarchy { kind: TypeHierarchyKind },
+    /// Compare a label namespace's values against criterion ids extracted from a
+    /// configured section of the issue body. Graph scope (per-issue; the body
     /// projection is needed but no other issues are). CC-3.
+    ///
+    /// A `namespace:<value>` label whose `<value>` is NOT in the extracted
+    /// criterion-id set yields a stray-label finding, distinct from the
+    /// declared-but-unsatisfied finding that `label-coverage` / `label-reference`
+    /// emit for uncovered criteria or dangling references.
     CriteriaLabelMatch {
         namespace: String,
         /// Projection slug of the section holding the criteria (optional;
@@ -415,6 +454,14 @@ pub enum Assertion {
         /// [`DEFAULT_CRITERION_ID_PATTERN`].
         id_pattern: IdPattern,
     },
+    /// Every criterion in a configured section maps to a check label.
+    /// Graph scope. A criterion is checked when the issue carries a label
+    /// `<check-namespace>:<own-short-id>/<id>` naming its own criterion.
+    /// Criteria and marker filtering reuse the same `criterion_ids` extractor
+    /// as `label-coverage`.
+    ///
+    /// # Config shape in `rules.toml`
+    ///
     /// ```toml
     /// assert = { criteria-to-check = {
     ///   criteria-section = "success_criteria",  # optional, default success_criteria
@@ -434,15 +481,20 @@ pub enum Assertion {
     /// ```
     ///
     /// `scope = "all"` is required for this kind.
-    LabelUniqueness {
-        namespace: String,
-    },
+    LabelUniqueness { namespace: String },
 }
 
 wire_vocabulary! {
+    /// A type-hierarchy condition checked by an [`Assertion::TypeHierarchy`].
+    ///
+    /// Each variant reuses one existing domain function over the whole issue set:
+    /// `OrphanLeaf` -> [`crate::domain::type_taxonomy::validate_orphans`],
+    /// `StrategicConsistency` -> [`crate::domain::type_taxonomy::validate_strategic_labels`].
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum TypeHierarchyKind {
+        /// A leaf-level issue (e.g. a task) carries no parent association label.
         OrphanLeaf = "orphan-leaf",
+        /// A strategic-type issue (e.g. an epic) is missing its identifying label.
         StrategicConsistency = "strategic-consistency",
     }
 }
@@ -487,11 +539,15 @@ impl LabelCoverageConfig {
 }
 
 wire_vocabulary! {
+    /// How a coverage child relates to its container.
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub enum ChildLink {
+        /// Issues depending on the container, transitively.
         #[default]
         Dependents = "dependents",
+        /// Issues the container depends on, transitively.
         Dependencies = "dependencies",
+        /// Any other issue, regardless of dependency edges.
         Any = "any",
     }
 }
@@ -534,6 +590,8 @@ impl DependencyShapeConfig {
 }
 
 wire_vocabulary! {
+    /// The `mode` of a `dependency-shape` assert. It shapes the finding message
+    /// only; the blocking weight comes from the rule's severity.
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub enum DependencyShapeMode {
         #[default]
@@ -543,18 +601,24 @@ wire_vocabulary! {
 }
 
 wire_vocabulary! {
+    /// The `scope` of a `label-reference` assert.
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
     pub enum LabelReferenceScope {
         /// Any issue in the evaluated set.
         #[default]
         Global = "global",
+        /// Only issues linked to the referencing issue by a dependency edge in
+        /// either direction.
         Linked = "linked",
     }
 }
 
 wire_vocabulary! {
+    /// The `scope` of a `label-uniqueness` assert. Uniqueness is inherently
+    /// repo-wide, so `all` is the only scope.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum LabelUniquenessScope {
+        /// Every issue matching the rule's selector.
         All = "all",
     }
 }
@@ -1289,6 +1353,7 @@ impl RawAssert {
             return Ok(Assertion::TypeHierarchy { kind });
         }
         if let Some(clm) = self.criteria_label_match {
+            // An empty namespace would match all labels,
             // which is nonsensical, so reject it explicitly.
             if clm.namespace.is_empty() {
                 return Err(RuleConfigError::InvalidAssertion {

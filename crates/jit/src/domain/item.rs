@@ -15,9 +15,25 @@ pub const PROJECT_SCOPE_SENTINEL: &str = "@";
 
 pub const ISSUE_ADDRESS_SEGMENT: &str = "issue";
 
+/// The substrate an addressable item belongs to (REQ-01), one input to its
+/// derived qualified id.
+///
+/// A scope is EITHER one issue (addressed by its short-id) or the whole project
+/// (the `@` sentinel, for items such as invariants that no single issue owns).
+/// Self-id uniqueness is enforced *per (scope, kind)* (REQ-04), so the same
+/// self-id may appear under two distinct scopes, or under two different kinds
+/// within one scope, without collision.
+///
+/// The qualified id is a pure projection ([`qualified_id`]): the scope selects the
+/// uniform address shape (`@/<kind>/<self-id>` for the project, `@/issue/<short-id>/
+/// <kind>/<self-id>` for an issue) and [`Scope::prefix`] renders the item's own
+/// `scope` field (`@` or the short-id); nothing about the scope is persisted
+/// separately (REQ-05).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scope {
+    /// An issue scope, carrying the issue's short-id (the qualified-id prefix).
     Issue(IssueIdPrefix),
+    /// The project scope, rendered with the [`PROJECT_SCOPE_SENTINEL`] (`@`).
     Project,
 }
 
@@ -46,11 +62,26 @@ impl Scope {
     }
 }
 
+/// The scope half of a [`KindSegmentedAddress`], as recognized by
+/// [`parse_kind_segmented_address`].
+///
+/// This is a SEPARATE type from [`Scope`], not a variant added to it: a
+/// kind-segmented address recognizes a third scope token beyond [`Scope`]'s
+/// issue/project split — a named-project reference `@<name>` — and folding it
+/// into [`Scope`] would make every existing exhaustive `match` on [`Scope`]
+/// non-exhaustive.
+///
+/// [`AddressScope::NamedProject`] carries `<name>` purely STRUCTURALLY as
+/// parsed — this parser never matches on `@`-prefixes beyond splitting out the
+/// token. Binding `<name>` against a declared local project identity is
+/// [`AddressScope::bind_local`]'s job, not this parser's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AddressScope {
+    /// The local project, addressed as bare `@`.
     Project,
     /// A named-project reference `@<name>`, carrying the unresolved name.
     NamedProject(String),
+    /// An issue scope, carrying the issue short-id from `@/issue/<short-id>/...`.
     Issue(IssueIdPrefix),
 }
 
@@ -388,9 +419,18 @@ pub(crate) fn resolve_sugar_address(
 wire_vocabulary! {
     /// The declared addressing scope of an item kind, distinct from a resolved
     /// [`Scope`] carrying a concrete issue short-id.
+    ///
+    /// Issue-scoped kinds project items from issue descriptions; project-scoped
+    /// kinds project from a config-declared source file. This is the fifth field
+    /// of the item-kind six-tuple `(section, id-pattern, markers,
+    /// link-namespaces, scope, source-of-truth)`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
     pub enum KindScope {
+        /// Items are projected from issue descriptions
+        /// (`@/issue/<short-id>/<kind>/<self-id>`).
         Issue = "issue",
+        /// Items are projected from a config-declared source file
+        /// (`@/<kind>/<self-id>`).
         Project = "project",
     }
 }
@@ -401,6 +441,7 @@ impl KindScope {
     }
 }
 
+/// Errors raised while resolving item kinds or indexing items.
 #[derive(Debug, Error)]
 pub enum ItemError {
     #[error(transparent)]
@@ -412,12 +453,14 @@ pub enum ItemError {
         prefix: IssueIdPrefix,
         matches: Vec<String>,
     },
+    /// A declared item kind omits one or more required configuration fields.
     #[error("item kind '{kind}' is missing required field(s): {missing}")]
     MissingRequiredFields {
         kind: String,
         /// Comma-separated authored keys of the missing fields.
         missing: String,
     },
+    /// A kind's `id-pattern` is not a valid regular expression.
     #[error("item kind '{kind}' has an {source}")]
     InvalidIdPattern {
         kind: String,
@@ -432,6 +475,7 @@ pub enum ItemError {
         self_id: String,
         kind: String,
     },
+    /// The body could not be parsed for the issue's content format.
     #[error("failed to parse description of issue {issue}: {source}")]
     Parse {
         issue: IssueId,
@@ -453,6 +497,8 @@ pub enum ItemError {
          declare it or reference an existing kind"
     )]
     UnknownKind { kind: String },
+    /// The `.toml` file backing a registry-first kind's source descriptor is not
+    /// valid TOML, so its entries cannot be projected.
     #[error("item kind '{kind}' toml source '{path}' is not valid TOML: {source}")]
     TomlSourceParse {
         kind: String,
@@ -479,6 +525,11 @@ pub enum ItemError {
         field: String,
         expected: String,
     },
+    /// A kind-segmented address (`@/<kind>/<self-id>`, `@<name>/<kind>/<self-id>`,
+    /// or `@/issue/<short-id>/<kind>/<self-id>`) failed to parse: a missing kind
+    /// or self-id segment, an empty scope/kind/self-id segment, an unrecognized
+    /// reserved segment where `issue` was expected, or the wrong number of
+    /// `/`-separated segments.
     #[error("address '{address}' is not a valid kind-segmented address: {reason}")]
     InvalidAddress { address: String, reason: String },
     #[error(
