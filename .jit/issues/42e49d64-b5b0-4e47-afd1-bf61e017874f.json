@@ -22,7 +22,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Cut non-essential comments in the command, storage and repository-state modules",
-  "updated_at": "2026-11-28T11:26:58.508350504Z"
+  "updated_at": "2026-11-28T11:45:48.638281607Z"
 }
