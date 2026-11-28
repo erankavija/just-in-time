@@ -85,7 +85,8 @@
     "f3f7de97-7315-4780-8389-9c857da29239",
     "f49eede9-249b-486e-8108-01e28bf775fd",
     "f6a704d0-1f01-447b-a8aa-42251fa7c3eb",
-    "f71504cd-e282-477c-a609-5f7e1c08a36e"
+    "f71504cd-e282-477c-a609-5f7e1c08a36e",
+    "fcf30dc3-921b-48ab-bd51-2323db94e05b"
   ],
   "description": "First stable production release of just-in-time with complete gate system and documentation",
   "documents": [
@@ -110,5 +111,5 @@
   "slug": "v1-0",
   "state": "backlog",
   "title": "Version 1.0 Production Release",
-  "updated_at": "2026-11-28T19:28:09.334987066Z"
+  "updated_at": "2026-11-28T20:19:04.977547637Z"
 }

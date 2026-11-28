@@ -1,0 +1,29 @@
+{
+  "assignee": "agent:jit-ci",
+  "claimed_at": "2026-11-28T20:19:07.639955910Z",
+  "context": {},
+  "created_at": "2026-11-28T20:19:00.234435202Z",
+  "dependencies": [],
+  "description": "Replace the unmaintained `chrono` crate with `jiff` 1.x across the workspace so the dependency audit reports no advisory, as `@/charter/D-11` requires for v1.0.\n\n## Background\n\n`chrono` 0.4.42 carries the unmaintained-crate advisory RUSTSEC-2026-0543, and no release clears it; the dependency audit treats the warning as a failure. `jit`, `jit-server` and `schemars` 0.8 (through its `chrono` feature) depend on it. Timestamps are persisted and emitted as RFC 3339 UTC strings, and the JSON schema marks them `\"format\": \"date-time\"`. `jiff::Timestamp` reads and writes that form; `schemars` has no integration for `jiff` 1.x.\n\n## Success Criteria\n\n- [hard] REQ-01: `Cargo.lock` contains no `chrono` package, and no workspace manifest names `chrono`.\n- [hard] REQ-02: `cargo audit -D warnings` over the workspace lock file reports no vulnerability and no warning.\n- [hard] REQ-03: Every timestamp field the machine schema describes keeps `\"type\": \"string\"` with `\"format\": \"date-time\"`, and the schema reports the same number of `date-time` fields as before the change.\n- [hard] REQ-04: A record holding a timestamp written in the previous form (nine fractional digits, `Z` suffix) loads to the same instant, and serializes back as RFC 3339 UTC with a `Z` suffix.\n- [hard] REQ-05: Completion-per-day counts (CLI query and server completions endpoint) still bucket by UTC calendar day and serialize the day as `YYYY-MM-DD`.\n- [hard] REQ-06: No code orders or compares timestamps through their string form.\n- [hard] REQ-07: The workspace builds, lints with zero warnings and passes its tests with default and with all features, and the API documentation builds without warnings.\n\n## Notes\n\nThe web UI consumes server timestamps as RFC 3339 strings; it needs no change unless REQ-06 finds a string comparison there.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T20:19:00.234435202Z",
+  "gates_required": [
+    "cargo-ci",
+    "cargo-ci-features",
+    "dependency-audit",
+    "doc-build",
+    "jit-validate",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "fcf30dc3-921b-48ab-bd51-2323db94e05b",
+  "labels": [
+    "milestone:v1.0",
+    "component:dependencies",
+    "type:task"
+  ],
+  "priority": "high",
+  "state": "in_progress",
+  "title": "Replace chrono with jiff",
+  "updated_at": "2026-11-28T20:19:07.639955910Z"
+}

@@ -28154,3 +28154,7 @@
 {"gate_key":"cargo-ci","id":"0cb33f6a-8801-4d46-b267-ff412a4272a5","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T19:21:23.058078501Z","type":"gate_passed","updated_by":"auto:executor"}
 {"id":"d9995781-86a5-48c1-88da-ee9a07c61452","issue_id":"d0bbb1ad-92db-4894-bf3d-f07fc3d91269","priority":"normal","timestamp":"2026-11-28T19:28:09.215258049Z","title":"Each issue state has one visual style across the web UI","type":"issue_created"}
 {"fields":["dependencies"],"id":"64cdfb25-e662-444e-a451-110c665ea9cb","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-28T19:28:09.334987066Z","type":"issue_updated","updated_by":"dependency-add"}
+{"id":"f680847d-4db3-4aff-b8d1-42f1e5c6b663","issue_id":"fcf30dc3-921b-48ab-bd51-2323db94e05b","priority":"high","timestamp":"2026-11-28T20:19:00.234435202Z","title":"Replace chrono with jiff","type":"issue_created"}
+{"fields":["dependencies"],"id":"39776cbc-dfac-4015-910a-96362aafc131","issue_id":"9db27a3a-86c5-4d79-9582-9ad68364ea36","timestamp":"2026-11-28T20:19:04.977547637Z","type":"issue_updated","updated_by":"dependency-add"}
+{"from":"ready","id":"304b9576-c17c-4684-9392-afa802809482","issue_id":"fcf30dc3-921b-48ab-bd51-2323db94e05b","timestamp":"2026-11-28T20:19:07.639955910Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:jit-ci","id":"e2e927df-e709-4dac-88fd-8caa5c6a1583","issue_id":"fcf30dc3-921b-48ab-bd51-2323db94e05b","timestamp":"2026-11-28T20:19:07.639955910Z","type":"issue_claimed"}
