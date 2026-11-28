@@ -13,9 +13,9 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "010388f7-093f-4329-9e9b-39603938399c",
-      "status": "failed",
-      "updated_at": "2026-11-28T12:29:47.729570492Z",
+      "run_id": "bfb61cab-af4c-40ef-a9ba-d8097e38c1d1",
+      "status": "passed",
+      "updated_at": "2026-11-28T16:48:47.418154653Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
@@ -35,5 +35,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the CLI, output, profile and server modules",
-  "updated_at": "2026-11-28T15:52:58.986810842Z"
+  "updated_at": "2026-11-28T16:48:47.418154653Z"
 }
