@@ -19,20 +19,25 @@ const LABEL_INSIDE = 280;
 /** Width, in px, an end mark takes beside or inside a bar. */
 const CUE_ROOM = 16;
 
+/** Px kept clear of the visible span's edges. */
+const CUE_INSET = 2;
+
 /**
- * Where a bar's end mark goes so the plot never clips it: after the bar when
- * there is room; inside its visible end when the bar reaches the plot's edge
- * and enough of it shows; before its visible start when only a sliver shows;
- * nowhere when no part of it is in the plotted range. `cueAt` is the anchor,
- * in px from the bar's left edge.
- * @param {number} left @param {number} width @param {number} plotWidth
+ * Where a bar's end mark goes so it is seen: after the bar when there is room;
+ * inside its visible end when the bar reaches the edge of what shows and
+ * enough of it shows; before its visible start when only a sliver shows;
+ * nowhere when no part of it shows. `seen` is the plot's span the viewer can
+ * see, in plot px: its scroll position to its client width, a scrollbar
+ * excluded. `cueAt` is the anchor, in px from the bar's left edge.
+ * @param {number} left @param {number} width @param {{from: number, to: number}} seen
  * @returns {{cue: 'after'|'inside'|'before'|'none', cueAt: number}}
  */
-export function cuePlace(left, width, plotWidth) {
-  const start = Math.max(left, 0);
-  const end = Math.min(left + width, plotWidth);
+export function cuePlace(left, width, seen) {
+  const right = seen.to - CUE_INSET;
+  const start = Math.max(left, seen.from);
+  const end = Math.min(left + width, right);
   if (end <= start) return { cue: 'none', cueAt: 0 };
-  if (left + width + CUE_ROOM <= plotWidth) return { cue: 'after', cueAt: width };
+  if (left + width + CUE_ROOM <= right) return { cue: 'after', cueAt: width };
   if (end - start >= CUE_ROOM) return { cue: 'inside', cueAt: end - left };
   return { cue: 'before', cueAt: start - left };
 }
@@ -78,7 +83,6 @@ export function prepareContainer(snapshot, params, available) {
       left,
       width,
       inside: width >= LABEL_INSIDE,
-      ...cuePlace(left, width, plot.width),
       labelLeft: left + width < plot.width * 0.6,
       gateXs: r.gates.map((g) => ({ key: g.key, x: x(g.at) })),
     };

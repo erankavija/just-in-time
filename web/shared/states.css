@@ -36,6 +36,8 @@
 /* The strike runs through the bar and breaks behind the label, which stays legible. */
 .bar-i.st-rejected .lbl { background: var(--st); padding-right: var(--space-4); }
 .blabel.after { padding-left: var(--space-12); }
+/* A label left of a bar whose mark sits before it leaves the mark its room. */
+.blabel.before-cue { padding-right: var(--space-16); }
 /* An open issue that was never ready (backlog or blocked): a marker at its creation, no bar, with the state's outline. */
 .unready { position: absolute; top: 8px; width: 12px; height: 12px; box-sizing: border-box; background: var(--st);
   outline: var(--outline-width) var(--outline-style) var(--on-state); outline-offset: calc(-1 * var(--outline-width) - 1px);

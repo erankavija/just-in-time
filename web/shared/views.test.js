@@ -56,18 +56,25 @@ test('test_prepareContainer_legend_lists_only_the_states_of_bars_inside_the_plot
   assert.deepEqual(new Set(zoomed?.styles), new Set(['in_progress']));
 });
 
-test('test_cuePlace_keeps_a_bars_end_mark_on_its_fill_or_beside_it_inside_the_plot', () => {
+test('test_cuePlace_keeps_a_bars_end_mark_on_its_fill_or_beside_it_within_what_shows', () => {
+  const plot = { from: 0, to: 980 };
   // Room after the bar.
-  assert.deepEqual(cuePlace(100, 200, 980), { cue: 'after', cueAt: 200 });
-  // Past the edge with enough showing: inside the visible end, on the fill.
-  assert.deepEqual(cuePlace(900, 400, 980), { cue: 'inside', cueAt: 80 });
-  // Only a sliver shows: before its visible start, where the plot has room.
-  assert.deepEqual(cuePlace(978, 400, 980), { cue: 'before', cueAt: 0 });
-  // Starting left of the plot and ending just inside it: after the bar, still in the plot.
-  assert.deepEqual(cuePlace(-500, 510, 980), { cue: 'after', cueAt: 510 });
-  // Entirely outside the plotted range: no mark.
-  assert.equal(cuePlace(1000, 50, 980).cue, 'none');
-  assert.equal(cuePlace(-300, 100, 980).cue, 'none');
+  assert.deepEqual(cuePlace(100, 200, plot), { cue: 'after', cueAt: 200 });
+  // Past the edge with enough showing: inside the visible end, clear of the edge, on the fill.
+  assert.deepEqual(cuePlace(900, 400, plot), { cue: 'inside', cueAt: 78 });
+  // Only a sliver shows: before its visible start.
+  assert.deepEqual(cuePlace(970, 400, plot), { cue: 'before', cueAt: 0 });
+  // Starting left of the plot and ending just inside it: after the bar.
+  assert.deepEqual(cuePlace(-500, 510, plot), { cue: 'after', cueAt: 510 });
+  // Nothing of it shows: no mark.
+  assert.equal(cuePlace(1000, 50, plot).cue, 'none');
+  assert.equal(cuePlace(-300, 100, plot).cue, 'none');
+  // A 15 px scrollbar over the plot's right edge narrows what shows: the mark moves inside.
+  const scrolled = { from: 0, to: 965 };
+  assert.equal(cuePlace(100, 860, plot).cue, 'after');
+  assert.deepEqual(cuePlace(100, 860, scrolled), { cue: 'inside', cueAt: 860 });
+  // Scrolled sideways: what shows starts at the scroll position.
+  assert.equal(cuePlace(0, 100, { from: 200, to: 600 }).cue, 'none');
 });
 
 test('test_prepareTimeline_puts_each_open_issue_in_the_now_section_of_its_state_style', () => {

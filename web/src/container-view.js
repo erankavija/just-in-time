@@ -7,7 +7,7 @@ import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ORIGIN } from '../shared/api.js';
 import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
-import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
+import { cuePlace, DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { STATE_LABEL, styleClass } from '../shared/states.js';
 import { Artifacts } from './artifacts-view.js';
@@ -15,6 +15,7 @@ import { CopyButton } from './copy-button.js';
 import { Go } from './go.js';
 import { IssueDetail, useIssueDetail } from './issue-detail.js';
 import { StateLegend } from './state-view.js';
+import { useVisibleSpan } from './visible-span.js';
 
 const html = htm.bind(h);
 
@@ -45,6 +46,10 @@ export function ContainerView({ view, update, params, snapshot }) {
   };
   const out = zoomOut(view.range, view.full);
   const aside = useRef(/** @type {HTMLElement|null} */ (null));
+  const scroller = useRef(/** @type {HTMLElement|null} */ (null));
+  // End marks stay within what shows of the plot, clear of a scrollbar drawn over it.
+  const seen = useVisibleSpan(scroller, view.plotWidth);
+  const cueOf = (/** @type {{left: number, width: number}} */ b) => cuePlace(b.left, b.width, seen);
   // Stacked below the plot on a narrow screen, the details scroll into view on selection.
   useEffect(() => {
     if (sel && innerWidth < NARROW) aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -71,7 +76,7 @@ export function ContainerView({ view, update, params, snapshot }) {
             html`<button type="button" onClick=${() => update(out ?? { from: null, to: null })}>Zoom out</button>
             <button type="button" onClick=${() => update({ from: null, to: null })}>Reset</button>`
           }</div>
-        <div class="hscroll">
+        <div class="hscroll" ref=${scroller}>
         <div class="axis" style=${{ width: `${view.plotWidth}px` }}>${view.ticks.map(
           (t) => html`<span class="tick" key=${t.at} style=${{ left: `${t.x}px` }}>${t.label}</span>`,
         )}</div>
@@ -85,8 +90,8 @@ export function ContainerView({ view, update, params, snapshot }) {
             </svg>
             ${view.bars.map(
               (b) => html`<div class="barrow" key=${b.rec.id} style=${{ top: `${b.y}px` }}>
-              <div class=${`${b.unready ? 'unready' : 'bar-i'} ${styleClass(b.style)}${b.inferred ? ' inferred' : ''}${b.cue === 'after' ? '' : ` cue-${b.cue}`}${b.rec.id === sel ? ' sel' : ''}`}
-                style=${b.unready ? { left: `${b.left - 5}px` } : { left: `${b.left}px`, width: `${b.width}px`, '--cue-at': `${b.cueAt}px` }}
+              <div class=${`${b.unready ? 'unready' : 'bar-i'} ${styleClass(b.style)}${b.inferred ? ' inferred' : ''}${cueOf(b).cue === 'after' ? '' : ` cue-${cueOf(b).cue}`}${b.rec.id === sel ? ' sel' : ''}`}
+                style=${b.unready ? { left: `${b.left - 5}px` } : { left: `${b.left}px`, width: `${b.width}px`, '--cue-at': `${cueOf(b).cueAt}px` }}
                 title=${`${b.rec.title} · ${STATE_LABEL[b.style]}${b.unready ? ', never ready' : ''}`}
                 onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()} onClick=${() => update({ sel: b.rec.id })}>
                 ${b.inside && !b.unready && html`<span class="lbl">${b.rec.short_id}  ${b.rec.title}</span>`}
@@ -94,7 +99,7 @@ export function ContainerView({ view, update, params, snapshot }) {
               </div>
               ${
                 !b.inside &&
-                html`<div class=${`blabel${b.labelLeft ? ' after' : ''}`} onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
+                html`<div class=${`blabel${b.labelLeft ? ' after' : cueOf(b).cue === 'before' ? ' before-cue' : ''}`} onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()}
                 onClick=${() => update({ sel: b.rec.id })} style=${
                   b.labelLeft ? { left: `${b.left + b.width}px`, right: '0' } : { left: '0', width: `${b.left}px`, textAlign: 'right' }
                 }><span class="c"><span class="mono muted">${b.rec.short_id}</span> ${b.rec.title}</span></div>`
