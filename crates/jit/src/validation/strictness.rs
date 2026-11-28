@@ -1,14 +1,40 @@
 //! Global validation strictness: the enforcement modulator layered on top of
 //! each rule's per-rule `enforce` flag and `severity`.
+//!
+//! A rule already carries a [`Severity`] and
+//! an `enforce` flag; together they decide, per rule, whether a violation blocks
+//! a write or transition (only an `enforce = true` / `error` finding blocks). The
+//! repository-wide `[validation].strictness` key ([`Strictness`]) modulates that
+//! block/allow decision GLOBALLY, WITHOUT mutating any rule's severity or
+//! `enforce` flag:
+//!
+//! - [`Strictness::Strict`] — ANY violation (warning or error, enforced or not)
+//!   blocks.
+//! - [`Strictness::Loose`] — only an enforced error blocks, which is
+//!   behaviorally identical to having no strictness modulation at all.
+//! - [`Strictness::Permissive`] — NOTHING blocks; every violation is advisory
+//!   (reported as a warning).
+//!
+//! The single decision is [`Strictness::blocks`]; every enforcement choke point
+//! (the write path via [`LocalEvaluation`](crate::validation::local::LocalEvaluation)
+//! and the transition path in the command layer) routes its block/allow decision
+//! through it so the three levels cannot drift apart.
+
 use crate::declarations::rules::Severity;
 use crate::domain::vocabulary::wire_vocabulary;
 
 wire_vocabulary! {
     /// Repository-wide enforcement modulator from `[validation].strictness`.
+    ///
+    /// See the module documentation for the full semantics. An absent key resolves
+    /// to [`Strictness::DEFAULT`].
     #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub enum Strictness {
+        /// Any violation (warning or error, enforced or not) blocks.
         Strict = "strict",
+        /// Only an enforced error blocks (identical to no modulation).
         Loose = "loose",
+        /// Nothing blocks; every violation is advisory.
         Permissive = "permissive",
     }
 }
@@ -36,6 +62,9 @@ impl Strictness {
     /// - [`Strictness::Permissive`] never blocks.
     pub fn blocks(self, enforce: bool, severity: Severity) -> bool {
         match self {
+            // An `Off` rule is filtered out before evaluation, so any finding
+            // that reaches here has another severity; guard on `!= Off` anyway
+            // so the predicate is total and self-explanatory.
             Strictness::Strict => severity != Severity::Off,
             Strictness::Loose => enforce && severity == Severity::Error,
             Strictness::Permissive => false,
@@ -90,11 +119,14 @@ mod tests {
 
     #[test]
     fn test_levels_are_distinct_on_the_same_violation() {
+        // A single warning-only violation must produce three different outcomes,
+        // so no level is silently a duplicate of another.
         let warn_only = |s: Strictness| s.blocks(false, Severity::Warn);
         assert!(!warn_only(Strictness::Loose));
         assert!(warn_only(Strictness::Strict));
         assert!(!warn_only(Strictness::Permissive));
 
+        // And a single enforced-error violation separates loose from permissive.
         let enforced_error = |s: Strictness| s.blocks(true, Severity::Error);
         assert!(enforced_error(Strictness::Loose));
         assert!(!enforced_error(Strictness::Permissive));

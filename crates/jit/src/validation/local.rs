@@ -1,4 +1,34 @@
 //! Local rule evaluation for the write path (create / update / batch).
+//!
+//! This module composes the existing pure pieces into the single capability the
+//! write path needs (DR §7.5, plan step 5 "local"):
+//!
+//! 1. project the [`Issue`] into the canonical
+//!    [`Projection`] (cheap selector fields only);
+//! 2. select the [`RuleScope::Local`] rules whose selector matches the issue —
+//!    graph-scope rules are SKIPPED entirely on write (DR §7.4);
+//! 3. lazily add the parsed `sections` view to the projection ONLY when a
+//!    matching rule actually needs body content (a `require-section` shorthand,
+//!    or a raw schema that references `sections`) — a write with no body rule
+//!    never parses the Markdown description (perf, DR §6.1);
+//! 4. obtain each rule's JSON Schema (raw [`Assertion::JsonSchema`] uses its
+//!    schema directly; the shorthand kinds are lowered via
+//!    [`desugar`]) and validate the
+//!    projection through a
+//!    [`SchemaEngine`], collecting
+//!    [`Finding`]s carrying the rule's severity.
+//!
+//! [`evaluate_local`] owns an engine; [`evaluate_local_with_engine`] shares a
+//! caller's engine across issues in a report.
+//!
+//! # Enforcement helpers
+//!
+//! [`LocalEvaluation`] bundles the findings with the convenience predicates the
+//! write path uses to decide whether to block ([`LocalEvaluation::blocking_rules`])
+//! and which warnings to surface ([`LocalEvaluation::warnings`]). Blocking
+//! semantics (an `error` finding from an `enforce=true` rule blocks unless
+//! `--force`, in which case a bypass event is logged) live in the command layer
+//! so this module stays free of I/O.
 
 use crate::declarations::rules::{Assertion, Rule, RuleScope, RuleSet, Severity};
 use crate::document::{content_parser_for, ContentParserError};
@@ -10,8 +40,14 @@ use crate::validation::engine::{
 };
 use crate::validation::strictness::Strictness;
 
+/// Error raised while evaluating local rules against an issue.
+///
+/// Currently this only wraps a schema compilation failure: a rule whose JSON
+/// Schema (raw or desugared) cannot be compiled surfaces here rather than being
+/// silently ignored, so a misconfigured rule never disables enforcement.
 #[derive(Debug, thiserror::Error)]
 pub enum LocalEvalError {
+    /// A rule's JSON Schema failed to compile.
     #[error(transparent)]
     Compile(#[from] SchemaCompileError),
 
@@ -36,10 +72,14 @@ pub enum LocalEvalError {
 /// Construct via [`evaluate_local`].
 #[derive(Debug, Clone, Default)]
 pub struct LocalEvaluation {
+    /// All findings produced by matching local rules, with their severities.
     findings: Vec<EnforcedFinding>,
+    /// Repo-wide enforcement modulator applied to the block/allow decision.
+    /// Defaults to [`Strictness::DEFAULT`].
     strictness: Strictness,
 }
 
+/// A [`Finding`] paired with whether its rule blocks writes (`enforce`).
 #[derive(Debug, Clone)]
 struct EnforcedFinding {
     finding: Finding,
@@ -47,12 +87,26 @@ struct EnforcedFinding {
 }
 
 impl LocalEvaluation {
+    /// Apply the repository's [`Strictness`] level to this evaluation, returning
+    /// it for chaining.
+    ///
+    /// Strictness modulates ONLY the block/allow decision ([`blocking_rules`],
+    /// [`is_blocking`], [`warnings`], [`rejection_message`]); it never alters the
+    /// findings themselves. [`Strictness::Loose`] blocks on enforced errors
+    /// alone.
+    ///
+    /// [`blocking_rules`]: LocalEvaluation::blocking_rules
+    /// [`is_blocking`]: LocalEvaluation::is_blocking
+    /// [`warnings`]: LocalEvaluation::warnings
+    /// [`rejection_message`]: LocalEvaluation::rejection_message
     #[must_use]
     pub fn with_strictness(mut self, strictness: Strictness) -> Self {
         self.strictness = strictness;
         self
     }
 
+    /// Whether the given finding blocks a non-forced write under this
+    /// evaluation's strictness level.
     fn finding_blocks(&self, finding: &EnforcedFinding) -> bool {
         self.strictness
             .blocks(finding.enforce, finding.finding.severity)
@@ -63,6 +117,9 @@ impl LocalEvaluation {
         self.findings.iter().map(|f| &f.finding).collect()
     }
 
+    /// Returns whether any finding blocks a non-forced write under this
+    /// evaluation's [`Strictness`] level (loose: an enforced error; strict: any
+    /// violation; permissive: none).
     pub fn is_blocking(&self) -> bool {
         !self.blocking_rules().is_empty()
     }
@@ -70,6 +127,10 @@ impl LocalEvaluation {
     /// The distinct names of rules whose findings block a write under this
     /// evaluation's [`Strictness`] level, in first-seen order. Empty when nothing
     /// blocks.
+    ///
+    /// Under [`Strictness::Loose`] this is exactly the `enforce`
+    /// rules with `error` findings; [`Strictness::Strict`] widens it to every
+    /// violating rule, and [`Strictness::Permissive`] empties it.
     ///
     /// This drives both the rejection message (which rules failed) and, on a
     /// `--force` write, the per-rule bypass events to log.
@@ -87,6 +148,10 @@ impl LocalEvaluation {
 
     /// The findings that do NOT block the write under this evaluation's
     /// [`Strictness`] level, so callers can surface them without rejecting.
+    ///
+    /// The partition tracks strictness: under [`Strictness::Permissive`] every
+    /// violation is a warning; under [`Strictness::Strict`] a blocking finding is
+    /// not also surfaced here.
     pub fn warnings(&self) -> Vec<&Finding> {
         self.findings
             .iter()
@@ -96,6 +161,8 @@ impl LocalEvaluation {
             .collect()
     }
 
+    /// A single rejection message listing the blocking rules and their findings.
+    ///
     /// Returns `None` when nothing blocks. Used by the write path to build the
     /// error surfaced when an `enforce` rule fails and `--force` was not passed.
     pub fn rejection_message(&self) -> Option<String> {
@@ -118,6 +185,8 @@ impl LocalEvaluation {
     }
 }
 
+/// Evaluate an issue against the local rules in `rules`, returning the findings.
+///
 /// Builds the projection, selects [`RuleScope::Local`] rules whose selector matches
 /// the issue (graph rules are skipped), lazily parses the description into
 /// `sections` only if a matching rule needs body content, then validates the
@@ -152,6 +221,7 @@ impl LocalEvaluation {
 /// let mut task = Issue::draft(jit::test_utils::issue_id(1), "A task".to_string(), String::new());
 /// task.labels = vec!["type:task".to_string()];
 /// let evaluation = evaluate_local(&task, &rules, ContentFormat::Markdown).unwrap();
+/// // A warn rule produces a (non-blocking) finding.
 /// assert!(!evaluation.is_blocking());
 /// assert_eq!(evaluation.warnings().len(), 1);
 /// ```
@@ -170,6 +240,7 @@ pub fn evaluate_local_with_engine(
     repo_default_format: ContentFormat,
     engine: &SchemaEngine,
 ) -> Result<LocalEvaluation, LocalEvalError> {
+    // Select matching LOCAL rules; graph-scope rules never run on write.
     let local_rules: Vec<&Rule> = rules
         .matching_rules(issue)
         .into_iter()
@@ -182,6 +253,12 @@ pub fn evaluate_local_with_engine(
 
     let mut findings = Vec::new();
 
+    // A `checker-command` is the escape hatch (DR §4.3) and is NEVER executed by
+    // jit: the write path skips it here AND `jit validate` has no execution site
+    // for it (Decision D5 / Risk R3). The loader already rejects `enforce=true` on
+    // a checker-command, so these are always non-blocking; surface a non-blocking
+    // warning so a matching rule is not a SILENT no-op — the user is told the
+    // command does not run.
     for rule in &local_rules {
         if matches!(rule.assert, Assertion::CheckerCommand(_)) {
             findings.push(EnforcedFinding {
@@ -213,6 +290,7 @@ pub fn evaluate_local_with_engine(
         .iter()
         .any(|(_, schema)| schema_needs_sections(schema));
 
+    // Project cheaply, then add `sections` ONLY if a matching rule needs it.
     let projection = build_projection(issue, needs_body, repo_default_format)?;
     let value = serde_json::to_value(&projection)?;
 
@@ -224,6 +302,8 @@ pub fn evaluate_local_with_engine(
                 finding: Finding {
                     rule: rule.name.clone(),
                     severity: rule.severity,
+                    // Route through the one shared renderer (CC-4) so write-path
+                    // findings are as actionable as `jit validate`'s.
                     message: render_finding_message(&error, schema, &value),
                 },
                 enforce: rule.enforce,
@@ -231,12 +311,16 @@ pub fn evaluate_local_with_engine(
         }
     }
 
+    // The repo-wide strictness modulator is applied by the caller via
+    // `LocalEvaluation::with_strictness`; a bare evaluation uses the default.
     Ok(LocalEvaluation {
         findings,
         strictness: Strictness::default(),
     })
 }
 
+/// Project an issue, populating `sections` only when `with_body` is set.
+///
 /// When the body is parsed, the [`ContentParser`](crate::document::ContentParser)
 /// is chosen by [`content_parser_for`]: the issue's own `content_format` → else
 /// `repo_default_format` → else [`ContentFormat::DEFAULT`]. A selected format
@@ -256,6 +340,12 @@ fn build_projection(
     }
 }
 
+/// Extract the JSON Schema a local rule validates against.
+///
+/// A raw [`Assertion::JsonSchema`] contributes its own schema; the four
+/// shorthand kinds are lowered with [`desugar`]. [`Assertion::CheckerCommand`]
+/// and graph kinds contribute no schema (the latter never reach here as they are
+/// filtered out by scope).
 fn rule_schema(rule: &Rule) -> Option<serde_json::Value> {
     match &rule.assert {
         Assertion::JsonSchema(source) => Some(source.schema.clone()),
@@ -314,6 +404,7 @@ mod tests {
         issue
     }
 
+    /// A `warn` rule (never enforces): epics should carry a `req:*` label.
     const EPIC_REQ_WARN: &str = r#"
 [[rules]]
 name = "epic-req-warn"
@@ -322,6 +413,7 @@ severity = "warn"
 assert = { require-label = { label = "req:*", min = 1 } }
 "#;
 
+    /// An `enforce` error rule: epics MUST carry a `req:*` label.
     const EPIC_REQ_ENFORCE: &str = r#"
 [[rules]]
 name = "epic-req-enforce"
@@ -362,9 +454,12 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_strictness_warn_only_violation_is_distinct_per_level() {
+        // The SAME warning-only violation must produce a DIFFERENT block/allow
+        // outcome at each level — otherwise a level would be silently inert.
         let rules = rules_from(EPIC_REQ_WARN);
         let issue = epic_without_req();
 
+        // Loose: a warning never blocks; it is surfaced as a warning.
         let loose = evaluate_local(&issue, &rules, ContentFormat::Markdown)
             .unwrap()
             .with_strictness(Strictness::Loose);
@@ -379,6 +474,8 @@ assert = { require-label = { label = "req:*", min = 1 } }
         assert!(strict.warnings().is_empty());
         assert!(strict.rejection_message().is_some());
 
+        // Permissive: the same warning is advisory again (identical to loose here,
+        // but see the enforced-error test where permissive diverges from loose).
         let permissive = evaluate_local(&issue, &rules, ContentFormat::Markdown)
             .unwrap()
             .with_strictness(Strictness::Permissive);
@@ -388,6 +485,8 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_strictness_enforced_error_is_distinct_per_level() {
+        // The SAME enforced-error violation separates loose from permissive: loose
+        // blocks it, permissive downgrades it to advisory.
         let rules = rules_from(EPIC_REQ_ENFORCE);
         let issue = epic_without_req();
 
@@ -418,6 +517,9 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_default_strictness_is_loose() {
+        // An evaluation built without `with_strictness` behaves as loose, so no
+        // existing repo changes meaning: an enforced error blocks, a warning does
+        // not.
         let enforce = evaluate_local(
             &epic_without_req(),
             &rules_from(EPIC_REQ_ENFORCE),
@@ -493,6 +595,8 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_error_without_enforce_does_not_block() {
+        // An `error` severity rule with enforce=false (the default) reports but
+        // never blocks the write.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -510,6 +614,8 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_graph_rule_not_evaluated_on_write() {
+        // A graph-scope rule must be skipped entirely; even though it matches the
+        // issue's selector it produces no findings on the write path.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -555,6 +661,7 @@ enforce = true
 assert = { require-label = { label = "req:*", min = 1 } }
 "#,
         );
+        // The issue is an epic, not a task, so the rule does not match.
         let evaluation =
             evaluate_local(&epic_without_req(), &rules, ContentFormat::Markdown).unwrap();
         assert!(evaluation.findings().is_empty());
@@ -562,6 +669,8 @@ assert = { require-label = { label = "req:*", min = 1 } }
 
     #[test]
     fn test_require_section_blocks_when_section_missing() {
+        // A require-section rule needs the parsed body; it fails when the heading
+        // is absent and passes when present.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -588,12 +697,14 @@ assert = { require-section = { heading = "Success Criteria" } }
 
     #[test]
     fn test_schema_needs_sections_detection() {
+        // The desugared require-section schema references `sections`...
         let section_schema = desugar(&Assertion::RequireSection {
             heading: "Success Criteria".to_string(),
         })
         .unwrap();
         assert!(schema_needs_sections(&section_schema));
 
+        // ...while a label rule's schema does not.
         let label_schema = desugar(&Assertion::RequireLabel {
             label: "req:*".to_string(),
             min: Some(1),
@@ -605,6 +716,9 @@ assert = { require-section = { heading = "Success Criteria" } }
 
     #[test]
     fn test_no_body_rule_does_not_parse_description() {
+        // A label-only rule must not need the body; the projection built for it
+        // leaves `sections` unset (the laziness guarantee). We assert at the
+        // projection-building boundary that `with_body` is false for such rules.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -616,8 +730,11 @@ assert = { require-label = { label = "req:*", min = 1 } }
 "#,
         );
         let mut issue = epic_without_req();
+        // A description that WOULD parse into sections if touched.
         issue.description = "## Success Criteria\n\n- [hard] REQ-01\n".to_string();
 
+        // Reproduce the selection+resolution the evaluator performs and assert no
+        // matching rule needs the body, so the description is never parsed.
         let resolved: Vec<_> = rules
             .matching_rules(&issue)
             .into_iter()
@@ -629,6 +746,7 @@ assert = { require-label = { label = "req:*", min = 1 } }
             "a label-only rule must not require body parsing"
         );
 
+        // And the projection built for this case has no sections populated.
         let projection = build_projection(&issue, false, ContentFormat::Markdown).unwrap();
         assert!(projection.sections.is_none());
     }
@@ -647,6 +765,7 @@ assert = { require-doc-type = { doc-type = "design" } }
         );
         let mut task = fixture_issue("A task".to_string(), String::new());
         task.labels = vec!["type:task".to_string()];
+        // No design doc -> blocks.
         assert!(evaluate_local(&task, &rules, ContentFormat::Markdown)
             .unwrap()
             .is_blocking());
@@ -686,6 +805,10 @@ assert = { require-label = { label = "owner:*", min = 1 } }
 
     #[test]
     fn test_write_path_renders_actionable_section_message() {
+        // The write path must route findings through the shared renderer (CC-4):
+        // a require-section rule whose section is present-but-empty yields the
+        // actionable "Markdown bullets" message, naming the heading via the
+        // `x-jit-section-heading` annotation desugar emits — not raw schema text.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -697,6 +820,7 @@ assert = { require-section = { heading = "Success Criteria" } }
 "#,
         );
         let mut empty = epic_without_req();
+        // A heading with prose and no bullet list: the section parses to empty items.
         empty.description = "## Success Criteria\n\nWe will ship a great product.\n".to_string();
         let evaluation = evaluate_local(&empty, &rules, ContentFormat::Markdown).unwrap();
         let message = evaluation
@@ -714,6 +838,7 @@ assert = { require-section = { heading = "Success Criteria" } }
 
     #[test]
     fn test_write_path_did_you_mean_on_typo_heading() {
+        // A typo'd heading on the write path surfaces a did-you-mean hint.
         let rules = rules_from(
             r#"
 [[rules]]
@@ -739,6 +864,8 @@ assert = { require-section = { heading = "Success Criteria" } }
 
     #[test]
     fn test_invalid_schema_surfaces_error() {
+        // A raw schema file that is not a valid JSON Schema must surface as an
+        // evaluation error rather than silently passing.
         let toml = r#"
 [[rules]]
 name = "bad"
