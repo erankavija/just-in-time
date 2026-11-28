@@ -21,7 +21,6 @@ pub struct ProjectionRenderReport {
     pub count: usize,
 }
 
-/// Collection key of [`ProjectRenderResult`].
 pub enum ProjectionsKey {}
 
 impl CollectionKey for ProjectionsKey {
@@ -62,7 +61,6 @@ fn project_repository_state_error(
     }
 }
 
-/// Select projection names from the configuration captured for this attempt.
 fn selected_projection_names(config: &JitConfig, name: Option<&str>) -> Result<Vec<String>> {
     let registry = config.projection.as_ref();
     match name {
@@ -81,22 +79,16 @@ fn selected_projection_names(config: &JitConfig, name: Option<&str>) -> Result<V
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
-    /// Render every declared projection, or the single `name`d one, into its
-    /// configured documentation target through one mutation session.
-    ///
-    /// With `name = Some(n)` an unknown projection name is an error, and with
-    /// `name = None` every declared projection is rendered in name order (an absent
-    /// registry renders nothing). The render captures the engine registries and,
-    /// after parsing them, the selected projections' sources and targets plus the
-    /// schema files the effective rules reference (one bounded capture round); it
-    /// reads only that image-projected content. Every projection body is composed
-    /// through the ONE managed-document engine and the resulting exact delta is
-    /// applied through [`RepositoryStateStore`](crate::storage::RepositoryStateStore),
-    /// so a region-mode projection changes only its delimited block, a shared target
-    /// composes deterministically, and a failing render leaves every target
-    /// byte-identical (`@/inv/atomic-writes`). A missing target/source/marker or
-    /// unknown kind is a typed [`crate::repository_state::ProjectionError`] surfaced before any write, so it
-    /// keeps the validation exit code.
+    /// Renders one declared projection or all of them in name order; an absent
+    /// registry renders nothing, and an unknown name is an error. One bounded
+    /// capture includes declarations, selected sources and targets, and
+    /// referenced schema files. Bodies use the managed-document engine, composing
+    /// shared targets deterministically.
+    /// Missing targets, sources, markers or kinds return a typed
+    /// [`crate::repository_state::ProjectionError`] before writes, preserving the
+    /// validation exit code. Failed renders leave targets byte-identical
+    /// (`@/inv/atomic-writes`); region renders change only their delimited block,
+    /// and a single-name render leaves sibling targets untouched.
     pub fn project_render(&self, name: Option<&str>) -> Result<ProjectRenderResult> {
         use crate::repository_state::{
             derive_materialization, render_capture_closure, require_target, CaptureBudget,
@@ -119,8 +111,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             ])
         };
 
-        // One bounded capture round: the engine registries, then the closure
-        // their declarations enumerate.
         let context = super::production_mutation_context();
         with_mutation_session(self.exec.storage(), &layout, "project render", |session| {
             let mut spec = CaptureSpec::new(registries()?, budget)?;
@@ -153,9 +143,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             let config = declarations.config();
             let selected_names = selected_projection_names(config, name)?;
 
-            // Derive the exact delta over the same image and apply it. The delta
-            // is scoped to the selected projections (declaration scope), so a
-            // single-name render leaves sibling targets untouched.
             let selected_set: BTreeSet<String> = selected_names.iter().cloned().collect();
             let plan = derive_materialization(
                 &image,
@@ -165,8 +152,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                     selected: Some(selected_set),
                 },
             )
-            // Keep projection and managed-region failures typed so the command
-            // preserves their validation exit-code mapping.
             .map_err(project_repository_state_error)?;
 
             let registry = config.projection.as_ref();
