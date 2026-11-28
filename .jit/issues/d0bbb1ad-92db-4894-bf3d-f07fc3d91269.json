@@ -12,7 +12,26 @@
     "code-review",
     "jit-validate"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "code-review": {
+      "run_id": "10e349f7-44b3-43b6-aefc-eb5652cc49fb",
+      "status": "failed",
+      "updated_at": "2026-11-28T19:45:19.499384529Z",
+      "updated_by": "auto:executor"
+    },
+    "jit-validate": {
+      "run_id": "58bc859f-bf66-4a65-8255-90a424fc8a64",
+      "status": "passed",
+      "updated_at": "2026-11-28T19:41:29.105795215Z",
+      "updated_by": "auto:executor"
+    },
+    "npm-ci": {
+      "run_id": "09356649-525e-4e4c-a3a9-6f48ace35b54",
+      "status": "passed",
+      "updated_at": "2026-11-28T19:41:33.750987640Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "d0bbb1ad-92db-4894-bf3d-f07fc3d91269",
   "labels": [
     "milestone:v1.0",
@@ -22,5 +41,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Each issue state has one visual style across the web UI",
-  "updated_at": "2026-11-28T19:28:59.998212446Z"
+  "updated_at": "2026-11-28T19:45:19.499384529Z"
 }
