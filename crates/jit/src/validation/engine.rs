@@ -1,43 +1,5 @@
 //! JSON Schema evaluation core: compile a rule's schema once, validate a
 //! projection against it, and report a [`Finding`] per failure.
-//!
-//! This is the engine's evaluation primitive (DR §5). It does exactly one thing:
-//! given a [`Rule`] carrying a JSON Schema and a [`crate::domain::projection::Projection`] serialized to a
-//! [`serde_json::Value`], it returns one [`Finding`] for every schema violation,
-//! carrying the rule's name and severity into each finding.
-//!
-//! # Draft pinning and format handling
-//!
-//! Validators are built deterministically with
-//! `jsonschema::options().with_draft(Draft::Draft202012).build(&schema)` (DR
-//! §5.1). Format validation is left at the 2020-12 default (annotation-only), so
-//! `format` keywords never cause failures here.
-//!
-//! # Caching (DR §5.2)
-//!
-//! Compiling a schema is the documented perf pitfall; validating is cheap. The
-//! compiled [`jsonschema::Validator`] (which is `Clone + Send + Sync`) is
-//! therefore compiled at most ONCE per distinct schema and cached behind an
-//! [`Arc`]. The cache is keyed by the **schema's identity** (the schema's
-//! canonical serialized form itself, not a lossy hash), never by rule name. This makes validator
-//! aliasing impossible regardless of how a [`Rule`] is constructed: two rules
-//! that share the same schema correctly reuse one compiled validator (so the same
-//! rule never recompiles), while two rules carrying different schemas NEVER share
-//! a validator — even if they happen to have identical names. See
-//! [`SchemaEngine::validator_for`] and the `test_validator_is_cached_not_recompiled`
-//! and `test_same_name_different_schema_does_not_alias` unit tests.
-//!
-//! # Custom keywords (`x-jit-*`) extension point
-//!
-//! By default the engine registers NO custom keywords, so unknown `x-jit-*`
-//! keywords are treated as annotations — the `jsonschema` 0.46 default — and
-//! schemas using them validate without error (graceful degradation). To attach
-//! domain-specific behavior, register a keyword via
-//! [`SchemaEngine::with_keyword`]; the supplied [`Keyword`]
-//! factory is threaded into the `options()` builder on every compile. Keywords
-//! are fixed for the engine instance, so the schema-identity cache key stays
-//! correct. The `test_degradation_x_jit_keyword_validates_under_standard_validator`
-//! test checks the standard validator's handling of unknown keywords.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -59,8 +21,6 @@ use crate::declarations::rules::{Rule, Severity};
 /// schema is itself malformed). Stored behind an [`Arc`] so the same factory can
 /// be re-applied every time a schema is (re)compiled for a fresh validator.
 ///
-/// Used to register `x-jit-*` custom keywords on a [`SchemaEngine`] via
-/// [`SchemaEngine::with_keyword`].
 pub type KeywordFactory = dyn for<'a> Fn(
         &'a serde_json::Map<String, serde_json::Value>,
         &'a serde_json::Value,
@@ -135,8 +95,6 @@ impl SchemaEngine {
         self.cache.borrow().is_empty()
     }
 
-    /// Register an `x-jit-*` custom keyword, returning the engine for chaining.
-    ///
     /// This is the engine's extension point (DR §5.3). The
     /// `factory` is threaded into the `jsonschema` `options()` builder via
     /// [`jsonschema::ValidationOptions::with_keyword`] every time the engine
@@ -233,10 +191,6 @@ impl SchemaEngine {
     /// compile surfaces as [`SchemaCompileError`]; a valid projection yields an
     /// empty `Vec`.
     ///
-    /// Only the schema embedded in a [`Rule::assert`](crate::declarations::rules::Rule)
-    /// of kind [`Assertion::JsonSchema`](crate::declarations::rules::Assertion::JsonSchema)
-    /// is evaluated. Shorthand and graph assertion kinds carry no schema here and
-    /// yield no findings; they are evaluated by their own downstream tasks.
     pub fn validate(
         &self,
         rule: &Rule,
@@ -262,20 +216,11 @@ impl SchemaEngine {
         Ok(findings)
     }
 
-    /// Return the compiled validator for the schema identified by `schema_key`,
-    /// compiling `schema` and caching it on first request and reusing the cached
-    /// [`Arc`] thereafter.
+    /// Validators are built deterministically with
+    /// `jsonschema::options().with_draft(Draft::Draft202012).build(&schema)` (DR
+    /// §5.1). Format validation is left at the 2020-12 default (annotation-only), so
+    /// `format` keywords never cause failures here.
     ///
-    /// This is the caching primitive. The cache is keyed by `schema_key` — the
-    /// schema's canonical serialized form, obtained from
-    /// [`schema_key`] — so the returned
-    /// `Arc<Validator>` is pointer-identical across calls for the **same schema**,
-    /// and the schema is compiled at most once (DR §5.2). Because the key is the
-    /// full serialized schema (not a lossy hash), two distinct schemas can never
-    /// collide onto one validator. The validator is built with the 2020-12 draft
-    /// pinned explicitly. `rule_name` is used only to attribute a
-    /// [`SchemaCompileError`] to a rule; it does NOT affect caching, so two rules
-    /// sharing a name but different schemas never alias.
     pub fn validator_for(
         &self,
         schema_key: &str,
@@ -422,16 +367,6 @@ fn empty_items_section_slug(error: &ValidationError, path: &Location) -> Option<
     }
 }
 
-/// Render an actionable message for a `contains`/`minContains` failure on a
-/// *non-empty* array (the empty-array case is already handled upstream by
-/// `empty_items_section_slug`).
-///
-/// When the failing `contains` subschema carries a `pattern`, the message reads:
-/// `section '<Heading>' items must include at least one entry matching <pattern>`
-/// (heading via the `x-jit-section-heading` annotation, falling back to the
-/// slug or to the readable instance path). When no pattern is present, emits a
-/// generic path-prefixed message that does not dump the full array.
-///
 /// The `contains` subschema is located by walking `schema` using the error's
 /// `schema_path` (which ends with `/contains`). If the walk fails for any reason
 /// (hand-written schema with an unexpected shape), the function falls back
