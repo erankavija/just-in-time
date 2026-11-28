@@ -54,7 +54,6 @@ pub struct BulkUpdateSummary {
 }
 
 impl BulkUpdateResult {
-    /// Create a new empty result
     pub fn new() -> Self {
         BulkUpdateResult {
             matched: Vec::new(),
@@ -72,7 +71,6 @@ impl BulkUpdateResult {
         }
     }
 
-    /// Compute summary from current data
     pub fn compute_summary(&mut self) {
         self.summary = BulkUpdateSummary {
             total_matched: self.matched.len(),
@@ -125,7 +123,6 @@ enum BulkAttempt {
     Retry,
 }
 
-/// What one matched issue's change publishes and reports.
 struct MatchedChange {
     intents: Vec<MutationIntent>,
     changed: bool,
@@ -217,8 +214,6 @@ impl BulkDerivation<'_> {
         projection
     }
 
-    /// Derive the change to `issue` against `issues`, noting in
-    /// `precheck_targets` the issue as planned when the change runs prechecks.
     fn derive_change(
         &self,
         issue: Issue,
@@ -651,7 +646,6 @@ mod tests {
             .apply_bulk_update(&filter, &ops, false)
             .unwrap();
 
-        // claimed_at stamped by the bulk assignment.
         let updated = executor
             .issues()
             .show_issue(&crate::test_utils::issue_id(
@@ -669,7 +663,7 @@ mod tests {
             .count();
         assert_eq!(claimed, 1);
 
-        // First-occurrence: a second assignee change does not move claimed_at.
+        // `claimed_at` records the first assignment time and survives reassignment.
         let first = updated.claimed_at;
         let ops2 = UpdateOperations {
             assignee: Some("agent:worker-2".parse().unwrap()),
@@ -1137,9 +1131,6 @@ mod tests {
             .collect()
     }
 
-    /// REQ-3: a bulk state transition emits the same event sequence per issue as
-    /// the equivalent single-issue transition. Both runs start from an identical
-    /// repository, so any divergence is the transition path's own doing.
     #[test]
     fn test_bulk_transition_emits_same_events_as_single_transitions() {
         use crate::query_engine::QueryFilter;
@@ -1351,9 +1342,6 @@ mod tests {
     proptest::proptest! {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(12))]
 
-        /// A gate or assignee change derives one stored issue and one event
-        /// sequence whether the dedicated command, a single-issue update, or a
-        /// bulk update filtered to the issue requests it.
         #[test]
         fn test_field_change_derives_same_issue_and_events_through_every_command(
             assignee in proptest::option::of(proptest::prelude::prop_oneof![
@@ -1739,7 +1727,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
             },
         ];
         for scenario in scenarios {
-            // The reads one more matched issue adds.
             let per_match = |filler| {
                 let (two, _) = bulk_update_reads(&scenario, filler, 2);
                 let (three, warnings) = bulk_update_reads(&scenario, filler, 3);
@@ -1750,7 +1737,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
                 );
                 three - two
             };
-            // A pass over the repository per match would grow with the filler.
             assert_eq!(per_match(4), per_match(256));
         }
     }
@@ -1806,8 +1792,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         )
     }
 
-    /// A dependency-blocked bulk item fails with the single-issue update's
-    /// error and leaves the issue as that update does.
     #[test]
     fn test_apply_bulk_update_dependency_blocked_reports_single_update_error() {
         let blocked_id = crate::test_utils::issue_id(0xbbbb_2222);
@@ -1838,8 +1822,7 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(bulk_state, single_state);
     }
 
-    /// `@/inv/gate-semantics`: a bulk `Done` request with an unpassed gate
-    /// diverts the issue to `Gated` and reports the single-issue update's error.
+    /// `@/inv/gate-semantics`.
     #[test]
     fn test_apply_bulk_update_done_with_unpassed_gate_diverts_like_single_update() {
         let gated_id = crate::test_utils::issue_id(0xaaaa_1111);
@@ -1939,8 +1922,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(publications.count(), before);
     }
 
-    /// A concurrent write conflicting with the batch's publication retries the
-    /// whole batch, which then publishes once.
     #[test]
     fn test_apply_bulk_update_apply_conflict_republishes_the_whole_batch() {
         let issues = 2;
@@ -1964,9 +1945,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(publications.count() - before, 1);
     }
 
-    /// Each matched change derives against the issues as the changes before it
-    /// leave them: completing a dependency promotes its matched dependent,
-    /// whose own change then completes it.
     #[test]
     fn test_apply_bulk_update_dependent_matched_after_its_dependency_completes_with_it() {
         use crate::storage::IssueStore;
@@ -2001,7 +1979,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(storage.load_issue(&dependent).unwrap().state, State::Done);
     }
 
-    /// Declare `gate` an automatic precheck whose checker runs `command`.
     fn seed_exec_precheck(
         storage: &crate::storage::InMemoryStorage,
         gate: &GateKey,
@@ -2036,9 +2013,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         crate::commands::test_helpers::seed_gate_registry(storage, &registry);
     }
 
-    /// A bulk move into `InProgress` runs a matched `Ready` issue's prechecks in
-    /// one preflight before one publishing session: a failing precheck refuses
-    /// that issue alone.
     #[test]
     fn test_apply_bulk_update_failing_precheck_refuses_its_issue_after_one_preflight() {
         use crate::commands::test_helpers::SessionOpenCounter;
@@ -2090,8 +2064,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         );
     }
 
-    /// Prechecks of several matched issues run in one preflight and record
-    /// one run each, under distinct run ids.
     #[test]
     fn test_apply_bulk_update_prechecks_of_several_issues_record_distinct_runs() {
         use crate::storage::IssueStore;
@@ -2131,9 +2103,7 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         assert_eq!(runs.len(), ids.len());
     }
 
-    /// The local rules run over the projected issue even when no field
-    /// changes, so a field-level no-op over a rule-violating issue is an error,
-    /// not a skip.
+    /// Local rules validate the projected issue even when requested fields are unchanged.
     #[test]
     fn test_apply_bulk_update_field_level_noop_with_preexisting_violation_still_errors() {
         use crate::query_engine::QueryFilter;
@@ -2153,7 +2123,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
         let filter = QueryFilter::parse("state:ready").unwrap();
-        // Field-level no-op: the requested priority already holds.
         let ops = UpdateOperations {
             priority: Some(Priority::Normal),
             ..Default::default()
@@ -2195,8 +2164,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         );
     }
 
-    /// REQ-03: a bulk update that moves nothing to a terminal state leaves
-    /// dependents untouched.
     #[test]
     fn test_apply_bulk_update_non_terminal_state_leaves_dependent_unchanged() {
         use crate::storage::IssueStore;
@@ -2224,8 +2191,6 @@ assert = { label-reference = { from = "implements", to = "req", scope = "linked"
         );
     }
 
-    /// REQ-03: a terminal target that changes only issues already in that state
-    /// leaves a stale backlog dependent untouched.
     #[test]
     fn test_apply_bulk_update_terminal_target_over_already_terminal_issue_leaves_dependent_unchanged(
     ) {
