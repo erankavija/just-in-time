@@ -372,8 +372,9 @@ changes. Its report is `web-poc/REPORT.md` on that branch. Completed on
 
 The rebuild depends on each of these. The proof of concept does not.
 
-- **Watcher defect.** The server counts its own reads as changes (see
-  Evidence). Live updates depend on the fix.
+- **Watcher defect.** The server counted its own reads as changes (see
+  Evidence). Fixed under `jit:1fd8b9a4`: the watcher ignores read-only access
+  events.
 - **Change events name issues and files.** Required by "Change stream".
 - **Snapshot read.** Required by every view.
 - **Response-type convergence** (`@/inv/convention-convergence`), each read

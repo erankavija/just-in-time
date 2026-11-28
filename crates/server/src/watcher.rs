@@ -59,13 +59,22 @@ impl ChangeTracker {
 
 const DEBOUNCE_MS: u64 = 200;
 
-/// Whether a filesystem event affects graph inputs under the watched data root.
+/// Whether a filesystem event changes graph inputs under the watched data
+/// root. Opening, reading, or closing a file unwritten changes nothing, so a
+/// reader never signals a change; closing a file after writing does.
 pub fn is_graph_relevant(event: &notify::Event, data_dir: &Path) -> bool {
-    event
-        .paths
-        .iter()
-        .filter_map(|path| path.strip_prefix(data_dir).ok())
-        .any(is_graph_relevant_data_path)
+    use notify::event::{AccessKind, AccessMode};
+    let changes = match event.kind {
+        notify::EventKind::Access(AccessKind::Close(AccessMode::Write)) => true,
+        notify::EventKind::Access(_) => false,
+        _ => true,
+    };
+    changes
+        && event
+            .paths
+            .iter()
+            .filter_map(|path| path.strip_prefix(data_dir).ok())
+            .any(is_graph_relevant_data_path)
 }
 
 /// Start watching the given data directory for changes.
@@ -290,5 +299,26 @@ mod tests {
             Path::new(TEST_DATA_DIR).join(VirtualPath::CONFIG.relative().as_path()),
         ]);
         assert!(is_graph_relevant(&included));
+    }
+
+    #[test]
+    fn test_is_graph_relevant_ignores_reads_but_not_a_close_after_writing() {
+        use notify::event::{AccessKind, AccessMode};
+        let config = Path::new(TEST_DATA_DIR).join(VirtualPath::CONFIG.relative().as_path());
+        let with = |kind| notify::Event {
+            kind,
+            ..make_event(&[&config])
+        };
+
+        for read in [
+            AccessKind::Open(AccessMode::Read),
+            AccessKind::Read,
+            AccessKind::Close(AccessMode::Read),
+        ] {
+            assert!(!is_graph_relevant(&with(notify::EventKind::Access(read))));
+        }
+        assert!(is_graph_relevant(&with(notify::EventKind::Access(
+            AccessKind::Close(AccessMode::Write)
+        ))));
     }
 }
