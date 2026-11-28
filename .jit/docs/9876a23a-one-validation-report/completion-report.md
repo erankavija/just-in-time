@@ -6,7 +6,7 @@
 
 ## Summary
 
-Repository validation is one pure function, `validation::report`, over one captured image. Every view (whole, per-issue, explain, rule, scope) and every built-in validation checker calls `ValidationReport::select` or `explain` on it, and one property test owns the selection contract. Capture, issue creation, `validate --fix` and link checking stop repeating work. Per-issue validation went from 1.28 times slower than whole validation to about 13 times faster: 268 ms against 3,632 ms on this repository ([benchmark](benchmark/README.md)).
+Repository validation is one pure function, `validation::report`, over one captured image. Every view (whole, per-issue, explain, rule, scope) and every built-in validation checker calls `ValidationReport::select` or `explain` on it, and one property test owns the selection contract. Capture, issue creation, `validate --fix` and link checking stop repeating work. Per-issue validation went from 1.28 times slower than whole validation to about 13 times faster: 268 ms against 3,632 ms on this repository.
 
 ## Metrics
 

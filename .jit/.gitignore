@@ -7,4 +7,5 @@
 /server.log
 /tmp/
 /control/
+/gate-runs/
 # jit:data-root-ignore:end

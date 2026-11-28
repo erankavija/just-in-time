@@ -232,3 +232,6 @@ style = "id-anchor"
 # .agents/worktrees/; allow lets each mutate its own local .jit/ store
 # (jit:1c8f00bd).
 write_policy = "allow"
+
+[storage]
+gate_run_records = "machine-local"

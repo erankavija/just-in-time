@@ -27931,3 +27931,4 @@
 {"fields":["description"],"id":"1266009c-ccfd-494b-bb95-bda582b5fca0","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-27T23:59:06.512013367Z","type":"issue_updated","updated_by":"issue-update"}
 {"fields":["description"],"id":"37c5f10d-6125-4532-a711-a3ac9160146c","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T00:05:40.101490791Z","type":"issue_updated","updated_by":"issue-update"}
 {"id":"9064c52a-8e91-48f4-9cd8-bdb3335c0554","paths":["AGENTS.md"],"timestamp":"2026-11-28T00:05:43.530578406Z","type":"files_published"}
+{"id":"b16ed426-9e03-48d4-a7b9-9947cac50547","paths":[".jit/.gitignore","docs/reference/rules-and-gates.md"],"timestamp":"2026-11-28T00:15:39.988385042Z","type":"files_published"}
