@@ -21,9 +21,9 @@
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "bcb56b5f-2788-42ad-9ecf-ae6a9c374f6d",
+      "run_id": "12bfbf6a-90d2-42c4-bbee-6dc9b4d1f485",
       "status": "failed",
-      "updated_at": "2026-11-28T13:32:01.573687080Z",
+      "updated_at": "2026-11-28T14:22:26.202349873Z",
       "updated_by": "auto:executor"
     }
   },
@@ -37,5 +37,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the domain, graph, validation and declaration modules",
-  "updated_at": "2026-11-28T14:14:46.576359883Z"
+  "updated_at": "2026-11-28T14:22:26.202349873Z"
 }
