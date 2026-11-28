@@ -58,12 +58,8 @@ pub struct HierarchyConfig {
 }
 
 impl HierarchyConfig {
-    /// A hierarchy with no types and no membership associations, held by a
-    /// repository whose `config.toml` declares no `[type_hierarchy]`.
-    ///
-    /// Every query over it resolves nothing: no type is known, no level is
-    /// deepest, and no type is strategic, so the validations keyed on the
-    /// hierarchy report nothing.
+    /// Empty when the repository has no `[type_hierarchy]`; taxonomy queries
+    /// and validations then return no results.
     pub fn empty() -> Self {
         Self {
             types: HashMap::new(),
@@ -218,7 +214,7 @@ pub fn validate_strategic_labels(
 
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
-        None => return warnings, // No type label, handled by other validation
+        None => return warnings,
     };
 
     if let Some(expected_namespace) = config.get_membership_namespace(type_name) {
@@ -250,18 +246,18 @@ pub fn validate_orphans(
 
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
-        None => return warnings, // No type label, handled by other validation
+        None => return warnings,
     };
 
     let type_level = match config.get_level(type_name) {
         Some(level) => level,
-        None => return warnings, // Unknown type, handled by other validation
+        None => return warnings,
     };
 
     // Higher level numbers are lower in the hierarchy.
     let max_level = config.types.values().max().copied().unwrap_or(0);
     if type_level != max_level {
-        return warnings; // Not a leaf type
+        return warnings; // Only the greatest configured level is a leaf.
     }
 
     let has_parent_label = config.membership_namespaces().any(|(_, namespace)| {
@@ -295,7 +291,7 @@ pub fn generate_fixes(issues: &[ValidationIssue]) -> Vec<ValidationFix> {
                 old_type: unknown_type.clone(),
                 new_type: suggested.clone(),
             }),
-            ValidationIssue::UnknownType { .. } => None, // No suggestion available
+            ValidationIssue::UnknownType { .. } => None,
         })
         .collect()
 }
@@ -433,7 +429,7 @@ mod tests {
         use super::{detect_validation_issues, ValidationIssue};
 
         let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
-        let labels = vec!["type:acton".to_string()]; // typo
+        let labels = vec!["type:acton".to_string()];
 
         let issues = detect_validation_issues(&config, &crate::test_utils::issue_id(68), &labels);
 
@@ -539,6 +535,6 @@ mod tests {
         }];
 
         let fixes = generate_fixes(&issues);
-        assert!(fixes.is_empty()); // No fix generated without suggestion
+        assert!(fixes.is_empty());
     }
 }

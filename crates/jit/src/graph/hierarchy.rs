@@ -1,48 +1,5 @@
-//! Canonical containment resolution over the dependency DAG. Membership labels
-//! are advisory; disagreements are reported by [`detect_membership_divergences`].
-//! The resolver treats configured non-leaf types as containers; see
-//! [`resolve_hierarchy`] for its ordering and edge-case contract (@/inv/domain-agnostic).
-//!
-//! # Examples
-//!
-//! ```
-//! use jit::domain::Issue;
-//! use jit::graph::hierarchy::resolve_hierarchy;
-//! use jit::test_utils::issue_id;
-//! use jit::domain::type_taxonomy::HierarchyConfig;
-//!
-//! // milestone → epic → task (each container depends on what it contains)
-//! let mut milestone = Issue::draft(issue_id(56), "Release".into(), String::new());
-//! milestone.labels = vec!["type:milestone".into()];
-//! let mut epic = Issue::draft(issue_id(57), "Auth".into(), String::new());
-//! epic.labels = vec!["type:epic".into()];
-//! let mut task = Issue::draft(issue_id(58), "Login".into(), String::new());
-//! task.labels = vec!["type:task".into()];
-//!
-//! milestone.dependencies = vec![epic.id.clone()];
-//! epic.dependencies = vec![task.id.clone()];
-//!
-//! // Whatever `[type_hierarchy]` declares; here three levels.
-//! let config = HierarchyConfig::new(
-//!     std::collections::HashMap::from([
-//!         ("milestone".to_string(), 1),
-//!         ("epic".to_string(), 2),
-//!         ("task".to_string(), 3),
-//!     ]),
-//!     std::collections::HashMap::new(),
-//! )
-//! .unwrap();
-//! let nodes = [&milestone, &epic, &task];
-//! let resolution = resolve_hierarchy(&nodes, &config).unwrap();
-//!
-//! // The task's nearest container is the epic, not the milestone.
-//! assert_eq!(resolution.parent(&task.id), Some(&epic.id));
-//! assert_eq!(resolution.parent(&epic.id), Some(&milestone.id));
-//! assert_eq!(resolution.parent(&milestone.id), None);
-//!
-//! // The whole chain clusters to the strategic root (the milestone).
-//! assert_eq!(resolution.cluster(&task.id), Some(&milestone.id));
-//! ```
+//! Resolves containment from the dependency DAG; label disagreements are reported by
+//! [`detect_membership_divergences`].
 
 use crate::domain::identity::IssueId;
 use crate::domain::type_taxonomy::HierarchyConfig;
@@ -68,13 +25,8 @@ impl HierarchyNode for crate::domain::Issue {
 
 /// The resolved hierarchy facts for one node.
 ///
-/// See the [module docs](self) for how each field is derived from the DAG.
-///
-/// This type is the **single serialization path** for resolved hierarchy: every
-/// surface that publishes a node's parent/children/cluster/rank flattens this
-/// struct into its own node shape (`graph tree` and the server's `GET /graph`), so the four fields cannot drift
-/// apart. [`Default`] is the resolution of a node absent from the input: a root
-/// orphan sink.
+/// The single serialization path for node hierarchy facts; `graph tree` and
+/// server `GET /graph` flatten these fields. Missing nodes default to root orphan sinks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct NodeHierarchy<Id = IssueId> {
     /// The nearest dominating container's id, or `None` for a root node.
@@ -101,10 +53,7 @@ impl<Id> Default for NodeHierarchy<Id> {
     }
 }
 
-/// The resolved hierarchy for a whole set of nodes.
-///
-/// Every input node has an entry (roots and orphans included). Look facts up by
-/// id through the accessors; the map is keyed by node id.
+/// Every input node, including roots and orphans, has an entry keyed by id.
 #[derive(Debug, Clone)]
 pub struct HierarchyResolution<'a, T: HierarchyNode> {
     nodes: HashMap<T::Id, NodeHierarchy<T::Id>>,
@@ -121,7 +70,7 @@ impl<T: HierarchyNode> Default for HierarchyResolution<'_, T> {
 }
 
 impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
-    /// The full [`NodeHierarchy`] for `id`, if the node was in the input.
+    /// The facts for an input node, or `None` if `id` is absent.
     pub fn get(&self, id: &T::Id) -> Option<&NodeHierarchy<T::Id>> {
         self.nodes.get(id)
     }
@@ -151,24 +100,20 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
         self.nodes.get(id).map(|n| n.rank)
     }
 
-    /// Iterate over every resolved node as `(id, facts)`.
     pub fn iter(&self) -> impl Iterator<Item = (&T::Id, &NodeHierarchy<T::Id>)> {
         self.nodes.iter()
     }
 
-    /// Number of resolved nodes.
     pub fn len(&self) -> usize {
         self.nodes.len()
     }
 
-    /// Whether the resolution is empty (no input nodes).
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
-    /// The DAG-authoritative containment membership of `root`: `root` itself
-    /// plus every node reachable by descending resolved [`children`](Self::children)
-    /// edges (its whole subtree, at any depth).
+    /// The subtree rooted at `root`, including `root` itself and all resolved
+    /// descendants at any depth.
     ///
     /// This is containment membership, not the raw dependency closure: it
     /// follows the resolved parent/child relation, so a dependency that points
@@ -223,9 +168,6 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
     let by_id: HashMap<&T::Id, &T> = nodes.iter().map(|n| (n.id(), *n)).collect();
     let graph = DependencyGraph::new(nodes);
     let ranks = graph.dependency_ranks()?;
-    // Canonical edge set: the transitive reduction, computed once for the whole
-    // input and read by every step below. Reducing here makes every fact a
-    // function of the reachability relation alone.
     let edges = transitively_reduced_edges(&graph, nodes, &ranks);
     let leaf_level = config.types().map(|(_, l)| *l).max();
 
@@ -235,11 +177,7 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
             .and_then(|n| n.type_name())
             .and_then(|t| config.get_level(t))
     };
-    // The container level of `id`, i.e. `Some(level)` only when the node is a
-    // container (its level is strictly above a leaf). Returning the level and the
-    // container-ness together lets the loop below extract the level with no
-    // fallible re-lookup — the "container has a level" fact is proven by the
-    // `Some` rather than asserted with a panic.
+    // Returning a level only for containers avoids a second lookup in the loop.
     let container_level = |id: &T::Id| -> Option<u8> {
         match (level_of(id), leaf_level) {
             (Some(l), Some(max)) if l < max => Some(l),
@@ -321,7 +259,6 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
     })
 }
 
-/// Reduce the dependency edges over the supplied node set once per resolution.
 fn transitively_reduced_edges<'a, T: HierarchyNode>(
     graph: &DependencyGraph<'a, T>,
     nodes: &[&'a T],
@@ -340,18 +277,12 @@ fn transitively_reduced_edges<'a, T: HierarchyNode>(
         .collect()
 }
 
-/// Parent-candidate ordering used by [`resolve_hierarchy`].
 fn is_better_parent<Id: Ord>(a: (u8, u32, &Id), b: (u8, u32, &Id)) -> bool {
     use std::cmp::Reverse;
     (a.1 == 1, a.0, Reverse(a.1), Reverse(a.2)) > (b.1 == 1, b.0, Reverse(b.1), Reverse(b.2))
 }
 
-/// A membership label whose claim the dependency DAG does not back.
-///
-/// Produced by [`detect_membership_divergences`]. The issue carries a membership
-/// label `namespace:value`, and a container that owns that label exists, but the
-/// issue is **not** in that container's dependency closure — so the label says
-/// "member" while the authoritative DAG says "not a member".
+/// A membership label that claims DAG containment the issue does not have.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MembershipDivergence {
     /// The id of the issue carrying the unsupported membership label.
@@ -364,22 +295,14 @@ pub struct MembershipDivergence {
     pub value: String,
 }
 
-/// Report membership labels that disagree with DAG-resolved containment.
+/// Find unsupported membership claims (see [`MembershipDivergence`]).
 ///
-/// For each configured membership namespace (from
-/// [`label_associations`](crate::domain::type_taxonomy::HierarchyConfig::membership_namespaces)),
-/// the *anchor* of a label `ns:val` is the container issue whose type maps to
-/// `ns` and that carries `ns:val` (e.g. the `type:epic` issue labeled
-/// `epic:auth`). An issue that carries `ns:val` but does not sit in any such
-/// anchor's dependency closure is reported as a divergence.
+/// A label's anchor is a container whose type maps to the label namespace and
+/// which carries that label. Issues carrying the label outside every matching
+/// anchor's dependency closure are reported, sorted by `(issue_id, label)`.
 ///
-/// Only the label-claims-membership-but-DAG-disagrees direction is flagged. The
-/// reverse (a DAG descendant that does not repeat its container's label) is
-/// **not** a divergence: labels are advisory, and children normally rely on the
-/// DAG rather than re-declaring the label. A label with no anchor at all is left
-/// to the membership-reference validation, not reported here.
-///
-/// The result is sorted by `(issue_id, label)` for deterministic reporting.
+/// A DAG descendant may omit the advisory label. Labels without an anchor are
+/// left to membership-reference validation.
 pub fn detect_membership_divergences(
     issues: &[&crate::domain::Issue],
     config: &HierarchyConfig,
@@ -409,7 +332,6 @@ pub fn detect_membership_divergences(
         }
     }
 
-    // Dependency closures for anchor containers, computed on demand and cached.
     let mut closure_cache: HashMap<&IssueId, HashSet<&IssueId>> = HashMap::new();
 
     let mut divergences = Vec::new();
@@ -422,10 +344,10 @@ pub fn detect_membership_divergences(
                 continue;
             }
             let Some(anchor_ids) = anchors.get(label) else {
-                continue; // no anchor container → not a divergence here
+                continue;
             };
             if anchor_ids.contains(&&issue.id) {
-                continue; // the issue is itself the anchor
+                continue;
             }
             let contained = anchor_ids.iter().any(|anchor| {
                 closure_cache
@@ -462,8 +384,6 @@ pub fn detect_membership_divergences(
 mod tests {
     use super::*;
 
-    /// A minimal [`HierarchyNode`] double so resolution can be tested without
-    /// building full issues.
     struct TestNode {
         id: String,
         deps: Vec<String>,
@@ -624,8 +544,7 @@ mod tests {
 
     #[test]
     fn test_nearest_container_wins_over_strategic() {
-        // Both the initiative and the objective directly depend on the action; the
-        // NEAREST (deepest level) container — the initiative — is the parent.
+        // Both containers directly depend on `t`; the deeper one is its parent.
         let m = TestNode::typed("m", 1, &["e", "t"]);
         let e = TestNode::typed("e", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
@@ -700,11 +619,7 @@ mod tests {
 
     #[test]
     fn test_cross_tier_sequencing_dep_does_not_reparent_higher_tier() {
-        // A later initiative depends on an objective so its work sequences after that
-        // release ships (m2 → e_late → m1). The dependency is sequencing, not
-        // containment: the objective m1 must stay a root, keep its own child t,
-        // and never nest under the initiative. The initiative itself stays under its own
-        // objective m2.
+        // m2 → e_late → m1 is cross-tier sequencing; m1 keeps its own child.
         let m2 = TestNode::typed("m2", 1, &["e_late"]);
         let e_late = TestNode::typed("e_late", 2, &["m1"]);
         let m1 = TestNode::typed("m1", 1, &["t"]);
@@ -751,7 +666,7 @@ mod tests {
 
     #[test]
     fn test_rejected_container_still_resolves_structurally() {
-        // Use full issues to exercise state independence.
+        // Issue state must not affect structural resolution.
         let mut initiative = typed_issue("Initiative", 2);
         initiative.state = crate::domain::State::Rejected;
         let action = typed_issue("Action", 4);
@@ -842,13 +757,11 @@ mod tests {
 
 #[cfg(test)]
 mod proptests {
-    //! Property-based checks for hierarchy resolution over arbitrary DAGs.
     use super::*;
     use crate::test_harness::arbitrary_dag;
     use proptest::prelude::*;
     use std::collections::{HashMap, HashSet};
 
-    /// A minimal [`HierarchyNode`] for generated graphs.
     struct PropNode {
         id: String,
         deps: Vec<String>,

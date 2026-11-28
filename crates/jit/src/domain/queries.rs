@@ -142,7 +142,6 @@ impl IdIndex {
         self.positions.contains_key(id)
     }
 
-    /// The record of `records` with `id`.
     pub fn get<'r>(&self, records: &'r [Issue], id: &IssueId) -> Option<&'r Issue> {
         note_index_lookup();
         self.positions.get(id).map(|&position| &records[position])
@@ -238,7 +237,6 @@ struct CapturedIssues<'a> {
     labels: std::cell::OnceCell<BTreeMap<(String, String), BTreeSet<usize>>>,
 }
 
-/// `label` split as `(namespace, value)`.
 fn label_parts(label: &str) -> Option<(&str, &str)> {
     label.split_once(':')
 }
@@ -353,7 +351,6 @@ impl<'a> IssueIndex<'a> {
         self.removed.insert(id.clone());
     }
 
-    /// This index as it stands.
     pub fn view(&self) -> IssueView<'_> {
         IssueView { index: self }
     }
@@ -459,7 +456,7 @@ impl<'a> IssueView<'a> {
         self.index.get(id)
     }
 
-    /// Every issue: the capture's in its order, then the added ones.
+    /// See [`IssueIndex::issues`] for the record order.
     pub fn issues(&self) -> impl Iterator<Item = &'a Issue> + 'a {
         self.index.issues()
     }
@@ -619,7 +616,6 @@ thread_local! {
     };
 }
 
-/// `run`'s result and the repository reads it made on this thread.
 #[cfg(test)]
 pub(crate) fn count_repository_reads<T>(run: impl FnOnce() -> T) -> (T, RepositoryReads) {
     let before = REPOSITORY_READS.with(std::cell::Cell::get);
@@ -674,7 +670,6 @@ pub fn derive_readiness_corrections(
     derive_indexed_readiness_corrections(before, IssueIndex::new(after).view(), scope)
 }
 
-/// [`derive_readiness_corrections`] over an indexed `after`.
 pub fn derive_indexed_readiness_corrections(
     before: &[Issue],
     after: IssueView<'_>,
@@ -800,7 +795,6 @@ pub fn query_blocked(issues: &[Issue]) -> Vec<(Issue, Vec<BlockingReason>)> {
         .iter()
         .filter(|issue| issue.is_blocked(&resolved))
         .map(|issue| {
-            // Unmet dependencies, by the one predicate every surface shares.
             let dep_reasons = unmet_dependencies(issue, &resolved).into_iter().map(|dep| {
                 BlockingReason::Dependency {
                     id: dep.id.clone(),
@@ -809,7 +803,6 @@ pub fn query_blocked(issues: &[Issue]) -> Vec<(Issue, Vec<BlockingReason>)> {
                 }
             });
 
-            // Required gates that have not passed (absent status reads as Pending).
             let gate_reasons = issue.gates_required.iter().filter_map(|gate_key| {
                 let gate_state = issue.gates_status.get(gate_key);
                 let is_passed = gate_state
@@ -886,7 +879,6 @@ pub fn query_by_labels(issues: &[Issue], patterns: &[String]) -> Vec<Issue> {
 /// Query strategic issues (those with strategic type labels).
 ///
 /// Strategic types are defined in configuration (e.g., milestone, epic).
-/// This function takes the list of strategic type names as a parameter.
 pub fn query_strategic(issues: &[Issue], strategic_types: &[String]) -> Vec<Issue> {
     use crate::labels;
 
@@ -929,36 +921,14 @@ pub fn count_by_state(issues: &[Issue]) -> Vec<(State, usize)> {
         .collect()
 }
 
-/// Compute the bracket-scope membership for `jit validate --scope <container>`:
-/// the container's transitive dependency closure, **including** any breakdown
-/// boundary node `B` reached, but **bounded** so the walk does not descend
-/// through `B` into its dependencies (`P` / upstream). The container id itself is
-/// always a member.
+/// Compute membership for `jit validate --scope`: the container and its dependency
+/// closure, including a reached breakdown node but not that node's dependencies.
+/// A missing container yields its id; `None` for `breakdown_type` means no boundary.
 ///
-/// The breakdown boundary type is supplied by the caller, not baked in: `B` is
-/// the node carrying `type:<breakdown_type>`, where `breakdown_type` is the
-/// caller's configured breakdown-node type (e.g. `"breakdown"`, or any custom
-/// name) — derived by the caller from the applicable graph template's breakdown
-/// node. The label string is built at runtime from that name, so the engine stays
-/// domain-agnostic.
-///
-/// When `breakdown_type` is `None` — i.e. no applicable graph template, so the
-/// container is not bracketed — there is no breakdown boundary: the walk is the
-/// full transitive dependency closure of the container, with no halt.
-///
-/// This is a pure graph walk over dependency edges (no I/O), resolving each id
-/// through `resolve`: a walk from the
-/// container that adds each dependency it reaches and continues descending,
-/// except that (when a boundary type is configured) it never enqueues the
-/// dependencies OF a boundary node — so `B` is collected as the boundary but
-/// everything strictly upstream of it is excluded. The container is matched by
-/// its full id (the caller resolves partial ids before calling). A missing
-/// container yields just that id.
-///
-/// Membership here decides whose `when` rules are evaluated (D14); it is
-/// independent of `child-type-exclude`, which governs only the coverage rule's
-/// candidate traversal.
-///
+/// The caller supplies the configured breakdown type from the applicable graph
+/// template, keeping the generated label domain-agnostic (@/inv/domain-agnostic).
+/// This scope selects issues for `when` rules (D14); coverage's `child-type-exclude`
+/// controls only candidate traversal.
 pub fn bracket_scope_ids<'a>(
     container_id: &IssueId,
     resolve: impl Fn(&IssueId) -> Option<&'a Issue>,
@@ -999,7 +969,6 @@ mod tests {
     use crate::domain::identity::IssueId;
     use crate::test_utils::issue_id;
 
-    /// [`bracket_scope_ids`] of `container` over `issues`.
     fn scope_of(
         container: &IssueId,
         issues: &[Issue],

@@ -8,11 +8,8 @@ wire_vocabulary! {
     /// An absent key resolves to Strictness::DEFAULT.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     pub enum Strictness {
-        /// Any violation (warning or error, enforced or not) blocks.
         Strict = "strict",
-        /// Only an enforced error blocks (identical to no modulation).
         Loose = "loose",
-        /// Nothing blocks; every violation is advisory.
         Permissive = "permissive",
     }
 }
@@ -40,9 +37,6 @@ impl Strictness {
     /// - [`Strictness::Permissive`] never blocks.
     pub fn blocks(self, enforce: bool, severity: Severity) -> bool {
         match self {
-            // An `Off` rule is filtered out before evaluation, so any finding
-            // that reaches here has another severity; guard on `!= Off` anyway
-            // so the predicate is total and self-explanatory.
             Strictness::Strict => severity != Severity::Off,
             Strictness::Loose => enforce && severity == Severity::Error,
             Strictness::Permissive => false,
