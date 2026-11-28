@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [reference.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-reference/crates/jit/src/storage/reference.rs). `git diff --check` passed, and every non-comment byte matched both `HEAD` and `c99fc88ee`. All original evidence citations are present. The file has no protected clap or JsonSchema rustdoc and no doctests.
+Audited reference.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-reference/crates/jit/src/storage/reference.rs`). `git diff --check` passed, and every non-comment byte matched both `HEAD` and `c99fc88ee`. All original evidence citations are present. The file has no protected clap or JsonSchema rustdoc and no doctests.
 
 The line column shows the pre-audit line, followed by its final line if it moved. An arrow alone marks a restoration. Source paths are relative to `crates/jit/src`, except `scripts/` paths, which are repository-relative.
 

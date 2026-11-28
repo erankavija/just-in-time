@@ -6,12 +6,12 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-[Full audit table for all 629 comment lines](/tmp/jit-cd65f98a-audit-4573_uc8/validation-graph-audit.md#part-a).
+Full audit table for all 629 comment lines (`/tmp/jit-cd65f98a-audit-4573_uc8/validation-graph-audit.md#part-a`).
 
 | Original line | Decision | Home |
 |---:|---|---|
-| 227 | Delete the duplicate dependency-shape doctest | [`test_dependency_shape_violated`](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-validation-graph/crates/jit/src/validation/graph.rs:1832) |
-| 425 | Keep the binding label-uniqueness contract verbatim | [Collision semantics](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-validation-graph/crates/jit/src/validation/graph.rs:284) |
+| 227 | Delete the duplicate dependency-shape doctest | `test_dependency_shape_violated` (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-validation-graph/crates/jit/src/validation/graph.rs:1832`) |
+| 425 | Keep the binding label-uniqueness contract verbatim | Collision semantics (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-validation-graph/crates/jit/src/validation/graph.rs:284`) |
 
 ## Part B
 
@@ -19,7 +19,7 @@ Empty. The intake diff against `c99fc88ee` had no deletions.
 
 ## Edits
 
-[Line-by-line edit log](/tmp/jit-cd65f98a-audit-4573_uc8/validation-graph-audit.md#edits).
+Line-by-line edit log (`/tmp/jit-cd65f98a-audit-4573_uc8/validation-graph-audit.md#edits`).
 
 `kept: 126, deleted: 503, restored: 0`. Of the kept lines, 12 had sentence text removed.
 

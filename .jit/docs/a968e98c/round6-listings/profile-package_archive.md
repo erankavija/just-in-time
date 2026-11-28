@@ -4,7 +4,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Exhaustive audit (Part A: every comment; Part B: every deletion since the start commit, check e)
 
-Edited only [package_archive.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-profile-package-archive/crates/jit/src/profile/package_archive.rs). The module overview is one line, and the decoder again documents that it rejects unknown metadata fields. The non-comment lines match the dispatch revision byte for byte. The start-commit code tokens match after accounting for inherited trailing-comma formatting, the evidence citation is intact, and `git diff --check` passed. Build and test validation remains with the lead.
+Edited only package_archive.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-profile-package-archive/crates/jit/src/profile/package_archive.rs`). The module overview is one line, and the decoder again documents that it rejects unknown metadata fields. The non-comment lines match the dispatch revision byte for byte. The start-commit code tokens match after accounting for inherited trailing-comma formatting, the evidence citation is intact, and `git diff --check` passed. Build and test validation remains with the lead.
 
 ## Part A
 

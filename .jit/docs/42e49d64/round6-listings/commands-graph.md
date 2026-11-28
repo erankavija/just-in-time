@@ -281,7 +281,7 @@ Old line numbers refer to `c99fc88ee`. The diff contains 52 removed comment rows
 
 ## Edits
 
-Only [graph.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-graph/crates/jit/src/commands/graph.rs) changed. `git diff --check` passed. Byte comparison verified the code, whitespace outside comments, six schema-derived items and their docs, four doctests, and `jit:45a140ae`. Build, test, and runtime schema checks remain with the lead.
+Only graph.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-graph/crates/jit/src/commands/graph.rs`) changed. `git diff --check` passed. Byte comparison verified the code, whitespace outside comments, six schema-derived items and their docs, four doctests, and `jit:45a140ae`. Build, test, and runtime schema checks remain with the lead.
 
 ```text
 deleted L65

@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [output.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-output/crates/jit/src/output.rs). `git diff --check` passed. All non-comment lines match the dispatched revision byte-for-byte. All 18 protected derive blocks and both evidence references match the start commit. Build, test, and `jit --schema` execution remain with the lead.
+Audited output.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-output/crates/jit/src/output.rs`). `git diff --check` passed. All non-comment lines match the dispatched revision byte-for-byte. All 18 protected derive blocks and both evidence references match the start commit. Build, test, and `jit --schema` execution remain with the lead.
 
 Part A uses dispatch line numbers. `+` marks a restoration at its final line number. A `keep` row can include a sentence deletion, recorded in Parts B and Edits. Snippets omit leading indentation. All `home` paths are relative to `crates/jit/src` and use final line numbers.
 

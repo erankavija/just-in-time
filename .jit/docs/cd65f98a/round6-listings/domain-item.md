@@ -6,15 +6,15 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ### Part A
 
-[Full audit table, 801 rows](/tmp/cd65f98a-item-audit-pw5qm14x.md:5). The module overview is one line, the `AddressScope` rollout notes are gone, and the protected `AddressableItem` rustdoc is byte-identical to `c99fc88ee`.
+Full audit table, 801 rows (`/tmp/cd65f98a-item-audit-pw5qm14x.md:5`). The module overview is one line, the `AddressScope` rollout notes are gone, and the protected `AddressableItem` rustdoc is byte-identical to `c99fc88ee`.
 
 ### Part B
 
-[Full deletion table, 611 rows](/tmp/cd65f98a-item-audit-pw5qm14x.md:811). The two removed doctests are covered by `test_index_project_sources_pools_registry_and_markdown` and `test_load_toml_scope_items_maps_fields_and_links`.
+Full deletion table, 611 rows (`/tmp/cd65f98a-item-audit-pw5qm14x.md:811`). The two removed doctests are covered by `test_index_project_sources_pools_registry_and_markdown` and `test_load_toml_scope_items_maps_fields_and_links`.
 
 ### Edits
 
-[Complete edit list](/tmp/cd65f98a-item-audit-pw5qm14x.md:1429). Only `crates/jit/src/domain/item.rs` changed. All non-comment lines are byte-identical, and `git diff --check` passed.
+Complete edit list (`/tmp/cd65f98a-item-audit-pw5qm14x.md:1429`). Only `crates/jit/src/domain/item.rs` changed. All non-comment lines are byte-identical, and `git diff --check` passed.
 
 kept: 200 (including 13 sentence-only edits), deleted: 598, restored: 0.
 

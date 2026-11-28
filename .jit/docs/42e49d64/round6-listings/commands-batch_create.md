@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-The line numbers in this table refer to [batch_create.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-batch-create/crates/jit/src/commands/batch_create.rs) at the start of the audit. Home references use current line numbers. I verified that the code bytes and both `JsonSchema` declarations match `c99fc88ee`. `git diff --check` passed. Builds and tests were deferred to the lead.
+The line numbers in this table refer to batch_create.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-batch-create/crates/jit/src/commands/batch_create.rs`) at the start of the audit. Home references use current line numbers. I verified that the code bytes and both `JsonSchema` declarations match `c99fc88ee`. `git diff --check` passed. Builds and tests were deferred to the lead.
 
 | line | text (first 80 chars) | decision | category or delete reason | home |
 |---:|---|---|---|---|
@@ -155,7 +155,7 @@ The line numbers in this table refer to [batch_create.rs](/home/vkaskivuo/Projec
 
 ## Part B
 
-Old line numbers are from `c99fc88ee`. `history` includes obsolete claims. The creation example at old L277 is covered by `test_batch_create_valid_creates_issues_and_edges`, which exercises creation, symbolic-ID lookup and the stored dependency. The JSON-file invocation is covered by the CLI test of the same name. [Command test](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-batch-create/crates/jit/src/commands/batch_create.rs:857) · [CLI test](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-batch-create/crates/jit/tests/cli_issue/batch_create_tests.rs:38)
+Old line numbers are from `c99fc88ee`. `history` includes obsolete claims. The creation example at old L277 is covered by `test_batch_create_valid_creates_issues_and_edges`, which exercises creation, symbolic-ID lookup and the stored dependency. The JSON-file invocation is covered by the CLI test of the same name. Command test (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-batch-create/crates/jit/src/commands/batch_create.rs:857`) · CLI test (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-batch-create/crates/jit/tests/cli_issue/batch_create_tests.rs:38`)
 
 | old line | text (first 80 chars) | verdict |
 |---:|---|---|

@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-I audited [memory.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-memory/crates/jit/src/storage/memory.rs) before editing it. The `line` column uses those pre-edit numbers. Homes in `memory.rs` use final line numbers. Bare filenames resolve under `crates/jit/src/storage/`, directory-prefixed source paths resolve under `crates/jit/src/`, and `Cargo.toml` refers to `crates/jit/Cargo.toml`.
+I audited memory.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-memory/crates/jit/src/storage/memory.rs`) before editing it. The `line` column uses those pre-edit numbers. Homes in `memory.rs` use final line numbers. Bare filenames resolve under `crates/jit/src/storage/`, directory-prefixed source paths resolve under `crates/jit/src/`, and `Cargo.toml` refers to `crates/jit/Cargo.toml`.
 
 No protected derives, doctests, or string-literal matches appeared in the file. The comment-only diff passed `git diff --check`. Code, attributes, and non-comment whitespace are byte-identical to HEAD and `c99fc88ee`. Both original evidence citations remain. Build and test validation is with the lead.
 

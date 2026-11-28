@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [gate_check.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-gate-check/crates/jit/src/commands/gate_check.rs). Part A uses the pre-edit line numbers. Homes use final line numbers under `crates/jit/src`, with `gate_check.rs` relative to `commands/`. Five rows marked `keep` had sentence text removed, as recorded in the edit log.
+Audited gate_check.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-gate-check/crates/jit/src/commands/gate_check.rs`). Part A uses the pre-edit line numbers. Homes use final line numbers under `crates/jit/src`, with `gate_check.rs` relative to `commands/`. Five rows marked `keep` had sentence text removed, as recorded in the edit log.
 
 The non-comment bytes match `c99fc88ee`, both JIT evidence IDs remain, and `git diff --check` passed. Builds and tests were deferred to the lead as requested.
 

@@ -4,9 +4,9 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Exhaustive audit (Part A: every comment; Part B: every deletion since the start commit, check e)
 
-Edited only [crates/jit/src/errors.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-errors/crates/jit/src/errors.rs). `git diff --check` passed, all non-comment lines match the dispatch version byte for byte, and every distinct evidence pointer from `9aee8fecb` remains. The file has no protected derives, doctests, or string literals matched by the comment scan.
+Edited only crates/jit/src/errors.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-errors/crates/jit/src/errors.rs`). `git diff --check` passed, all non-comment lines match the dispatch version byte for byte, and every distinct evidence pointer from `9aee8fecb` remains. The file has no protected derives, doctests, or string literals matched by the comment scan.
 
-One wording issue remains in the [dependency-batch comment](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-errors/crates/jit/src/errors.rs:406). It attributes ambiguous-ID resolution to `add_dependencies`, while `add_requested_dependencies` performs that step. I retained the original passage because the sentence carrying `jit:c8518f2a` refers back to the two checks named there.
+One wording issue remains in the dependency-batch comment (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-errors/crates/jit/src/errors.rs:406`). It attributes ambiguous-ID resolution to `add_dependencies`, while `add_requested_dependencies` performs that step. I retained the original passage because the sentence carrying `jit:c8518f2a` refers back to the two checks named there.
 
 ### Part A
 

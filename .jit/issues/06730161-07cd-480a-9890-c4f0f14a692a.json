@@ -1,0 +1,29 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T18:54:27.613437969Z",
+  "dependencies": [
+    "e970e554-5441-4c2c-9ed6-725f75c1c001"
+  ],
+  "description": "Converge the remaining CLI integration tests onto the shared failed-command envelope reader and stdout-JSON parser in `crates/jit/src/test_cli.rs`, and remove the local JSON parsers they duplicate.\n\n## Background\n\n`@/inv/shared-test-contracts` and `@/inv/convention-convergence` call for one shared reader of a failed `--json` command's error envelope. `crates/jit/src/test_cli.rs` carries that reader: a parser of an already-run command's stdout JSON and a failure-envelope accessor built on it. Outside `tests/cli_issue/` and `tests/cli_gate/`, CLI tests still parse stdout and read `[\"error\"][\"code\"]` by hand: 22 files, 43 reads. Samples: `tests/cli_item_validate/validation_lease_tests.rs:226`, `tests/cli_item_validate/validate_cli_rule_tests.rs:165`, `tests/cli_repo_workflow/claim_integration_tests.rs`.\n\nTwo test files keep private parsers of a command's stdout JSON that duplicate the shared parser: `json` (`tests/cli_repo_workflow/profile_cli_tests.rs:149`, also called from `profile_dirty_target_tests.rs` and `profile_no_git_lifecycle_tests.rs`) and `parse_json` (`tests/cli_repo_workflow/profile_acceptance_tests.rs:58`). `tests/fast_issue/short_hash_tests.rs:269` runs a raw `git commit` with the same configuration isolation that `JitCli::commit` provides.\n\n`tests/cli_repo_workflow/profile_dirty_target_tests.rs` also builds two repositories by running git and then `jit init` by hand (lines 35 and 162). It converges onto the shared `JitCli` constructor for a git checkout initialised by `jit init`. Measured at commit `3306a8b9e`.\n\n## Success Criteria\n\n- [hard] REQ-01: Run at the repository root, `git grep -c -F '[\"error\"][\"code\"]' -- crates/jit/tests ':!crates/jit/tests/cli_issue' ':!crates/jit/tests/cli_gate' ':!crates/jit/tests/cli_item_validate/derived_state_repair_tests.rs'` reports no match (43 at the start).\n- [hard] REQ-02: `profile_cli_tests.rs`'s `json` and `profile_acceptance_tests.rs`'s `parse_json` no longer exist; their callers use the shared parser or the failure-envelope accessor.\n- [hard] REQ-03: `tests/fast_issue/short_hash_tests.rs` runs no `git` process of its own (`git grep -c -F 'Command::new(\"git\")' -- crates/jit/tests/fast_issue/short_hash_tests.rs` reports no match); its commit goes through `JitCli::commit`.\n- [hard] REQ-04: `profile_dirty_target_tests.rs` builds its git-backed repositories with the shared `JitCli` constructor for a git checkout initialised by `jit init`, and calls no `.init_git()` followed by `jit init` of its own.\n- [hard] REQ-05: Every test function name present in the changed test files at the start commit is still present at the final commit, and each of those tests passes in the default parallel run and when run alone by its exact name.\n- [hard] REQ-06: The change touches only the files named in Notes; no production code changes.\n- [hard] REQ-07: The workspace builds, lints and tests clean, and the build-footprint budgets of `@/inv/bounded-rust-build-footprint` hold.\n\n## Notes\n\nFile boundary, under `crates/jit/tests/`: `cli_item_validate/project_render_cli_tests.rs`, `cli_item_validate/validate_cli_rule_tests.rs`, `cli_item_validate/validation_lease_tests.rs`, `cli_query_graph/dep_add_redundancy_cli_tests.rs`, `cli_query_graph/label_filter_repeatable_query_tests.rs`, `cli_query_graph/label_query_json_tests.rs`, `cli_query_graph/query_json_tests.rs`, `cli_query_graph/scope_validation_tests.rs`, `cli_repo_workflow/claim_integration_tests.rs`, `cli_repo_workflow/config_get_tests.rs`, `cli_repo_workflow/external_data_root_tests.rs`, `cli_repo_workflow/first_guess_residuals_test.rs`, `cli_repo_workflow/git_unavailable_tests.rs`, `cli_repo_workflow/lock_contention_tests.rs`, `cli_repo_workflow/profile_acceptance_tests.rs`, `cli_repo_workflow/profile_cli_tests.rs`, `cli_repo_workflow/profile_concurrency_tests.rs`, `cli_repo_workflow/profile_dirty_target_tests.rs`, `cli_repo_workflow/profile_no_git_lifecycle_tests.rs`, `cli_repo_workflow/project_config_tests.rs`, `cli_repo_workflow/repo_discovery_tests.rs`, `cli_repo_workflow/worktree_cli_tests.rs`, `cli_repo_workflow/worktree_exec_tests.rs`, `fast_issue/short_hash_tests.rs`.\n\nOut of scope: `crates/jit/src/output/emit.rs` and `crates/jit/src/dispatch/test_group.rs` read `[\"error\"][\"code\"]` in in-process unit tests that own the envelope's rendering; no CLI process runs there. `tests/cli_item_validate/derived_state_repair_tests.rs` belongs to the repository-setup consolidation.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T18:54:27.613437969Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "06730161-07cd-480a-9890-c4f0f14a692a",
+  "labels": [
+    "milestone:v1.0",
+    "component:testing",
+    "enforces:@/invariant/shared-test-contracts",
+    "enforces:@/invariant/convention-convergence",
+    "per:@/charter/D-18",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Converge the remaining CLI tests onto the shared envelope reader and remove local JSON parsers",
+  "updated_at": "2026-11-28T18:54:40.850628263Z"
+}

@@ -4,7 +4,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Exhaustive audit (Part A: every comment; Part B: every deletion since the start commit, check e)
 
-Audited [profile.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-profile/crates/jit/src/commands/profile.rs). The archive-routing explanation flagged by the issue is documented at `profile.rs:329`. The diff preserves every non-comment byte from the dispatched branch and every evidence pointer from `c99fc88ee`. No build or tests were run per dispatch.
+Audited profile.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-profile/crates/jit/src/commands/profile.rs`). The archive-routing explanation flagged by the issue is documented at `profile.rs:329`. The diff preserves every non-comment byte from the dispatched branch and every evidence pointer from `c99fc88ee`. No build or tests were run per dispatch.
 
 ## Part A
 

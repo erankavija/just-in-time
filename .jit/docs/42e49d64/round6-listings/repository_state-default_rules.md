@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [default_rules.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-repository-state-default-rules/crates/jit/src/repository_state/default_rules.rs). The diff changes only comments in that file. The code and its whitespace match the dispatched version byte for byte. The address citation remains, and the only derive is `Debug, Clone, Default, PartialEq`. No build or test was run, and no changes were staged or committed.
+Audited default_rules.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-repository-state-default-rules/crates/jit/src/repository_state/default_rules.rs`). The diff changes only comments in that file. The code and its whitespace match the dispatched version byte for byte. The address citation remains, and the only derive is `Debug, Clone, Default, PartialEq`. No build or test was run, and no changes were staged or committed.
 
 Part A uses the line numbers at dispatch. Part B uses the line numbers at `c99fc88ee`. Homes use final line numbers, with paths relative to `crates/jit/src` and `default_rules.rs` referring to the audited file. Excerpts omit indentation.
 

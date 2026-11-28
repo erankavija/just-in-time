@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [item.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-item/crates/jit/src/commands/item.rs). Part A uses pre-edit worktree line numbers. Homes use final line numbers. I treated address patterns and fixture IDs as examples and verified that every JIT short-ID citation from `c99fc88ee` remains.
+Audited item.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-item/crates/jit/src/commands/item.rs`). Part A uses pre-edit worktree line numbers. Homes use final line numbers. I treated address patterns and fixture IDs as examples and verified that every JIT short-ID citation from `c99fc88ee` remains.
 
 | line | text (first 80 chars) | decision | category or delete reason | home |
 |---:|---|---|---|---|

@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-The line numbers refer to [claim.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-claim/crates/jit/src/commands/claim.rs) before this audit. Homes use final line numbers. The audit preserved all non-comment lines and the documentation on all five `JsonSchema` types byte for byte. Both distinct `@/` evidence addresses remain. `git diff --check` passed. Build and test execution remains with the lead.
+The line numbers refer to claim.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-claim/crates/jit/src/commands/claim.rs`) before this audit. Homes use final line numbers. The audit preserved all non-comment lines and the documentation on all five `JsonSchema` types byte for byte. Both distinct `@/` evidence addresses remain. `git diff --check` passed. Build and test execution remains with the lead.
 
 | line | text (first 80 chars) | decision | category or delete reason | home |
 |---:|---|---|---|---|

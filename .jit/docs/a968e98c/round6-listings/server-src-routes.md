@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-I audited [routes.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-routes/crates/server/src/routes.rs). Part A uses the worktree’s line numbers at entry. Homes use final line numbers. `Partial` marks a retained line with a sentence deletion. The original missing-query and missing-path comments were already absent at entry.
+I audited routes.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-routes/crates/server/src/routes.rs`). Part A uses the worktree’s line numbers at entry. Homes use final line numbers. `Partial` marks a retained line with a sentence deletion. The original missing-query and missing-path comments were already absent at entry.
 
 There are no protected clap or `JsonSchema` derives in this file. The issue citation is intact. The code comparison and `git diff --check` passed. Builds and tests remain for the lead. The patch is uncommitted and unstaged.
 

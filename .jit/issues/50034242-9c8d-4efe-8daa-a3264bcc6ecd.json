@@ -1,0 +1,27 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T18:54:27.385824235Z",
+  "dependencies": [],
+  "description": "Converge the command tests that declare gates by hand onto the gate fixtures in `crates/jit/src/test_harness.rs`, so one mechanism writes a test's gate registry.\n\n## Background\n\n`@/inv/shared-test-contracts` puts repeated setup behind shared fixtures. `@/inv/convention-convergence` makes a private copy of a shared mechanism a defect, and `@/charter/D-18` directs the fix toward converging on existing mechanism. The test harness already owns gate declaration:\n\n- `test_harness::declare_gate(executor, key, title, mode, checker)` declares a postcheck gate at priority 100;\n- `test_harness::edit_gate(executor, key, edit)` changes one declared gate in place (stage, priority, description, prompt);\n- `test_harness::edit_gate_registry(executor, edit)` captures the executor's registry, applies an edit, and reseeds it.\n\nIn the unit tests of four files, 39 sites instead copy `edit_gate_registry`'s sequence by hand: `executor.captured_declarations().unwrap().gates().clone()`, then `registry.gates.insert(key, GateDefinition { .. })` with a full struct literal, then a reseed. The sites by file: `commands/gate_check.rs` 31, `commands/gate.rs` 5, `commands/issue.rs` 2, `dispatch/gate.rs` 1. Samples: `commands/gate_check.rs:2367`, `commands/gate_check.rs:6096`, `commands/gate.rs:466`, `commands/issue.rs:1301`, `dispatch/gate.rs:287`. The same four files hold 35 `GateDefinition` struct literals, and three private builders that duplicate the fixture: `make_manual_gate` (`commands/gate_check.rs:4501`), `make_auto_gate` (`commands/gate_check.rs:7365`) and `define_manual_gate` (`commands/gate.rs:539`). Counts and line numbers are measured at commit `3306a8b9e`.\n\n## Success Criteria\n\n- [hard] REQ-01: Run at the repository root, `git grep -c -F 'captured_declarations().unwrap().gates().clone()' -- 'crates/*.rs'` reports no match (39 at the start).\n- [hard] REQ-02: Run at the repository root, `git grep -n -E '(^|[^>]\\s)(crate::declarations::)?GateDefinition \\{' -- crates/jit/src/commands/gate_check.rs crates/jit/src/commands/gate.rs crates/jit/src/commands/issue.rs crates/jit/src/dispatch/gate.rs | grep -v -E '\\-> (crate::declarations::)?GateDefinition'` lists exactly one line, the pre-executor seed in `commands/issue.rs` named in Notes (35 at the start).\n- [hard] REQ-03: `make_manual_gate`, `make_auto_gate` and `define_manual_gate` no longer exist in `crates/jit/src/commands/`; their callers declare gates through the test-harness fixtures.\n- [hard] REQ-04: Every test function name present in the four files at the start commit is still present at the final commit, and each of those tests passes in the default parallel run and when run alone by its exact name.\n- [hard] REQ-05: The change touches only the four files named in Notes and, if a fixture needs a parameter it lacks, `crates/jit/src/test_harness.rs`; no production code changes.\n- [hard] REQ-06: The workspace builds, lints and tests clean, and the build-footprint budgets of `@/inv/bounded-rust-build-footprint` hold.\n\n## Notes\n\nFile boundary: `crates/jit/src/commands/gate_check.rs`, `crates/jit/src/commands/gate.rs`, `crates/jit/src/commands/issue.rs`, `crates/jit/src/dispatch/gate.rs` (their test modules only), and `crates/jit/src/test_harness.rs` for a fixture parameter. A new fixture is out of scope: the three listed above express every postcheck/precheck, priority and checker variant these sites use.\n\nOut of scope, with the reason. These `GateDefinition` literals in test code stay. Most need no executor-bound fixture, because they seed storage before an executor exists or test the type as a value:\n- `commands/issue.rs:1629`: seeds a `GateRegistry::default()` into storage before the executor exists. This is the one REQ-02 line.\n- `commands/bulk_update.rs` (2), `commands/mod.rs` (3), `commands/validate.rs:2581`, `commands/event_tail_tests.rs:48`: pre-executor storage seeds.\n- `commands/validate.rs:3083`: already declares through `test_harness::edit_gate_registry`, outside this file boundary.\n- `declarations/gates.rs:536`, `repository_state/rules_gates_projection.rs:244`, `validation/repository.rs:1531`: pure serialization, projection and validation tests over values.\n- `commands/test_helpers/gate_reuse.rs:77`: a shared test helper declaring gate inputs.\n- `tests/fast_rules/project_render_harness_tests.rs:45`: an integration test that builds a registry value.\n- `test_harness.rs` (3): the fixtures themselves.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T18:54:27.385824235Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "50034242-9c8d-4efe-8daa-a3264bcc6ecd",
+  "labels": [
+    "milestone:v1.0",
+    "component:testing",
+    "enforces:@/invariant/shared-test-contracts",
+    "enforces:@/invariant/convention-convergence",
+    "per:@/charter/D-18",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Converge hand-copied gate declarations in command tests onto the test-harness gate fixtures",
+  "updated_at": "2026-11-28T18:54:27.385824235Z"
+}

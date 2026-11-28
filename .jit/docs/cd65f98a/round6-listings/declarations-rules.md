@@ -6,15 +6,15 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-[Full audit table, 590 rows](/tmp/cd65f98a-rules-comment-audit.md:3). The uniqueness and label-reference contracts remain in `validation/graph.rs` at lines 425 and 790. `rules.rs` retains the required `scope = "all"` declaration and its TOML example.
+Full audit table, 590 rows (`/tmp/cd65f98a-rules-comment-audit.md:3`). The uniqueness and label-reference contracts remain in `validation/graph.rs` at lines 425 and 790. `rules.rs` retains the required `scope = "all"` declaration and its TOML example.
 
 ## Part B
 
-[Empty at intake](/tmp/cd65f98a-rules-comment-audit.md:600). The file matched `c99fc88ee` byte for byte before editing.
+Empty at intake (`/tmp/cd65f98a-rules-comment-audit.md:600`). The file matched `c99fc88ee` byte for byte before editing.
 
 ## Edits
 
-[Complete edit log](/tmp/cd65f98a-rules-comment-audit.md:607). `git diff --check` passed. The non-comment bytes and protected rustdoc match the start commit. The change is uncommitted and limited to `crates/jit/src/declarations/rules.rs`. No build or tests ran.
+Complete edit log (`/tmp/cd65f98a-rules-comment-audit.md:607`). `git diff --check` passed. The non-comment bytes and protected rustdoc match the start commit. The change is uncommitted and limited to `crates/jit/src/declarations/rules.rs`. No build or tests ran.
 
 `kept: 143, deleted: 447, restored: 0`  
 The kept count includes 13 lines with sentence text removed.

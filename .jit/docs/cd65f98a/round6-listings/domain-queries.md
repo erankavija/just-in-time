@@ -4,7 +4,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Exhaustive audit (Part A: every comment; Part B: every deletion since the start commit, check e)
 
-Audited [queries.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-domain-queries/crates/jit/src/domain/queries.rs). The worktree diff changes only comments. All baseline evidence references remain, and neither revision has a protected derive in this file. `git diff --check` passed. Builds and tests were left to the lead as requested.
+Audited queries.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-domain-queries/crates/jit/src/domain/queries.rs`). The worktree diff changes only comments. All baseline evidence references remain, and neither revision has a protected derive in this file. `git diff --check` passed. Builds and tests were left to the lead as requested.
 
 ## Part A
 

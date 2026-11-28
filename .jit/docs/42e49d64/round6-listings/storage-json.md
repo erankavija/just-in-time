@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Only [crates/jit/src/storage/json.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-json/crates/jit/src/storage/json.rs) changed. `git diff --check` passed. A byte comparison with `c99fc88ee` and the incoming worktree confirmed that code and attributes are identical after stripping comments. Both original evidence pointers are intact. The file has no protected derives or doctests.
+Only crates/jit/src/storage/json.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-json/crates/jit/src/storage/json.rs`) changed. `git diff --check` passed. A byte comparison with `c99fc88ee` and the incoming worktree confirmed that code and attributes are identical after stripping comments. Both original evidence pointers are intact. The file has no protected derives or doctests.
 
 Unprefixed line numbers refer to the edited file. `pre` identifies a line removed from the incoming worktree. Home paths are relative to `crates/jit/src/`. Text excerpts omit indentation.
 

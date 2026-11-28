@@ -1,0 +1,30 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T18:54:27.728292002Z",
+  "dependencies": [
+    "4f7ca708-7107-4328-b24f-4f4321634bb5",
+    "aba05691-5734-4d8b-87cb-d7d84fc36800"
+  ],
+  "description": "Converge the tests that compose a git checkout and `jit init` by hand onto one `JitCli` constructor, and the source unit tests that pair a temporary directory with git onto the fixture that owns both.\n\n## Background\n\n`@/inv/shared-test-contracts` puts repeated setup behind shared fixtures. `@/charter/D-18` adds a fixture only where none exists. `JitCli` in `crates/jit/src/test_cli.rs` offers `uninitialised()` (an empty temporary directory) and `initialised()` (a temporary directory after `jit init`, without git). Neither yields a git checkout initialised by `jit init`, so tests compose one by hand: `JitCli::uninitialised()`, then git through `.init_git()` or `GitRepository::init(cli.root())`, sometimes a commit, then `run([\"init\"])`. Outside `tests/cli_repo_workflow/init_tests.rs`, where `jit init` is the behavior under test, 14 sites do this. They are in `tests/cli_issue/recover_command_tests.rs` (5), `tests/cli_issue/list_envelope_tests.rs:275`, `tests/cli_item_validate/derived_state_repair_tests.rs:220`, `tests/cli_query_graph/directory_reference_validate_tests.rs` (2), `tests/cli_repo_workflow/git_process_budget_tests.rs` (3), `tests/cli_repo_workflow/history_isolation_tests.rs:17` and `tests/cli_repo_workflow/lease_enforcement_tests.rs:166`. `JitCli::linked_checkouts` composes the same sequence for its primary checkout.\n\nIn source unit tests, 7 sites pair a `TempDir` with `test_cli::init_git_repository`: `storage/repository_state_store_tests.rs` (5), `commands/mod.rs:4619` and `profile/repository_package.rs:618`. `JitCli` is the shared fixture that owns a temporary directory together with its git initialisation (`uninitialised()` with `init_git()`). After the git-fixture convergence it initialises git through the canonical `test_cli::init_git_repository`.\n\n`recover_command_tests.rs` and `derived_state_repair_tests.rs` also read failed commands' error envelopes by hand (4 reads), and `derived_state_repair_tests.rs:9` keeps a private stdout-JSON parser `json`. `crates/jit/src/test_cli.rs` provides a shared stdout-JSON parser and failure-envelope accessor for both. Measured at commit `3306a8b9e`.\n\n## Success Criteria\n\n- [hard] REQ-01: `JitCli` gains one constructor, beside `initialised()` and `uninitialised()`, that answers a git checkout initialised by `jit init`; its rustdoc names `initialised()` and `uninitialised()` as the mechanisms it could not use.\n- [hard] REQ-02: Run at the repository root, `git grep -n -A4 -E '\\.init_git\\(\\)|GitRepository::init\\([a-z_]+\\.root\\(\\)\\)' -- 'crates/jit/tests' ':!crates/jit/tests/cli_repo_workflow/init_tests.rs' ':!crates/jit/tests/cli_repo_workflow/profile_dirty_target_tests.rs' | grep -c -F 'run([\"init\"])'` reports 0 (14 at the start).\n- [hard] REQ-03: Run at the repository root, `git grep -n -A3 -E 'TempDir::new\\(\\)|tempdir\\(\\)' -- 'crates/jit/src' ':!crates/jit/src/test_cli.rs' | grep -c init_git_repository` reports 0 (7 at the start).\n- [hard] REQ-04: Run at the repository root, `git grep -c -F '[\"error\"][\"code\"]' -- crates/jit/tests/cli_issue/recover_command_tests.rs crates/jit/tests/cli_item_validate/derived_state_repair_tests.rs` reports no match (4 at the start), and `derived_state_repair_tests.rs`'s `json` no longer exists.\n- [hard] REQ-05: Every test function name present in the changed test files at the start commit is still present at the final commit, and each of those tests passes in the default parallel run and when run alone by its exact name.\n- [hard] REQ-06: The change touches only the files named in Notes; no production code changes.\n- [hard] REQ-07: The workspace builds, lints and tests clean, and the build-footprint budgets of `@/inv/bounded-rust-build-footprint` hold.\n\n## Notes\n\nFile boundary: `crates/jit/src/test_cli.rs`; under `crates/jit/tests/`: `cli_issue/recover_command_tests.rs`, `cli_issue/list_envelope_tests.rs`, `cli_item_validate/derived_state_repair_tests.rs`, `cli_query_graph/directory_reference_validate_tests.rs`, `cli_repo_workflow/git_process_budget_tests.rs`, `cli_repo_workflow/history_isolation_tests.rs`, `cli_repo_workflow/lease_enforcement_tests.rs`; under `crates/jit/src/`: `storage/repository_state_store_tests.rs`, `commands/mod.rs` (its test module only), `profile/repository_package.rs` (its test module only).\n\nA site that needs a commit before or after `jit init` keeps that step after using the constructor. Out of scope: `tests/cli_repo_workflow/init_tests.rs` (`jit init` is its subject) and `tests/cli_repo_workflow/profile_dirty_target_tests.rs` (converged with the other CLI envelope readers).\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T18:54:27.728292002Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "e970e554-5441-4c2c-9ed6-725f75c1c001",
+  "labels": [
+    "milestone:v1.0",
+    "component:testing",
+    "enforces:@/invariant/shared-test-contracts",
+    "enforces:@/invariant/convention-convergence",
+    "per:@/charter/D-18",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "backlog",
+  "title": "Converge hand-composed git and jit-init test setups onto shared JitCli fixtures",
+  "updated_at": "2026-11-28T18:54:40.850628263Z"
+}

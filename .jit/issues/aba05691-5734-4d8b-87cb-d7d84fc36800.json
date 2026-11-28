@@ -1,0 +1,27 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T18:54:27.503552085Z",
+  "dependencies": [],
+  "description": "Give the CLI integration tests one shared reader for a failed `--json` command's error envelope, and converge the issue and gate CLI tests onto it.\n\n## Background\n\n`@/inv/shared-test-contracts` puts repeated interface checks behind shared fixtures, and `@/inv/convention-convergence` makes per-file copies of one mechanism a defect. A CLI test that expects a `--json` command to fail repeats one sequence: spawn the command, assert a non-success exit, parse stdout with `serde_json::from_slice`, and read `[\"error\"][\"code\"]`. Samples: `tests/cli_issue/error_json_tests.rs:5`, `tests/cli_gate/gate_evaluate_exit_code_test.rs`, `tests/cli_issue/issue_status_projection_tests.rs:356`.\n\nNo shared fixture covers this. `JitCli::run_json` in `crates/jit/src/test_cli.rs` fails the test on any nonzero exit and runs its own command, so it cannot read an error envelope or parse the output of a command a test spawned with its own environment. Per `@/charter/D-18`, this issue adds the one missing mechanism to `crates/jit/src/test_cli.rs`: a parser of an already-run command's stdout JSON that reports the command's stdout and stderr on a parse failure, and a failure-envelope accessor built on it that refuses a success exit and returns the exit status with the parsed envelope. Both name `JitCli::run_json` as the mechanism they could not use.\n\nIn `tests/cli_issue/` and `tests/cli_gate/`, excluding `tests/cli_issue/recover_command_tests.rs`, 18 files read `[\"error\"][\"code\"]` 49 times. Measured at commit `3306a8b9e`.\n\n## Success Criteria\n\n- [hard] REQ-01: `crates/jit/src/test_cli.rs` provides the stdout-JSON parser and the failure-envelope accessor described above; the accessor fails the test when the command exited successfully or when stdout is not one JSON value, and each names `JitCli::run_json` in its rustdoc as the mechanism it could not use.\n- [hard] REQ-02: Run at the repository root, `git grep -c -F '[\"error\"][\"code\"]' -- crates/jit/tests/cli_issue crates/jit/tests/cli_gate ':!crates/jit/tests/cli_issue/recover_command_tests.rs'` reports no match (49 at the start).\n- [hard] REQ-03: Every test function name present in the changed test files at the start commit is still present at the final commit, and each of those tests passes in the default parallel run and when run alone by its exact name.\n- [hard] REQ-04: The change touches only `crates/jit/src/test_cli.rs` and the files named in Notes; no production code changes.\n- [hard] REQ-05: The workspace builds, lints and tests clean, and the build-footprint budgets of `@/inv/bounded-rust-build-footprint` hold.\n\n## Notes\n\nFile boundary: `crates/jit/src/test_cli.rs` and, under `crates/jit/tests/`: `cli_gate/gate_cli_integration_test.rs`, `cli_gate/gate_evaluate_exit_code_test.rs`, `cli_gate/gate_findings_test.rs`, `cli_gate/gate_key_flag_test.rs`, `cli_gate/gate_modification_cli_tests.rs`, `cli_gate/gate_registry_edit_tests.rs`, `cli_gate/gate_status_history_flat_test.rs`, `cli_issue/command_exit_code_projection_tests.rs`, `cli_issue/error_json_tests.rs`, `cli_issue/failure_probe_coverage_tests.rs`, `cli_issue/failure_probe_fixture.rs`, `cli_issue/issue_create_positional_type_tests.rs`, `cli_issue/issue_read_failure_tests.rs`, `cli_issue/issue_search_label_filter_tests.rs`, `cli_issue/issue_show_projection_test.rs`, `cli_issue/issue_status_projection_tests.rs`, `cli_issue/serve_failure_envelope_tests.rs`, `cli_issue/top_level_failure_envelope_tests.rs`.\n\n`tests/cli_issue/recover_command_tests.rs` belongs to the repository-setup consolidation. The other CLI test directories converge onto this fixture in a separate issue.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T18:54:27.503552085Z",
+  "gates_required": [
+    "cargo-ci",
+    "code-review"
+  ],
+  "gates_status": {},
+  "id": "aba05691-5734-4d8b-87cb-d7d84fc36800",
+  "labels": [
+    "milestone:v1.0",
+    "component:testing",
+    "enforces:@/invariant/shared-test-contracts",
+    "enforces:@/invariant/convention-convergence",
+    "per:@/charter/D-18",
+    "type:task"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Add a shared failed-command envelope reader and converge the issue and gate CLI tests onto it",
+  "updated_at": "2026-11-28T18:54:27.503552085Z"
+}

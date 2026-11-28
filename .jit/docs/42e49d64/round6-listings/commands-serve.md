@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Only [serve.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-serve/crates/jit/src/commands/serve.rs) changed. `git diff --check` passed. Removing standalone comment lines from each revision showed that the remaining bytes match both the incoming file and `c99fc88ee`. The bounded-wait rationale and its citation remain byte-identical. The file has no protected schema or clap rustdoc. Builds and tests are with the lead.
+Only serve.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-commands-serve/crates/jit/src/commands/serve.rs`) changed. `git diff --check` passed. Removing standalone comment lines from each revision showed that the remaining bytes match both the incoming file and `c99fc88ee`. The bounded-wait rationale and its citation remain byte-identical. The file has no protected schema or clap rustdoc. Builds and tests are with the lead.
 
 The numbered rows use incoming line numbers. `+` marks a restored line and gives its final number. All home references use final line numbers. The PID-write fixture retains a sentence that mentions the storage rename constraint because the same sentence explains why the test must install the blocker after startup reads the record.
 

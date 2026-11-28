@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [type_taxonomy.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-domain-type-taxonomy/crates/jit/src/domain/type_taxonomy.rs). Line numbers are from the input file. A † marks a restored line and gives its final number. Homes use final line numbers and are relative to `crates/jit/src/`, except `docs/` paths, which are relative to the repository root.
+Audited type_taxonomy.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-domain-type-taxonomy/crates/jit/src/domain/type_taxonomy.rs`). Line numbers are from the input file. A † marks a restored line and gives its final number. Homes use final line numbers and are relative to `crates/jit/src/`, except `docs/` paths, which are relative to the repository root.
 
 | line | text (first 80 chars) | decision | category or delete reason | home |
 |---:|---|---|---|---|

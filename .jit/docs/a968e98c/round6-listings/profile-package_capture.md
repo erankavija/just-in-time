@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [package_capture.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-profile-package-capture/crates/jit/src/profile/package_capture.rs). Line numbers in this table are from the start of the audit. An arrow gives the final line, and `+` marks a restored line. Home references use final line numbers. Comment excerpts omit leading indentation.
+Audited package_capture.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-profile-package-capture/crates/jit/src/profile/package_capture.rs`). Line numbers in this table are from the start of the audit. An arrow gives the final line, and `+` marks a restored line. Home references use final line numbers. Comment excerpts omit leading indentation.
 
 The file has one module overview line and no protected derives, doctests, or evidence pointers. The audit removed two inaccurate claims. `declared_sources` does no sorting, and a missing manifest returns `UnreadableSource`. The rustdoc sentence about carrying the authored manifest as written was already present at dispatch with its `///` marker.
 

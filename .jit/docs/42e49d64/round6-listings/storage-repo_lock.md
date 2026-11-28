@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-I audited all 127 incoming comment lines in [repo_lock.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-repo-lock/crates/jit/src/storage/repo_lock.rs). The file has no clap or `JsonSchema` derives. The named startup reentry contract is documented at `mod.rs:199`, and the same-thread acquisition behavior is documented at `repo_lock.rs:179`.
+I audited all 127 incoming comment lines in repo_lock.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-storage-repo-lock/crates/jit/src/storage/repo_lock.rs`). The file has no clap or `JsonSchema` derives. The named startup reentry contract is documented at `mod.rs:199`, and the same-thread acquisition behavior is documented at `repo_lock.rs:179`.
 
 Part A uses incoming line numbers. Homes use final line numbers relative to `crates/jit/src/storage/`. The non-comment bytes match both `HEAD` and `c99fc88ee`. `git diff --check` passed. No build or tests ran.
 

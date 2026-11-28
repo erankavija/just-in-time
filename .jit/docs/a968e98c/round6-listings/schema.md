@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-[Schema audit](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-schema/crates/jit/src/schema.rs) is the only changed file. `git diff --check` passed. All non-comment bytes match both baselines, and all three evidence citations remain. The only local `JsonSchema` derive is on a test struct with no rustdoc. The lead owns build, lint, test, doctest, and runtime schema validation.
+Schema audit (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-a968e98c-src-schema/crates/jit/src/schema.rs`) is the only changed file. `git diff --check` passed. All non-comment bytes match both baselines, and all three evidence citations remain. The only local `JsonSchema` derive is on a test struct with no rustdoc. The lead owns build, lint, test, doctest, and runtime schema validation.
 
 Kept rows give dispatch → final line numbers and show the final text. Deleted rows give dispatch line numbers. `schema.rs` in the home column refers to the audited file.
 

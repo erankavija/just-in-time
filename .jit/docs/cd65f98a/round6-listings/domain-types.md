@@ -6,15 +6,15 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-[Full table of 601 pre-edit comment lines](/tmp/cd65f98a-types-comment-audit-_vhkl2ds.md:5). “Issue priority level” is `keep / excluded` because `Priority` derives `JsonSchema`. [types.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-domain-types/crates/jit/src/domain/types.rs:88)
+Full table of 601 pre-edit comment lines (`/tmp/cd65f98a-types-comment-audit-_vhkl2ds.md:5`). “Issue priority level” is `keep / excluded` because `Priority` derives `JsonSchema`. types.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-cd65f98a-domain-types/crates/jit/src/domain/types.rs:88`)
 
 ## Part B
 
-[Full table of 232 removed comment lines since `c99fc88ee`](/tmp/cd65f98a-types-comment-audit-_vhkl2ds.md:613), including the original lines for the four sentence-only cuts.
+Full table of 232 removed comment lines since `c99fc88ee` (`/tmp/cd65f98a-types-comment-audit-_vhkl2ds.md:613`), including the original lines for the four sentence-only cuts.
 
 ## Edits
 
-[Line-by-line edit list](/tmp/cd65f98a-types-comment-audit-_vhkl2ds.md:852). Only `types.rs` changed in the worktree. Code, all 336 protected rustdoc lines, and evidence citations are byte-identical to `c99fc88ee`. `git diff --check` passed. Builds and tests were left to the lead as requested.
+Line-by-line edit list (`/tmp/cd65f98a-types-comment-audit-_vhkl2ds.md:852`). Only `types.rs` changed in the worktree. Code, all 336 protected rustdoc lines, and evidence citations are byte-identical to `c99fc88ee`. `git diff --check` passed. Builds and tests were left to the lead as requested.
 
 kept: 453, deleted: 148, restored: 0
 

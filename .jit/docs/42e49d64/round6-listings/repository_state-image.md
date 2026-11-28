@@ -6,7 +6,7 @@ Line numbers in the audit tables refer to the file as the auditor left it, befor
 
 ## Part A
 
-Audited [image.rs](/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-repository-state-image/crates/jit/src/repository_state/image.rs). The `line` column uses the file at audit start. The `home` column uses final line numbers. `git diff --check` passed, and a byte comparison confirmed that all non-comment bytes and the protected `FileMode` rustdoc match `c99fc88ee`.
+Audited image.rs (`/home/vkaskivuo/Projects/just-in-time/.agents/worktrees/agent-c7-42e49d64-repository-state-image/crates/jit/src/repository_state/image.rs`). The `line` column uses the file at audit start. The `home` column uses final line numbers. `git diff --check` passed, and a byte comparison confirmed that all non-comment bytes and the protected `FileMode` rustdoc match `c99fc88ee`.
 
 | line | text (first 80 chars) | decision | category or delete reason | home |
 |---:|---|---|---|---|
