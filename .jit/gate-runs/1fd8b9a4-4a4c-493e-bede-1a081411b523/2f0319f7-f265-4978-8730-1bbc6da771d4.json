@@ -1,0 +1,28 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "b0f4a178e6f5704842fa11fad634d576c8ca5e47",
+  "completed_at": "2026-11-28T18:58:13.361665484Z",
+  "duration_ms": 144557,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The issue's documentation impact is covered accurately; the prior blocking search finding is resolved.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "2f0319f7-f265-4978-8730-1bbc6da771d4",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:55:48.804247222Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "This is a leaf: its configured type is at the maximum hierarchy level, and the resolved DAG shows no children. Attribution uses only its 76 tagged commit patches, inspected individually with rename/deletion detection.\n\nThe affected documentation covers the new views, theming, Mermaid limitations, and deployment workflow. The prior search finding is resolved at `docs/reference/cli-commands.md:938`. The theme checks pass.\n\nNo findings.\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The issue's documentation impact is covered accurately; the prior blocking search finding is resolved.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
