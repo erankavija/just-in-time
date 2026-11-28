@@ -1,0 +1,83 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "356a4541331b72a47a6119cee354ea6737f52c07",
+  "completed_at": "2026-11-28T15:57:36.056103488Z",
+  "duration_ms": 466556,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": ".github/workflows/release-artifacts.yml",
+        "id": "F1",
+        "line": 306,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-02"
+        ],
+        "severity": "high",
+        "summary": "Release smoke requires the removed React root element, so the new archive fails smoke and cannot be published."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/feed-view.js",
+        "id": "F2",
+        "line": 40,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Superseded Feed requests can overwrite the refreshed cache with an obsolete generation."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/document/link_destination.rs",
+        "id": "F3",
+        "line": 87,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "The server resolver strips fragments from external Markdown link destinations."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/test/views.test.js",
+        "id": "F4",
+        "line": 369,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/orthogonal-tests"
+        ],
+        "severity": "medium",
+        "summary": "The loader tests interfere when run concurrently because forgetLoads clears their shared cache."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/theme.test.js",
+        "id": "F5",
+        "line": 57,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "Token enforcement accepts named colors, unquoted font families, unsupported spacing units and corner-radius literals, and scans only fixed stylesheet names."
+      }
+    ],
+    "summary": "Five blocking issue-impact findings remain: release smoke failure, Feed cache races, external URL fragment loss, shared test state, and incomplete token enforcement.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "d6a2b2f3-6fb5-4957-b12e-81690a415e50",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T15:49:49.499828928Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 34425 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a222d9-35f8-7532-bfe2-9f8bad41b6b8\n--------\nuser\n--- 34412 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 53 reachable commits tagged `jit:1fd8b9a4`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md` (no closer policies found).\nResolved items: `@/inv/canonical-cutover`, `@/inv/history-independent-cost`, `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/semantic-test-assertions`, `@/inv/shared-test-contracts`, `@/inv/essential-code-prose`, `@/inv/convention-convergence`, `@/inv/domain-agnostic`, `@/inv/architecture-dependency-direction`, `@/inv/single-source-prose` → `.jit/invariants.toml`; `@/charter/D-13`, `@/charter/D-18`, `@/charter/D-19`, `@/charter/D-20` → `dev/vision/9db27a3a-charter.md`; `@/gate/jit-validate` → `.jit/gates.toml`; `@/issue/1fd8b9a4/requirement/REQ-01`, `@/issue/1fd8b9a4/requirement/REQ-02`, `@/issue/1fd8b9a4/requirement/REQ-03`, `@/issue/1fd8b9a4/requirement/REQ-04`, `@/issue/1fd8b9a4/requirement/REQ-05`, `@/issue/1fd8b9a4/requirement/REQ-06`, `@/issue/1fd8b9a4/requirement/REQ-07`, `@/issue/1fd8b9a4/requirement/REQ-08` → issue description.\nGate evidence: cargo-ci passed/0; npm-ci passed/0; doc-review failed/1; docs-mechanical passed/0; jit-validate passed/0; security-review passed/null. Supplied ancestry confirms mechanical gates cover all tagged commits; security-review ancestry unavailable. No passing gate rerun.\nTruncation recovery: narrower commit/path diffs and source line ranges recovered relevant evidence; obsolete deleted bodies and historical records excluded from current-behavior judgments.\n\n1. **F1 — High · blocking · issue-impact:** [release-artifacts.yml:306](/mnt/nvme/jit/agents/worktrees/poc-webui-2/.github/workflows/release-artifacts.yml:306) still checks for `<div id=\"root\">`. The replacement page and production output contain `<div id=\"app\">`. A healthy archive therefore fails the smoke job, preventing release publication. Update the smoke assertion for the new UI. Reference: `@/issue/1fd8b9a4/requirement/REQ-02`.\n\n2. **F2 — Medium · blocking · issue-impact:** [feed-view.js:40](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/feed-view.js:40) allows superseded requests to overwrite the refreshed cache. Pagination saves after `await` without rechecking `live`; head reads also survive cleanup. An in-memory reproduction populated generation 1, then an older response replaced it with generation 0, making `cachedLog()` return `undefined`. Guard asynchronous publication against cancellation and generation changes.\n\n3. **F3 — Medium · blocking · issue-impact:** [link_destination.rs:87](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/jit/src/document/link_destination.rs:87) drops external URL fragments. `classify_link_target()` strips `#…`, and this branch returns that stripped URL. Consequently, `[section](https://example.org/guide#section)` links to `/guide`. Preserve the complete external destination and cover fragment-bearing URLs.\n\n4. **F4 — Medium · blocking · issue-impact:** [views.test.js:369](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/test/views.test.js:369) clears the module cache shared with the preceding loader test. Running their operations concurrently reproduced `<i>loading</i>` where the first test expects `<i>new</i>`. Give each test an isolated loader instance/cache so both pass independently and concurrently. Reference: `@/inv/orthogonal-tests`.\n\n5. **F5 — Medium · blocking · issue-impact:** [theme.test.js:57](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/theme.test.js:57) does not enforce REQ-03’s literal prohibition. Its matchers accept `color: red`, `font-family: Arial`, `margin: 1vh`, and `border-top-left-radius: 4px`; an in-memory diagnostic returned no violations for these declarations. Stylesheet discovery is also fixed to three filenames. Expand discovery and declaration validation to cover the required value kinds. Reference: `@/issue/1fd8b9a4/requirement/REQ-03`.\n\nTotal findings: 5\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Five blocking issue-impact findings remain: release smoke failure, Feed cache races, external URL fragment loss, shared test state, and incomplete token enforcement.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"high\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Release smoke requires the removed React root element, so the new archive fails smoke and cannot be published.\",\"file\":\".github/workflows/release-artifacts.yml\",\"line\":306,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-02\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Superseded Feed requests can overwrite the refreshed cache with an obsolete generation.\",\"file\":\"web/src/feed-view.js\",\"line\":40,\"references\":[]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The server resolver strips fragments from external Markdown link destinations.\",\"file\":\"crates/jit/src/document/link_destination.rs\",\"line\":87,\"references\":[]},{\"id\":\"F4\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The loader tests interfere when run concurrently because forgetLoads clears their shared cache.\",\"file\":\"web/test/views.test.js\",\"line\":369,\"references\":[\"@/inv/orthogonal-tests\"]},{\"id\":\"F5\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Token enforcement accepts named colors, unquoted font families, unsupported spacing units and corner-radius literals, and scans only fixed stylesheet names.\",\"file\":\"web/shared/theme.test.js\",\"line\":57,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-03\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
