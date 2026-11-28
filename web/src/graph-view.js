@@ -4,6 +4,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { ORIGIN } from '../shared/api.js';
 import { DETAIL_WIDTH } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
@@ -19,7 +20,7 @@ const html = htm.bind(h);
  * @param {{view: import('../shared/openwork.js').OpenWorkView, params: Params, update: (p: Partial<Params>) => void}} props
  */
 export function GraphView({ view, params, update }) {
-  const detail = useIssueDetail(params.api, params.sel);
+  const detail = useIssueDetail(ORIGIN, params.sel);
   const aside = useRef(/** @type {HTMLElement|null} */ (null));
   useEffect(() => {
     if (detail && innerWidth < NARROW) aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });

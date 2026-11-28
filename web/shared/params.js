@@ -3,7 +3,6 @@
 /**
  * @typedef {object} Params
  * @property {View} view
- * @property {string} api  API origin; empty for the page's own origin.
  * @property {number|null} level  Grouping level; null selects the default.
  * @property {Set<string>} expanded  Expanded group keys.
  * @property {number|null} from  Start of the time range shown, epoch ms.
@@ -27,7 +26,7 @@
  */
 /** @typedef {'timeline'|'container'|'graph'|'feed'|'doc'|'file'|'issue'|'project'|'item'} View */
 
-export const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'feed', 'doc', 'file', 'issue', 'project', 'item']);
+const VIEWS = /** @type {const} */ (['timeline', 'container', 'graph', 'feed', 'doc', 'file', 'issue', 'project', 'item']);
 
 /** Feed events hidden until shown, and events read per "Load older". */
 export const FEED_HIDDEN = 'issue_updated';
@@ -50,7 +49,6 @@ export function readParams(search, hash = '') {
   const view = /** @type {View|undefined} */ (VIEWS.find((v) => v === q.get('view')));
   return {
     view: view ?? 'timeline',
-    api: q.get('api') ?? '',
     level: num('level') ?? null,
     expanded: new Set((q.get('expand') ?? '').split(',').filter(Boolean)),
     from: time('from'),
@@ -78,7 +76,6 @@ export function readParams(search, hash = '') {
 export function writeParams(p) {
   const q = new URLSearchParams();
   q.set('view', p.view);
-  if (p.api) q.set('api', p.api);
   if (p.level !== null) q.set('level', String(p.level));
   if (p.expanded.size) q.set('expand', [...p.expanded].join(','));
   if (p.from !== null) q.set('from', localIso(p.from));

@@ -5,6 +5,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ORIGIN } from '../shared/api.js';
 import { brushRange, zoomIn, zoomOut } from '../shared/brush.js';
 import { DETAIL_WIDTH, ROW_HEIGHT } from '../shared/container.js';
 import { NARROW } from '../shared/params.js';
@@ -32,7 +33,7 @@ export function ContainerView({ view, update, params, snapshot }) {
   const [drag, setDrag] = useState(/** @type {{x0: number, x1: number} | null} */ (null));
   const c = view.container;
   const sel = view.sel;
-  const detail = useIssueDetail(params.api, sel);
+  const detail = useIssueDetail(ORIGIN, sel);
   const x = (/** @type {PointerEvent} */ e) => e.clientX - /** @type {HTMLElement} */ (e.currentTarget).getBoundingClientRect().left;
   const end = (/** @type {PointerEvent} */ e) => {
     const r = drag && brushRange(drag.x0, x(e), view.plotWidth, view.range);

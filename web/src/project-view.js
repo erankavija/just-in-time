@@ -5,7 +5,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { errorText, loadItems, loadProject } from '../shared/api.js';
+import { errorText, loadItems, loadProject, ORIGIN } from '../shared/api.js';
 import { hierarchyLevels } from '../shared/model.js';
 import { capItems, defaultKind, listsAll, orderKinds } from '../shared/project.js';
 import { CopyButton } from './copy-button.js';
@@ -41,7 +41,7 @@ export function ItemRow({ item }) {
 
 /** @param {{params: Params, update: (p: Partial<Params>) => void, snapshot: import('../shared/api.js').Snapshot}} props */
 export function ProjectView({ params, update, snapshot }) {
-  const project = useProject(params.api);
+  const project = useProject(ORIGIN);
   const [items, setItems] = useState(/** @type {{count: number, items: Item[]}|'loading'|{error: string}|null} */ (null));
   const kinds = project && project !== 'error' ? orderKinds(project.kinds) : [];
   const tab = params.kind ?? defaultKind(kinds) ?? 'hierarchy';
@@ -50,8 +50,8 @@ export function ProjectView({ params, update, snapshot }) {
   useEffect(() => {
     if (!kind || !fetches) return setItems(null);
     setItems('loading');
-    loadItems(params.api, kind.name, params.q).then(setItems, (e) => setItems({ error: errorText(e) }));
-  }, [kind?.name, params.q, params.api]);
+    loadItems(ORIGIN, kind.name, params.q).then(setItems, (e) => setItems({ error: errorText(e) }));
+  }, [kind?.name, params.q, ORIGIN]);
   if (project === null) return html`<div class="message loading">Loading…</div>`;
   if (project === 'error') return html`<div class="message">Could not load the project configuration.</div>`;
   const tabs = [

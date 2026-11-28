@@ -4,6 +4,8 @@
 // `last` nodes, pack into columns after the layers, shaped to the available
 // area. Nodes are geometry-sized unless `sizes` gives one, as for a frame.
 
+import { groupBy } from './model.js';
+
 /**
  * @typedef {object} Geometry
  * @property {number} width  Node width.
@@ -177,13 +179,7 @@ function orderLayers(layers, preds, succs, preferred) {
  * @returns {Map<string, string[]>}
  */
 function adjacency(edges, key, value) {
-  return edges.reduce(
-    (map, e) => {
-      map.set(e[key], [...(map.get(e[key]) ?? []), e[value]]);
-      return map;
-    },
-    /** @type {Map<string, string[]>} */ (new Map()),
-  );
+  return new Map([...groupBy(edges, (e) => e[key])].map(([k, group]) => [k, group.map((e) => e[value])]));
 }
 
 /**

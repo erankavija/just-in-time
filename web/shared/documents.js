@@ -44,7 +44,7 @@ export function pickRenderer(registry, doc, fallback) {
 }
 
 /** Content types read as text. @param {string} type */
-export const isTextual = (type) => /^text\/|json|xml|javascript|toml|yaml|csv|markdown/.test(type);
+const isTextual = (type) => /^text\/|json|xml|javascript|toml|yaml|csv|markdown/.test(type);
 
 /**
  * The body as text when its content type says text or it decodes as UTF-8

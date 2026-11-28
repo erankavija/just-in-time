@@ -2,7 +2,7 @@
 // the container view's zoom.
 
 /** Drags narrower than this many px are clicks. */
-export const MIN_DRAG = 4;
+const MIN_DRAG = 4;
 
 /**
  * The time range between two x positions over an element showing `domain`, or

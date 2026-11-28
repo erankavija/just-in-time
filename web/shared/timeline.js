@@ -14,15 +14,15 @@ import { buildLanes, DAY, dayStart, timeTicks, weeklyCompletions } from './time.
 /** Not-started containers listed open under their heading; a longer list starts collapsed. */
 export const NOT_STARTED_OPEN = 10;
 /** Default range: the last 25 weeks. */
-export const DEFAULT_SPAN = 175 * DAY;
+const DEFAULT_SPAN = 175 * DAY;
 /** Width of the "Now" column; height of one of its cards and section headers, px. */
 export const NOW_WIDTH = 320;
 /** Lane label column and narrowest lane track, px; a narrow view scrolls the lanes sideways. The track fills the rest; its estimated width spaces the ticks. */
-export const LABEL_WIDTH = 260;
+const LABEL_WIDTH = 260;
 export const MIN_TRACK = 560;
 const LABEL_WIDTH_NARROW = 150;
 export const NOW_CARD = 60;
-export const NOW_HEADER = 30;
+const NOW_HEADER = 30;
 
 const SECTIONS = [
   { key: 'in_progress', label: 'In progress', has: (/** @type {GraphNode} */ n) => n.state === 'in_progress' },

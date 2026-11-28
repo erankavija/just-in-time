@@ -44,7 +44,7 @@ export const isOpenState = (state) => OPEN_STATES.has(state);
 export const UNGROUPED_KEY = 'group:ungrouped';
 
 /** @param {GraphNode} node */
-export const isOpen = (node) => isOpenState(node.state);
+const isOpen = (node) => isOpenState(node.state);
 
 /**
  * Declared levels that can hold a lower level, most strategic first. The
@@ -222,18 +222,20 @@ function topologicalOrder(nodes, depsOf) {
 }
 
 /**
+ * `items` by `key`, each group in input order; linear in `items`.
  * @template T, K
  * @param {T[]} items
  * @param {(item: T) => K} key
  * @returns {Map<K, T[]>}
  */
-function groupBy(items, key) {
-  return items.reduce(
-    (map, item) => {
-      const k = key(item);
-      map.set(k, [...(map.get(k) ?? []), item]);
-      return map;
-    },
-    /** @type {Map<K, T[]>} */ (new Map()),
-  );
+export function groupBy(items, key) {
+  /** @type {Map<K, T[]>} */
+  const map = new Map();
+  for (const item of items) {
+    const k = key(item);
+    const group = map.get(k);
+    if (group) group.push(item);
+    else map.set(k, [item]);
+  }
+  return map;
 }

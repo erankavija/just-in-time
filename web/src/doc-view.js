@@ -6,7 +6,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import { failure } from '../shared/api.js';
+import { failure, ORIGIN } from '../shared/api.js';
 import { findIssue } from '../shared/container.js';
 import { decodeText, docAddress, pickRenderer, rawUrl, repoRawUrl } from '../shared/documents.js';
 import { CopyButton } from './copy-button.js';
@@ -27,7 +27,7 @@ export function DocView({ snapshot, params, update }) {
       : undefined
     : issue && snapshot.records.get(issue.id)?.documents?.find((d) => d.path === params.path);
   const spec = doc && pickRenderer(RENDERERS, doc, 'text');
-  const url = !doc ? '' : issue ? rawUrl(params.api, issue.short_id, doc.path) : repoRawUrl(params.api, doc.path);
+  const url = !doc ? '' : issue ? rawUrl(ORIGIN, issue.short_id, doc.path) : repoRawUrl(ORIGIN, doc.path);
   const [body, setBody] = useState(/** @type {{url: string, text?: string, binary?: boolean, error?: string} | null} */ (null));
   const root = useRef(/** @type {HTMLElement|null} */ (null));
   const links = useContext(LinkContext);

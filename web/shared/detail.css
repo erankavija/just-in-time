@@ -74,7 +74,7 @@
 .project .tools { flex-wrap: wrap; }
 .project { padding: 12px max(16px, calc((100% - 1068px) / 2)); overflow-y: auto; height: 100%; box-sizing: border-box; }
 .project .search { display: flex; gap: 6px; flex: 1 1 260px; }
-.project .search input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; background: var(--panel, transparent); color: var(--text); border: 1px solid var(--line); border-radius: 4px; }
+.project .search input { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; }
 .itemrow { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
 .itemrow .mono { overflow-wrap: anywhere; }
 .itemtext { margin-top: 2px; color: var(--text); }

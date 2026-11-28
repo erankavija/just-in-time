@@ -15,7 +15,7 @@ export const parseJsonl = (text) =>
     .map((line) => JSON.parse(line));
 
 /** Parsers by renderer name. */
-export const PARSERS = /** @type {const} */ ({ json: JSON.parse, jsonl: parseJsonl, toml: parseToml });
+const PARSERS = /** @type {const} */ ({ json: JSON.parse, jsonl: parseJsonl, toml: parseToml });
 /** @typedef {keyof typeof PARSERS} StructuredKind */
 
 /**

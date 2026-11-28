@@ -5,7 +5,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { ApiError, errorText, loadItems, showItem } from '../shared/api.js';
+import { ApiError, errorText, loadItems, ORIGIN, showItem } from '../shared/api.js';
 import { capItems } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
@@ -26,15 +26,13 @@ const IssueLink = ({ issue, children }) =>
 
 /** @param {{params: Params}} props */
 export function ItemView({ params }) {
-  const project = useProject(params.api);
+  const project = useProject(ORIGIN);
   const [shown, setShown] = useState(/** @type {Awaited<ReturnType<typeof showItem>>|{error: string, status: number}|null} */ (null));
   useEffect(() => {
     setShown(null);
     if (params.id)
-      showItem(params.api, params.id).then(setShown, (e) =>
-        setShown({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 }),
-      );
-  }, [params.id, params.api]);
+      showItem(ORIGIN, params.id).then(setShown, (e) => setShown({ error: errorText(e), status: e instanceof ApiError ? e.status : 0 }));
+  }, [params.id, ORIGIN]);
   if (!params.id) return html`<div class="message">No item.</div>`;
   if (shown && 'error' in shown)
     return html`<div class="message">${shown.status === 400 ? 'Not an item address' : 'No item'}: <span class="mono">${params.id}</span>

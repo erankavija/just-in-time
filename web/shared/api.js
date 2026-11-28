@@ -21,6 +21,9 @@
  */
 /** @typedef {{graph: GraphData, hierarchy: Hierarchy, project: string, loadedAt: number}} Base */
 
+/** The API's origin: the page's own, which serves the UI. */
+export const ORIGIN = '';
+
 /** A failed API read: its status, and the server's `{error: {code, message}}` when the body carries one. */
 export class ApiError extends Error {
   /** @param {number} status @param {string|null} code @param {string} message */

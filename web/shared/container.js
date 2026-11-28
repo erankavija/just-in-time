@@ -12,10 +12,10 @@ import { containerRows, formatDuration, ms, timeTicks } from './time.js';
 export const ROW_HEIGHT = 30;
 export const DETAIL_WIDTH = 380;
 /** Narrowest bar area; a narrow view scrolls sideways instead. */
-export const MIN_PLOT = 600;
+const MIN_PLOT = 600;
 export const MIN_BAR = 6;
 /** Bars at least this wide carry their label inside. */
-export const LABEL_INSIDE = 280;
+const LABEL_INSIDE = 280;
 
 /**
  * Resolve a full id or a unique short-id prefix.

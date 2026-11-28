@@ -144,7 +144,7 @@ export function levelTones(hierarchy) {
  * @param {import('./model.js').Hierarchy} hierarchy
  * @param {number} font
  */
-export function metaWidth(hierarchy, font) {
+function metaWidth(hierarchy, font) {
   const meta = 0.92 * font;
   const chip = Math.max(0, ...Object.keys(hierarchy.types).map((t) => t.length * 0.62 * meta + (hierarchy.icons?.[t] ? 1.6 * meta : 0)));
   // Short id, gap, chip padding and border, gap, open count, card padding and borders.

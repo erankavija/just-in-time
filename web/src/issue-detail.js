@@ -4,7 +4,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useContext } from 'preact/hooks';
-import { loadAround, loadIssue, toSnapshot } from '../shared/api.js';
+import { loadAround, loadIssue, ORIGIN, toSnapshot } from '../shared/api.js';
 import { issueDetail } from '../shared/container.js';
 import { cardRoute } from '../shared/routes.js';
 import { formatTime } from '../shared/time.js';
@@ -45,7 +45,7 @@ export function useIssueDetail(api, id) {
 /** @param {{detail: IssueDetailModel, update: (p: Partial<Params>) => void, params: Params}} props */
 export function IssueDetail({ detail, update, params }) {
   const r = detail.rec;
-  const api = params.api;
+  const api = ORIGIN;
   const links = useContext(LinkContext);
   /** @param {{title: string, items: typeof detail.dependsOn}} p */
   const list = ({ title, items }) =>

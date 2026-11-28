@@ -28,7 +28,7 @@ import { ancestry, containerAt, isOpenState } from './model.js';
 
 export const HOUR = 3_600_000;
 export const DAY = 24 * HOUR;
-export const WEEK = 7 * DAY;
+const WEEK = 7 * DAY;
 
 /** @param {string|null|undefined} s */
 export const ms = (s) => (s ? Date.parse(s) : null);
@@ -40,7 +40,7 @@ export const dayStart = (t) => {
 };
 
 /** Local Monday midnight at or before `t`. @param {number} t */
-export const weekStart = (t) => {
+const weekStart = (t) => {
   const d = new Date(dayStart(t));
   return d.getTime() - ((d.getDay() + 6) % 7) * DAY;
 };

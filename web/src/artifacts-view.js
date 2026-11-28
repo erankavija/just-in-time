@@ -92,7 +92,7 @@ function Entry({ entry, issue, open }) {
 }
 
 /** One document; a declared label names it before its path. @param {{file: DocFile, name: string, to: Partial<Params>}} props */
-export function DocRow({ file, name, to }) {
+function DocRow({ file, name, to }) {
   const { doc } = file;
   return html`<span class="docrow"><${Go} to=${to}>${doc.label || name}<//>
     <span class="mono muted">${[doc.doc_type, doc.label ? name : null].filter(Boolean).join(' · ')}</span></span>`;

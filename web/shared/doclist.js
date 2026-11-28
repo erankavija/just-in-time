@@ -2,6 +2,8 @@
 // their one page or to a count, and two orders. Pure; the renderer table
 // supplies the kind of a document.
 
+import { groupBy } from './model.js';
+
 /** @typedef {import('./documents.js').DocumentEntry} DocumentEntry */
 /** @typedef {import('./time.js').IssueRecord} IssueRecord */
 /** @typedef {'page'|'markdown'|'image'|'data'|'code'|'style'} DocKind */
@@ -26,7 +28,7 @@
  */
 
 /** Kinds in the owner's priority, with plural and singular labels. */
-export const DOC_KINDS = /** @type {const} */ ([
+const DOC_KINDS = /** @type {const} */ ([
   ['page', 'Pages', 'page'],
   ['markdown', 'Markdown', 'markdown'],
   ['image', 'Images', 'image'],
@@ -105,12 +107,7 @@ export const folderCounts = (files) => rollup(files, ' + ').replace(/(\S+) (\d+)
  * @returns {DocEntry[]}
  */
 export function foldEntries(files) {
-  /** @type {Map<string, DocFile[]>} */
-  const folders = new Map();
-  files.forEach((f) => {
-    const key = f.folder === null ? f.key : `${f.rec.id}/${f.folder}`;
-    folders.set(key, [...(folders.get(key) ?? []), f]);
-  });
+  const folders = groupBy(files, (f) => (f.folder === null ? f.key : `${f.rec.id}/${f.folder}`));
   return [...folders].map(([key, members]) => {
     const first = members[0];
     const pages = members.filter(isPage);

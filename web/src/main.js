@@ -5,7 +5,7 @@
 import htm from 'htm';
 import { h, render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { loadAround, loadBase, loadClosed, loadCompletions, loadIssue, loadUnder, toSnapshot } from '../shared/api.js';
+import { loadAround, loadBase, loadClosed, loadCompletions, loadIssue, loadUnder, ORIGIN, toSnapshot } from '../shared/api.js';
 import { prepareContainer } from '../shared/container.js';
 import { chipLabel, frameKeys, graphArea, levelName, prepareOpenWork } from '../shared/openwork.js';
 import { readParams, writeParams } from '../shared/params.js';
@@ -36,7 +36,7 @@ function App() {
   const [, setGeneration] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const canvas = useRef(/** @type {HTMLElement|null} */ (null));
-  const api = params.api;
+  const api = ORIGIN;
 
   const refresh = () => {
     forgetLoads();
@@ -112,7 +112,7 @@ function App() {
   const links = {
     issue: null,
     document: null,
-    api: params.api,
+    api: ORIGIN,
     go: update,
     href: (/** @type {Partial<Params>} */ c) => writeParams({ ...params, ...c }),
   };

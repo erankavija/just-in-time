@@ -6,7 +6,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { errorText, loadEvents } from '../shared/api.js';
+import { errorText, loadEvents, ORIGIN } from '../shared/api.js';
 import { actorOf, byDay, detail, facets, feedFiltered, feedSummary, foldRows, marker, selectEvents } from '../shared/feed.js';
 import { FEED_PAGE } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
@@ -35,7 +35,8 @@ function useLog(api, depth) {
     (async () => {
       let current = logs.get(api) ?? log;
       while (live && current.events.length < depth && current.next !== null) {
-        const page = await loadEvents(api, Math.min(500, depth - current.events.length), current.next ?? null);
+        // The server caps a page; the loop reads on until the depth.
+        const page = await loadEvents(api, depth - current.events.length, current.next ?? null);
         current = { events: [...current.events, ...page.events], next: page.next, nodes: withNodes(current.nodes, page.nodes) };
         save(current);
       }
@@ -71,9 +72,9 @@ const withNodes = (known, nodes) => new Map([...known, ...nodes.map((n) => /** @
 export function FeedView({ snapshot, params, update }) {
   // An active filter that matches less than a screenful widens the read once, to WIDE events; Load older goes further.
   const filtered = feedFiltered(params);
-  const cached = logs.get(params.api);
+  const cached = logs.get(ORIGIN);
   const sparse = filtered && selectEvents(cached?.events ?? [], params, cached?.nodes ?? new Map()).length < SCREEN;
-  const log = useLog(params.api, sparse ? Math.max(params.edepth, WIDE) : params.edepth);
+  const log = useLog(ORIGIN, sparse ? Math.max(params.edepth, WIDE) : params.edepth);
   const shown = selectEvents(log.events, params, log.nodes);
   const choices = facets(log.events);
   const known = withNodes(log.nodes, snapshot.graph.nodes);
