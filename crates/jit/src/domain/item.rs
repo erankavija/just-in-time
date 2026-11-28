@@ -737,7 +737,6 @@ impl ItemKind {
         &self.markers
     }
 
-    /// The link-label namespaces that reference this kind by qualified id.
     pub fn link_namespaces(&self) -> &[String] {
         &self.link_namespaces
     }

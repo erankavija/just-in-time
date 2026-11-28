@@ -60,13 +60,9 @@ impl<Id> Default for NodeHierarchy<Id> {
     }
 }
 
-/// The resolved hierarchy for a whole set of nodes, holding the nodes it was
-/// resolved over as `S`: a reference for a one-off resolution, or the owned
-/// node for one a cache keeps.
-///
-/// Every input node has an entry (roots and orphans included). Look facts up by
-/// id through the accessors; the map is keyed by node id. Each node's in-set
-/// dependents are indexed, so a lookup by id never scans the input.
+/// Resolved hierarchy facts for a node set, holding the nodes as `S`: a
+/// reference for a one-off resolution, the owned node for a cache. Each
+/// node's in-set dependents are indexed, so a lookup by id never scans.
 #[derive(Debug, Clone)]
 pub struct HierarchyResolution<T: HierarchyNode, S: Borrow<T> = T> {
     nodes: HashMap<T::Id, NodeHierarchy<T::Id>>,

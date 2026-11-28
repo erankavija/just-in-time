@@ -349,8 +349,6 @@ impl From<Issue> for IssueResponse {
     }
 }
 
-/// An [`Issue`] serialized without its `dependencies` and `documents`, which
-/// [`IssueResponse`] serves expanded.
 #[derive(Clone, Debug)]
 struct IssueBody(Issue);
 
@@ -563,9 +561,7 @@ async fn get_issue<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GraphData {
     pub count: usize,
-    /// One entry per issue the read selects.
     pub nodes: Vec<GraphNode>,
-    /// One entry per dependency edge between selected issues.
     pub edges: Vec<GraphEdge>,
     /// Number of issues in the repository, selected or not.
     pub total: usize,
@@ -587,7 +583,6 @@ pub struct GraphNode {
     /// How many of the node's dependencies are not open work, so a scoped
     /// read that leaves them out can still count them.
     pub closed_dependencies: usize,
-    /// DAG-resolved parent, children, cluster, and rank.
     #[serde(flatten)]
     pub hierarchy: NodeHierarchy,
 }
@@ -615,7 +610,6 @@ async fn capture_index<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
             #[cfg(test)]
             let touched = state.capture_cache.touched.clone();
             execute_blocking(state, move |executor| {
-                // Build node lookup for blocked state calculation
                 let issue_map: std::collections::HashMap<IssueId, &Issue> =
                     issues.iter().map(|i| (i.id.clone(), i)).collect();
 
@@ -1219,7 +1213,6 @@ const CSP_HEADER: &str = "default-src 'self' https: data:; script-src 'self' 'un
 // API's: its scripts run but cannot read the API with the viewer's origin.
 const HTML_CSP_HEADER: &str = "default-src 'self' https: data:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; sandbox allow-scripts allow-popups;";
 
-/// Query parameters for document content
 #[derive(Debug, Deserialize)]
 struct DocumentContentQuery {
     commit: Option<String>,
@@ -1837,7 +1830,6 @@ async fn list_events<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     }))
 }
 
-/// SSE stream of change events
 async fn events_stream<S: IssueStore + RepositoryStateStore>(
     State(state): State<AppState<S>>,
 ) -> impl IntoResponse {
@@ -4348,7 +4340,6 @@ unique = false
             csp, HTML_CSP_HEADER,
             "CSP header must match specified policy"
         );
-        // Verify exact body bytes are returned unchanged.
         assert_eq!(response.text(), html_body);
     }
 

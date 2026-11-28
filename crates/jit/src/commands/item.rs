@@ -138,11 +138,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         Self::item_kinds(&self.exec.captured_declarations()?)
     }
 
-    /// Resolve the effective item kinds from the captured `[item_kinds]` registry.
-    ///
-    /// The engine bakes in no kinds: with no `[item_kinds]` table the result is
-    /// empty (see [`resolve_item_kinds`]). A profile package or repository-authored
-    /// config can supply the table.
     fn item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         resolve_item_kinds(declarations.config().item_kinds.as_ref()).map_err(|err| {
             crate::errors::InvalidArgumentError::new(format!(
@@ -329,7 +324,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .map_err(|error| self.with_repair_hint(&captured, qualified, error))
     }
 
-    /// The item `qualified` addresses in the captured image.
     /// The item `qualified` names, as [`resolve_item_address`] decides over a
     /// lookup backed by storage and `captured`; when it names none, the
     /// failure [`explain_unresolved`](Self::explain_unresolved) reports.
@@ -737,10 +731,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> crate::domain::item::
     }
 }
 
-/// The repository-relative source a project kind reads its items from: the
-/// markdown `source` of a markdown-first kind, the `.toml` registry of a
-/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
-/// a project kind without the source its `source-of-truth` needs.
 fn project_source(kind: &ItemKind) -> Option<&str> {
     if !kind.kind_scope().is_project() {
         return None;

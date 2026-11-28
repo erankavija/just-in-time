@@ -103,7 +103,6 @@ pub fn completions_per_day(issues: &[Issue]) -> BTreeMap<chrono::NaiveDate, usiz
         })
 }
 
-/// Optional restrictions on available work; label patterns are AND-combined.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AvailableFilter<'a> {
     pub priority: Option<Priority>,
