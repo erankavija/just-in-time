@@ -342,7 +342,10 @@ impl CommandSchema {
     fn infer_flag_type(arg: &Arg) -> String {
         match arg.get_action() {
             ArgAction::SetTrue | ArgAction::SetFalse | ArgAction::Count => "boolean".to_string(),
-            ArgAction::Append => "array<string>".to_string(),
+            ArgAction::Append => {
+                // For repeatable flags, use array<string> format for consistency
+                "array<string>".to_string()
+            }
             _ => Self::infer_arg_type(arg),
         }
     }
