@@ -95,7 +95,8 @@ pub fn issue_credit_namespaces<'a>(
 
 const CONFIG_ERROR_PREFIX: &str = "config error: ";
 
-/// Rather than re-deriving that from the
+/// Graph rules are inherently cross-issue, so per-issue reporting needs to know
+/// *which* issue each finding concerns. Rather than re-deriving that from the
 /// finding's message text (a lossy substring match), [`evaluate_graph`] returns
 /// this struct so attribution is exact and structural:
 ///
