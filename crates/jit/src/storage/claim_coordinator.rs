@@ -291,7 +291,6 @@ impl LeaseLock {
         read_lease_record(&self.coordinator.paths, issue_id)
     }
 
-    /// Every stored lease, expired and stale included, ordered by issue.
     pub fn list(&self) -> Result<Vec<Lease>> {
         read_lease_records(&self.coordinator.paths)
     }
@@ -543,7 +542,6 @@ impl ClaimCoordinator {
         self
     }
 
-    /// Skip every sync for `false` (see the `durability` field).
     #[cfg(test)]
     #[must_use]
     pub(crate) fn with_fsync(mut self, fsync: bool) -> Self {
@@ -560,7 +558,6 @@ impl ClaimCoordinator {
         Ok(())
     }
 
-    /// Enter coordination, then take `claims.lock`.
     fn enter_claims_lock(
         &self,
     ) -> Result<(
@@ -624,7 +621,6 @@ impl ClaimCoordinator {
 
         let mut lock = self.lock()?;
         let now = self.clock.now();
-        // Only an indefinite lease has limits, so only it reads other leases.
         let indefinite = if ttl_secs == 0 {
             lock.list()?
                 .into_iter()
