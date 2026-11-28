@@ -39,12 +39,15 @@ pub struct Lease {
     pub ttl_secs: u64,
     /// When the lease was acquired
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub acquired_at: Timestamp,
     /// When the lease expires (None if TTL=0)
     #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
     pub expires_at: Option<Timestamp>,
     /// Last heartbeat timestamp (for indefinite leases)
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub last_beat: Timestamp,
 }
 
@@ -93,32 +96,39 @@ pub enum ClaimOp {
     },
     Renew {
         lease_id: LeaseId,
+        #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
         new_expires_at: Option<Timestamp>,
+        #[serde(serialize_with = "crate::domain::serialize_timestamp")]
         new_last_beat: Timestamp,
     },
     /// Heartbeat for indefinite leases (updates last_beat only)
     Heartbeat {
         lease_id: LeaseId,
+        #[serde(serialize_with = "crate::domain::serialize_timestamp")]
         new_last_beat: Timestamp,
     },
     Release {
         lease_id: LeaseId,
+        #[serde(serialize_with = "crate::domain::serialize_timestamp")]
         released_at: Timestamp,
     },
     AutoEvict {
         lease_id: LeaseId,
+        #[serde(serialize_with = "crate::domain::serialize_timestamp")]
         evicted_at: Timestamp,
         reason: String,
     },
     /// Force evict a lease (admin operation)
     ForceEvict {
         lease_id: LeaseId,
+        #[serde(serialize_with = "crate::domain::serialize_timestamp")]
         evicted_at: Timestamp,
         reason: String,
     },
     /// Recovery reclaims an indefinite lease whose heartbeat lapsed
     Reclaim {
         lease_id: LeaseId,
+        #[serde(serialize_with = "crate::domain::serialize_timestamp")]
         reclaimed_at: Timestamp,
         reason: String,
     },
@@ -129,6 +139,7 @@ pub struct ClaimLogEntry {
     pub schema_version: u32,
     /// Sequence number for total ordering
     pub seq: u64,
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub timestamp: Timestamp,
     #[serde(flatten)]
     pub operation: ClaimOp,

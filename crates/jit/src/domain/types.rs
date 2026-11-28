@@ -13,6 +13,39 @@ use std::str::FromStr;
 
 pub const SHORT_ID_LENGTH: usize = 8;
 
+/// The stored spelling of `at`: RFC 3339 in UTC with a `Z` suffix and a fraction
+/// of exactly 3, 6 or 9 digits, the fewest that hold its nanoseconds (none for a
+/// whole second). Stored records must re-serialize byte for byte, so this spelling
+/// is part of the storage format; every stored timestamp field serializes through
+/// [`serialize_timestamp`] or [`serialize_optional_timestamp`].
+pub fn format_timestamp(at: Timestamp) -> String {
+    match at.subsec_nanosecond() {
+        0 => at.to_string(),
+        n if n % 1_000_000 == 0 => format!("{at:.3}"),
+        n if n % 1_000 == 0 => format!("{at:.6}"),
+        _ => format!("{at:.9}"),
+    }
+}
+
+/// Serializes a timestamp field in its stored spelling ([`format_timestamp`]).
+pub fn serialize_timestamp<S: serde::Serializer>(
+    at: &Timestamp,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&format_timestamp(*at))
+}
+
+/// Serializes an optional timestamp field in its stored spelling ([`format_timestamp`]).
+pub fn serialize_optional_timestamp<S: serde::Serializer>(
+    at: &Option<Timestamp>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match at {
+        Some(at) => serializer.serialize_some(&format_timestamp(*at)),
+        None => serializer.serialize_none(),
+    }
+}
+
 /// JSON-schema stand-in for a [`Timestamp`] field (`#[schemars(with = ...)]`):
 /// an inline RFC 3339 `date-time` string, which `jiff` does not describe itself.
 pub struct TimestampSchema;
@@ -311,6 +344,7 @@ pub struct GateState {
     pub updated_by: Option<Assignee>,
     /// When the gate was last updated
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub updated_at: Timestamp,
     /// The gate run this status was projected from, which every latest-run view
     /// selects; absent while no run has been recorded since the gate became
@@ -361,9 +395,11 @@ pub struct Issue {
     pub content_format: Option<ContentFormat>,
     /// When the issue was created (serialized as an RFC 3339 timestamp)
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub created_at: Timestamp,
     /// When the issue was last updated (serialized as an RFC 3339 timestamp)
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub updated_at: Timestamp,
     /// When the issue FIRST entered [`State::Ready`] (RFC 3339 timestamp).
     ///
@@ -374,6 +410,7 @@ pub struct Issue {
     /// every state except `ready`. Skipped on serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
     pub first_ready_at: Option<Timestamp>,
     /// When the issue was FIRST claimed/assigned (RFC 3339 timestamp).
     ///
@@ -384,6 +421,7 @@ pub struct Issue {
     /// when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
     pub claimed_at: Option<Timestamp>,
     /// When the issue FIRST reached [`State::Done`] (RFC 3339 timestamp).
     ///
@@ -394,6 +432,7 @@ pub struct Issue {
     /// serialize when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
     pub done_at: Option<Timestamp>,
     /// The lifecycle state this issue held immediately before entering
     /// [`State::Archived`], making `Archived` terminality-preserving
@@ -828,9 +867,11 @@ pub struct GateRunResult {
     pub status: GateRunStatus,
     /// When execution started
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub started_at: Timestamp,
     /// When execution completed
     #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+    #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
     pub completed_at: Option<Timestamp>,
     /// Duration in milliseconds
     pub duration_ms: Option<u64>,
@@ -1362,6 +1403,7 @@ pub struct Event {
     id: String,
     /// The single timestamp of the mutation that recorded this event.
     #[schemars(with = "crate::domain::TimestampSchema")]
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     timestamp: Timestamp,
     /// What this event records.
     #[serde(flatten)]
@@ -2483,20 +2525,21 @@ mod tests {
     }
 
     #[test]
-    fn test_issue_timestamps_round_trip_stored_rfc3339_utc_form() {
-        let stored = "2026-06-09T22:04:45.056922663Z";
-        let mut value = serde_json::to_value(fixture_issue("Test".into(), "Desc".into())).unwrap();
-        value["created_at"] = stored.into();
+    fn test_issue_timestamps_round_trip_every_stored_fraction_spelling() {
+        let fixture = serde_json::to_value(fixture_issue("Test".into(), "Desc".into())).unwrap();
+        for stored in [
+            "2026-01-09T23:21:50Z",
+            "2026-01-09T23:21:50.480Z",
+            "2026-01-09T23:21:50.000123Z",
+            "2026-11-28T20:32:24.273129790Z",
+        ] {
+            let mut value = fixture.clone();
+            value["created_at"] = stored.into();
 
-        let issue: Issue = serde_json::from_value(value).unwrap();
-        assert_eq!(
-            issue.created_at,
-            Timestamp::from_second(1_781_042_685)
-                .unwrap()
-                .checked_add(jiff::SignedDuration::from_nanos(56_922_663))
-                .unwrap()
-        );
-        assert_eq!(serde_json::to_value(&issue).unwrap()["created_at"], stored);
+            let issue: Issue = serde_json::from_value(value).unwrap();
+            assert_eq!(issue.created_at, stored.parse::<Timestamp>().unwrap());
+            assert_eq!(serde_json::to_value(&issue).unwrap()["created_at"], stored);
+        }
     }
 
     mod event_assignee_tests {

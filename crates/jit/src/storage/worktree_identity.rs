@@ -45,10 +45,12 @@ pub struct WorktreeIdentity {
     pub root: String,
 
     /// When this worktree identity was created
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub created_at: Timestamp,
 
     /// When this worktree was relocated (if applicable)
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
     pub relocated_at: Option<Timestamp>,
 }
 

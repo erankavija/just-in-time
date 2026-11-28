@@ -1178,7 +1178,7 @@ impl From<&Issue> for IssueUpdateResponse {
             id: issue.id.clone(),
             short_id: issue.short_id(),
             state: issue.state,
-            updated_at: issue.updated_at.to_string(),
+            updated_at: crate::domain::format_timestamp(issue.updated_at),
         }
     }
 }
@@ -1348,8 +1348,8 @@ impl GateRunSummary {
             key: r.gate_key.clone(),
             stage: r.stage,
             status: r.status,
-            started_at: r.started_at.to_string(),
-            completed_at: r.completed_at.map(|t| t.to_string()),
+            started_at: crate::domain::format_timestamp(r.started_at),
+            completed_at: r.completed_at.map(crate::domain::format_timestamp),
             duration_ms: r.duration_ms,
             exit_code: r.exit_code,
             termination: r.termination,
@@ -1806,10 +1806,16 @@ mod tests {
 
         assert_eq!(
             v["first_ready_at"],
-            serde_json::Value::String(at.to_string())
+            serde_json::Value::String(crate::domain::format_timestamp(at))
         );
-        assert_eq!(v["claimed_at"], serde_json::Value::String(at.to_string()));
-        assert_eq!(v["done_at"], serde_json::Value::String(at.to_string()));
+        assert_eq!(
+            v["claimed_at"],
+            serde_json::Value::String(crate::domain::format_timestamp(at))
+        );
+        assert_eq!(
+            v["done_at"],
+            serde_json::Value::String(crate::domain::format_timestamp(at))
+        );
     }
 
     #[test]
@@ -1995,7 +2001,7 @@ mod tests {
         assert_eq!(gate["key"], "tests");
         assert_eq!(gate["status"], "passed");
         assert_eq!(gate["exit_code"], 0);
-        assert_eq!(gate["last_run_at"], run_at.to_string());
+        assert_eq!(gate["last_run_at"], crate::domain::format_timestamp(run_at));
     }
 
     #[test]

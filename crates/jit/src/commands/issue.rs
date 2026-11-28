@@ -43,7 +43,7 @@ impl GateView {
         GateView {
             key: key.clone(),
             status,
-            last_run_at: latest.map(|r| r.started_at.to_string()),
+            last_run_at: latest.map(|r| crate::domain::format_timestamp(r.started_at)),
             exit_code: latest.and_then(|r| r.exit_code),
             absent_run_id: None,
         }
@@ -195,11 +195,11 @@ impl IssueShowResponse {
                 .collect(),
             labels: issue.labels,
             content_format: issue.content_format,
-            created_at: issue.created_at.to_string(),
-            updated_at: issue.updated_at.to_string(),
-            first_ready_at: issue.first_ready_at.map(|t| t.to_string()),
-            claimed_at: issue.claimed_at.map(|t| t.to_string()),
-            done_at: issue.done_at.map(|t| t.to_string()),
+            created_at: crate::domain::format_timestamp(issue.created_at),
+            updated_at: crate::domain::format_timestamp(issue.updated_at),
+            first_ready_at: issue.first_ready_at.map(crate::domain::format_timestamp),
+            claimed_at: issue.claimed_at.map(crate::domain::format_timestamp),
+            done_at: issue.done_at.map(crate::domain::format_timestamp),
         }
     }
 

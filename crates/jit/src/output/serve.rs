@@ -32,6 +32,7 @@ pub enum ServeResponse {
         log_file: Option<PathBuf>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[schemars(with = "Option<crate::domain::TimestampSchema>")]
+        #[serde(serialize_with = "crate::domain::serialize_optional_timestamp")]
         started_at: Option<Timestamp>,
     },
     Started {

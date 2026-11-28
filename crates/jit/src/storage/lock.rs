@@ -100,8 +100,10 @@ pub struct LockMetadata {
     /// Agent identifier (e.g., "agent:copilot-1")
     pub agent_id: String,
     /// When the lock was acquired
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub created_at: Timestamp,
     /// Last time the lock was updated
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub last_updated: Timestamp,
 }
 

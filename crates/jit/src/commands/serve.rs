@@ -20,6 +20,7 @@ use anyhow::{bail, Context, Result};
 pub struct ServerPidFile {
     pub pid: u32,
     pub port: u16,
+    #[serde(serialize_with = "crate::domain::serialize_timestamp")]
     pub started_at: Timestamp,
     pub data_dir: PathBuf,
     pub log_file: PathBuf,
