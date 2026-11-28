@@ -21,7 +21,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "backlog",
+  "state": "ready",
   "title": "Cut non-essential comments in the domain, graph, validation and declaration modules",
-  "updated_at": "2026-11-28T11:26:58.607443398Z"
+  "updated_at": "2026-11-28T11:39:22.162283615Z"
 }
