@@ -63,7 +63,7 @@ export function ContainerView({ view, update, params, snapshot }) {
               ? html`<${Artifacts} snapshot=${snapshot} rootId=${c.id} params=${params} update=${update}
           open=${(/** @type {string} */ id, /** @type {string} */ path) => ({ view: 'doc', id, path, frag: '' })} />`
               : html`
-        <div class="tools muted"><${StateLegend} styles=${view.bars.map((b) => b.style)} />
+        <div class="tools muted"><${StateLegend} styles=${view.styles} />
           <span>Bars run from claim to close, or from first ready while unclaimed; a dotted start has no recorded start; ◇ was never ready. Drag with a mouse to zoom.</span>
           <button type="button" onClick=${() => update(zoomIn(view.range))}>Zoom in</button>
           ${

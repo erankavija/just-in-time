@@ -5,7 +5,7 @@ import { chooseLevel, containerAt, containerLevels, coverage, defaultLevel, isOp
 import { levelTones } from './openwork.js';
 import { NARROW } from './params.js';
 import { counted } from './plural.js';
-import { styleOf } from './states.js';
+import { STATE_STYLES, styleOf } from './states.js';
 import { buildLanes, DAY, dayStart, timeTicks, weeklyCompletions } from './time.js';
 
 /** @typedef {import('./api.js').Snapshot} Snapshot */
@@ -25,16 +25,12 @@ const LABEL_WIDTH_NARROW = 150;
 export const NOW_CARD = 60;
 const NOW_HEADER = 30;
 
-const SECTIONS = [
-  { key: 'in_progress', label: 'In progress', has: (/** @type {GraphNode} */ n) => n.state === 'in_progress' },
-  { key: 'gated', label: 'Gated', has: (/** @type {GraphNode} */ n) => n.state === 'gated' },
-  { key: 'ready', label: 'Ready', has: (/** @type {GraphNode} */ n) => n.state === 'ready' && !n.blocked },
-  {
-    key: 'waiting',
-    label: 'Waiting on dependencies',
-    has: (/** @type {GraphNode} */ n) => n.state === 'backlog' || (n.state === 'ready' && n.blocked),
-  },
-];
+/** The Now column's sections: one per open state style, furthest along first. */
+const SECTIONS = STATE_STYLES.filter((s) => ['in_progress', 'gated', 'ready', 'blocked', 'backlog'].includes(s.key)).map((s) => ({
+  key: s.key,
+  label: s.label,
+  has: (/** @type {GraphNode} */ n) => styleOf(n.state, n.blocked) === s.key,
+}));
 
 /** The range `params` selects, the last `DEFAULT_SPAN` by default. @param {Params} params @param {number} now */
 export const timelineRange = (params, now) => ({ start: params.from ?? dayStart(now - DEFAULT_SPAN), end: params.to ?? now });

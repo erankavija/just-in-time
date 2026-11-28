@@ -130,7 +130,7 @@ a dark and a light value; the other tokens are shared by both themes.
 | `--open` | A lane's open-work mark |
 | `--span` | A lane's span of closed work |
 | `--span-open` | A lane's span while work is open |
-| `--label-bg` | Labels over hatched bars |
+| `--on-state` | Text on a bar filled with a state's colour |
 | `--window-bg` | The chosen range on the completion chart |
 | `--hit` | A selected fragment of a document |
 | `--hit-strong` | The selected key of a structured document |

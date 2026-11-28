@@ -164,7 +164,9 @@ for (const [name, t] of Object.entries(THEMES)) {
     };
     for (const fg of TEXT) for (const bg of SURFACES) need(`${fg} on ${bg}`, c(fg), c(bg), 4.5);
     for (const bg of ['hit', 'hit-strong', 'window-bg', 'frame-bg']) need(`text on ${bg}`, c('text'), over(bg, c('card')), 4.5);
-    need('text on label-bg', c('text'), over('label-bg', c('hist')), 4.5);
+    // The label and every cue line (outline, strike) on a state's fill.
+    for (const state of ['ready', 'progress', 'gated', 'blocked', 'backlog', 'done', 'rejected', 'archived'])
+      need(`on-state on ${state}`, c('on-state'), c(state), 4.5);
     for (const mark of MARKS) for (const bg of ['bg', 'card', 'panel', 'group-bg']) need(`${mark} on ${bg}`, c(mark), c(bg), 3);
     for (const mark of ['hist', 'open', 'span', 'span-open']) need(`${mark} on bg`, c(mark), c('bg'), 3);
     for (const lv of LEVELS) {

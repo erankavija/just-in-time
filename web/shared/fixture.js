@@ -24,6 +24,7 @@ const HOUR = 3_600_000;
  * @property {string} [state]
  * @property {string|null} [parent]
  * @property {string[]} [deps]
+ * @property {boolean} [blocked]  What the server reports for unmet dependencies.
  * @property {number|null} [created]  Hours before NOW.
  * @property {number|null} [ready]
  * @property {number|null} [claimed]
@@ -54,7 +55,7 @@ export function makeSnapshot(specs) {
     priority: 'normal',
     assignee: null,
     labels: s.labels ?? [],
-    blocked: false,
+    blocked: s.blocked ?? false,
     type: s.type ?? 'leaf',
     parent: s.parent ? full(s.parent) : null,
     children: specs.filter((c) => c.parent === s.id).map((c) => full(c.id)),

@@ -75,6 +75,8 @@ export function prepareContainer(snapshot, params, available) {
     zoomed: params.from !== null || params.to !== null,
     ticks: timeTicks(range, plot.width).map((t) => ({ ...t, x: x(t.at) })),
     bars,
+    /** The styles of the bars and markers inside the plotted range, for the legend. */
+    styles: bars.filter((b) => b.left + b.width >= 0 && b.left <= plot.width).map((b) => b.style),
     height: bars.length * ROW_HEIGHT,
     closedX: closedAt ? x(closedAt) : null,
     edges: edges.map((e) => {

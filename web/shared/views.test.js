@@ -43,6 +43,31 @@ test('test_prepareContainer_draws_short_bars_at_the_minimum_width', () => {
   assert.ok(view.bars.every((b) => b.width >= MIN_BAR));
 });
 
+test('test_prepareContainer_legend_lists_only_the_states_of_bars_inside_the_plotted_range', () => {
+  const s = makeSnapshot([
+    { id: 'box', type: 'inner' },
+    { id: 'old', parent: 'box', state: 'done', claimed: 2000, done: 1900 },
+    { id: 'new', parent: 'box', state: 'in_progress', claimed: 10 },
+  ]);
+  const at = (/** @type {number} */ h) => s.loadedAt - h * 3_600_000;
+  const all = prepareContainer(s, { ...readParams(''), id: 'box' }, { width: 1400, height: 800 });
+  const zoomed = prepareContainer(s, { ...readParams(''), id: 'box', from: at(20), to: at(0) }, { width: 1400, height: 800 });
+  assert.deepEqual(new Set(all?.styles), new Set(['done', 'in_progress']));
+  assert.deepEqual(new Set(zoomed?.styles), new Set(['in_progress']));
+});
+
+test('test_prepareTimeline_puts_each_open_issue_in_the_now_section_of_its_state_style', () => {
+  const s = makeSnapshot([
+    { id: 'dep', state: 'ready' },
+    { id: 'blk', state: 'ready', deps: ['dep'], blocked: true },
+    { id: 'bkl', state: 'backlog' },
+    { id: 'wip', state: 'in_progress', claimed: 5 },
+  ]);
+  const view = prepareTimeline(s, [], readParams(''), { width: 1400, height: 2000 });
+  const sections = Object.fromEntries(view.now.map((sec) => [sec.key, sec.cards.map((n) => n.short_id.slice(0, 3))]));
+  assert.deepEqual(sections, { in_progress: ['wip'], ready: ['dep'], blocked: ['blk'], backlog: ['bkl'] });
+});
+
 test('test_brushRange_treats_a_click_as_no_range_and_maps_a_drag_onto_the_domain', () => {
   const domain = { start: 0, end: 1000 };
   assert.equal(brushRange(10, 12, 100, domain), null);

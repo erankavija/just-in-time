@@ -48,3 +48,9 @@ test('test_every_state_style_has_a_non_colour_cue_no_other_style_shares_on_bars_
     assert.equal(new Set(cues).size, KEYS.length, `${shape}: ${JSON.stringify(cues)}`);
   }
 });
+
+test('test_never_ready_markers_carry_their_states_outline_so_backlog_and_blocked_differ_without_colour', () => {
+  assert.match(declarationsOf('.unready'), /outline: var\(--outline-width\) var\(--outline-style\)/);
+  const outline = (/** @type {string} */ key) => declarationsOf(`.st-${key}`).replace(/--st:[^;]*;/, '');
+  assert.notEqual(outline('backlog'), outline('blocked'));
+});
