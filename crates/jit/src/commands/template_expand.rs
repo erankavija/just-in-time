@@ -45,7 +45,6 @@ pub struct DeltaEdge {
 pub struct PlannedNode {
     /// The template role this issue is created for.
     pub role: String,
-    /// Title of the created issue.
     pub title: String,
     /// Interpolated, guaranteed non-empty description.
     pub description: String,
@@ -62,18 +61,14 @@ pub struct PlannedNode {
 /// The gates a template anchor declares, bound to the anchor's issue id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnchorGates {
-    /// Full id of the issue bound to the anchor.
     pub anchor_issue_id: IssueId,
-    /// Gate names to attach to it.
     pub gates: Vec<GateKey>,
 }
 
 /// One container dependency a transform moves onto the node of `role`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedUpstreamMove {
-    /// The created node's template role that receives the dependency.
     pub role: String,
-    /// The moved dependency's full id.
     pub dependency: IssueId,
 }
 
@@ -85,14 +80,11 @@ pub struct PlannedUpstreamMove {
 /// reduction from stranding an edge mid-operation.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TemplateDelta {
-    /// Issues to create, in template-node order.
     pub creates: Vec<PlannedNode>,
     /// Edges to add: the internal `depends_on` edges, then the `anchor_edges`,
     /// then each transform's new edges.
     pub add_edges: Vec<DeltaEdge>,
-    /// Edges to remove: each transform's removals.
     pub remove_edges: Vec<DeltaEdge>,
-    /// Gates to attach to bound anchor issues.
     pub anchor_gates: Vec<AnchorGates>,
     /// The container dependencies the transforms move, one per moved edge pair
     /// in `add_edges`/`remove_edges`.
@@ -203,7 +195,6 @@ pub fn expand_template(
 
     let declared_role = |role: &str| template.nodes.iter().any(|n| n.role == role);
 
-    // 1. Internal `depends_on` edges (node → dep-role node).
     let mut add_edges: Vec<DeltaEdge> = Vec::new();
     for node in &template.nodes {
         for dep_role in &node.depends_on {
@@ -221,7 +212,6 @@ pub fn expand_template(
         }
     }
 
-    // 2. Anchor edges (bound anchor → created node): "anchor depends on node".
     for edge in &template.anchor_edges {
         let anchor_id = binding(resolved_bindings, template, &edge.from)?;
         if !declared_role(&edge.to) {
@@ -237,9 +227,6 @@ pub fn expand_template(
         });
     }
 
-    // 3. Transforms, dispatched by kind. `move-upstream-to-role` moves the
-    //    container's PRE-APPLY upstream deps onto the target role's node: the
-    //    role node gains each dep, the container loses it.
     let mut remove_edges: Vec<DeltaEdge> = Vec::new();
     let mut upstream_moves: Vec<PlannedUpstreamMove> = Vec::new();
     let container_anchor = resolved_bindings
@@ -278,7 +265,6 @@ pub fn expand_template(
         }
     }
 
-    // 4. Anchor gates, attached to each bound anchor issue.
     let anchor_gates: Vec<AnchorGates> = template
         .anchors
         .iter()
@@ -372,9 +358,6 @@ pub fn validate_delta_acyclic<'a>(
     .map_err(|path| crate::graph::GraphError::CycleDetected { path }.into())
 }
 
-/// The container membership labels every created node inherits: all of the
-/// container's labels EXCEPT its own `type:` label (which each node replaces with
-/// its own).
 fn inherited_membership_labels(container: &Issue) -> Vec<String> {
     container
         .labels
@@ -422,20 +405,13 @@ pub(super) fn node_description(node: &TemplateNode, context: &InterpolationConte
     }
 }
 
-/// The declarations shared by the tests of every derivation that resolves a
-/// template document declaration: the apply engine here, and the capture-path
-/// and refresh derivations in [`super::template`].
-///
-/// One container, its document directory, and one bracket template for all
-/// of them, so a test comparing two derivations compares their answers to
-/// the same declaration rather than to a copied string
+/// Shared document-path fixtures keep derivations under the same declarations
 /// (`@/inv/shared-test-contracts`).
 #[cfg(test)]
 pub(crate) mod test_declarations {
     use super::*;
     use crate::templates::TemplateRegistry;
 
-    /// The type vocabulary the shared templates are loaded against.
     pub(crate) const HIERARCHY: [&str; 3] = ["epic", "planning", "breakdown"];
 
     /// The document directory `container` owns under the default
@@ -449,7 +425,6 @@ pub(crate) mod test_declarations {
         .repository_relative()
     }
 
-    /// The container every derivation resolves its declarations for.
     pub(crate) fn container(id: &IssueId) -> Issue {
         let mut issue = crate::test_utils::fixture_issue(
             "Auth epic".to_string(),
@@ -460,7 +435,6 @@ pub(crate) mod test_declarations {
         issue
     }
 
-    /// The named template of `toml`, loaded against [`HIERARCHY`].
     pub(crate) fn template_from(toml: &str, name: &str) -> GraphTemplate {
         TemplateRegistry::from_toml_str(toml, &HIERARCHY)
             .unwrap()
@@ -469,12 +443,7 @@ pub(crate) mod test_declarations {
             .clone()
     }
 
-    /// A bracket template whose planning node declares `doc` and whose
-    /// description is exactly its interpolated document path, so a delta reports
-    /// the path the declaration produces ([`planned_document`]).
-    ///
-    /// The breakdown node carries its declared container label, which locates an
-    /// applied bracket, so the same template drives a fresh apply and a refresh.
+    /// Shared bracket fixture for planning-document paths and refresh lookup.
     pub(crate) fn document_template(doc: &str) -> GraphTemplate {
         let toml = r#"
 [[template]]
@@ -500,7 +469,6 @@ applies_to = ["epic"]
         template_from(&toml, "doc")
     }
 
-    /// The document path the planning node of a [`document_template`] resolved.
     pub(crate) fn planned_document(delta: &TemplateDelta) -> &str {
         &delta
             .creates
@@ -510,17 +478,15 @@ applies_to = ["epic"]
             .description
     }
 
-    /// The anchor bindings a shared template is expanded under.
     pub(crate) fn bindings(container_id: &IssueId) -> BTreeMap<String, IssueId> {
         BTreeMap::from([("container".to_string(), container_id.clone())])
     }
 
-    /// The container anchor's pre-apply dependency snapshot.
+    /// The container anchor's pre-apply dependencies.
     pub(crate) fn snapshots(container_deps: &[IssueId]) -> BTreeMap<String, Vec<IssueId>> {
         BTreeMap::from([("container".to_string(), container_deps.to_vec())])
     }
 
-    /// Expand `template` against these declarations.
     pub(crate) fn expand(
         template: &GraphTemplate,
         container: &Issue,
@@ -606,7 +572,6 @@ applies_to = ["epic"]
             .labels
             .contains(&format!("brackets:{}", container.short_id())));
 
-        // Internal B→P, anchor C→B, transform P→u1.
         assert_eq!(
             delta.add_edges,
             vec![
@@ -654,8 +619,7 @@ applies_to = ["epic"]
 
     #[test]
     fn test_expand_template_moves_only_pre_apply_upstream_deps() {
-        // The transform reads the SNAPSHOT, so an id absent from it is never
-        // moved even when the same delta wires an edge to it (APPB-02).
+        // APPB-02.
         let container = container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
@@ -738,7 +702,6 @@ applies_to = ["epic"]
         );
     }
 
-    /// A node's slug interpolates like its labels; a node without one plans none.
     #[test]
     fn test_expand_template_resolves_node_slug_tokens() {
         let mut template = plan_template();
@@ -871,9 +834,7 @@ applies_to = ["epic"]
 
     #[test]
     fn test_validate_delta_acyclic_models_transform_removals() {
-        // C→u1 exists and the transform moves it onto P, so the prospective graph
-        // is C→B→P→u1. Without modeling the REMOVAL of C→u1 this is still acyclic,
-        // so assert the positive case: a graph whose only cycle the removal breaks.
+        // The stored cycle is broken only if the prospective graph applies the removal.
         let template = template_from(
             r#"
 [[template]]
@@ -904,8 +865,7 @@ applies_to = ["epic"]
             )]),
         )
         .unwrap();
-        // u1 depends on c1, and c1 depends on u1: the store is already cyclic
-        // EXCEPT that the transform removes c1→u1, leaving u1→c1 and P→u1.
+        // The store's c1→u1→c1 cycle is broken by removing c1→u1 and adding P→u1.
         let store = BTreeMap::from([
             (
                 crate::test_utils::issue_id(0x9129_512f_befc_1e85_08dc_7963_1590_ce6c),
@@ -955,8 +915,7 @@ applies_to = ["epic"]
     #[test]
     fn test_node_description_falls_back_when_blank_or_whitespace() {
         let issue = crate::test_utils::fixture_issue("Epic Y".to_string(), String::new());
-        // An explicitly empty template and a whitespace-only one must both fall
-        // back to the non-empty role/title line (APPA-02).
+        // APPA-02.
         for desc in ["", "   \n\t "] {
             let node = TemplateNode {
                 role: "planning".to_string(),
@@ -984,10 +943,6 @@ applies_to = ["epic"]
 
     #[test]
     fn test_node_labels_interpolates_and_replaces_container_type_label() {
-        // The final label set a created node carries: inherited container
-        // membership labels (NOT the container's own `type:`), the node's own
-        // `type:<node.type>`, and its interpolated `labels`. The `{container.short_id}`
-        // token in a node label must resolve to the container's short id.
         let container = container(&crate::test_utils::issue_id(
             0xf45600000000000000000000abc123de,
         ));

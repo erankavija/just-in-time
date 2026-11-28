@@ -59,15 +59,8 @@ pub(crate) fn configuration_error(
     .map_err(|error| selected.explain_missing(error))
 }
 
-/// Error resolving a dotted `jit config get` key against an assembled
-/// configuration JSON snapshot ([`resolve_dotted_key`]).
-///
-/// Kept independent of IO and of [`anyhow::Error`] so [`resolve_dotted_key`]
-/// stays a pure, directly unit-tested function. [`ConfigOps::get_config`]
-/// converts either variant's message into the shared
-/// [`InvalidArgumentError`] (exit 2) — the same family every other CLI usage
-/// error in this codebase uses — rather than introducing a parallel
-/// classification path.
+/// Errors from resolving a dotted key; see [`ConfigOps::get_config`] for CLI
+/// handling.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ConfigKeyError {
     /// The first (top-level) path segment is not a section of the
@@ -75,38 +68,23 @@ pub enum ConfigKeyError {
     /// the snapshot itself (never a separately hand-maintained list, so it
     /// can't drift out of sync with it), sorted for determinism.
     #[error("unknown config key '{key}'; valid top-level sections: {sections}")]
-    UnknownSection {
-        /// The full dotted key the caller asked for.
-        key: String,
-        /// Comma-separated, sorted list of valid top-level section names.
-        sections: String,
-    },
+    UnknownSection { key: String, sections: String },
     /// A later path segment does not exist under its parent — whether the
     /// parent is a config section's field or a user-declared map (e.g. a
     /// namespace or item-kind name) — or the parent is a scalar/array with
     /// nothing further to descend into.
     #[error("unknown config key '{key}': no '{segment}' under '{parent}'")]
     UnknownField {
-        /// The full dotted key the caller asked for.
         key: String,
         /// The dotted path of the parent that was successfully resolved.
         parent: String,
-        /// The segment that does not exist under `parent`.
         segment: String,
     },
 }
 
-/// Walk a dotted key path (e.g. `documentation.root`,
-/// `type_hierarchy.types.epic`, `namespaces.type.unique`) against an
-/// already-assembled configuration JSON snapshot, returning the resolved
-/// value.
-///
-/// Pure and total over any [`serde_json::Value`] object tree — no IO, no
-/// knowledge of [`crate::config::JitConfig`]'s actual shape — so it
-/// is unit-tested directly against hand-built snapshots, decoupled from
-/// [`EffectiveConfig::full_snapshot`]'s IO-heavy assembly. An intermediate key
-/// (fewer segments than the value's depth) returns the WHOLE subtree at that
-/// point, not an error.
+/// Resolve dotted paths in an already-assembled [`serde_json::Value`] tree,
+/// independent of [`crate::config::JitConfig`]'s shape. An intermediate key
+/// returns its subtree.
 ///
 /// # Examples
 ///
@@ -163,7 +141,6 @@ pub fn resolve_dotted_key(
     Ok(current.clone())
 }
 
-/// Configuration operations of a [`CommandExecutor`].
 pub struct ConfigOps<'a, S: IssueStore> {
     exec: &'a CommandExecutor<S>,
 }
@@ -175,7 +152,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> ConfigOps<'_, S> {
-    /// The explicit layout selected when the executor was constructed.
     pub fn repository_layout(&self) -> Result<&crate::repository_state::RepositoryLayout> {
         self.exec.repository_layout()
     }
@@ -210,16 +186,10 @@ impl<S: IssueStore> ConfigOps<'_, S> {
     /// configuration surface (REQ-01 of jit:043ae624), returning the value the
     /// CLI needs to print.
     ///
-    /// Loads the same snapshot as `jit config show` through
-    /// [`Self::effective_config_snapshot`], then walks `key` with
-    /// [`resolve_dotted_key`]. An unknown key (top-level or
-    /// nested) surfaces as the shared [`InvalidArgumentError`] (exit 2) —
-    /// naming the valid top-level sections for an unknown top-level key —
-    /// rather than a bare `anyhow!` string, so `--json` callers get a
-    /// machine-readable `INVALID_ARGUMENT` error and plain callers get exit
-    /// code 2. A load/parse failure (e.g. a malformed `config.toml`) is left
-    /// unconverted, so it is classified the same way every other config-load
-    /// failure in this codebase is, not misreported as a bad argument.
+    /// Loads the snapshot through [`Self::effective_config_snapshot`], then walks
+    /// `key` with [`resolve_dotted_key`]. Unknown keys become
+    /// [`InvalidArgumentError`] (exit 2); `--json` reports `INVALID_ARGUMENT`.
+    /// Load and parse failures keep their configuration-error classification.
     pub fn get_config(&self, key: &str) -> Result<ConfigGetOutcome>
     where
         S: crate::storage::RepositoryStateStore,
@@ -475,8 +445,6 @@ schema = 1
         assert!(err.to_string().contains("valid top-level sections"));
     }
 
-    /// The configuration error `jit validate` reports for an initialized
-    /// repository whose data-root `file` holds `bytes`.
     fn configuration_error_with(
         file: &str,
         bytes: &[u8],
