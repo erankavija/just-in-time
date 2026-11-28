@@ -1,5 +1,7 @@
-/* Colour tokens, dark and light. Every colour the stylesheets use is one of
-   these; theme.test.js computes the contrast of their pairs in both themes.
+/* The UI's tokens: colours, dark and light, then type, spacing and shape.
+   Every colour, font family, font size, spacing and radius the stylesheets and
+   components use is one of these (theme.test.js checks it, and computes the
+   contrast of the colour pairs in both themes).
    The light block appears twice, for the system preference and for an
    explicit choice (`data-theme` on the root), and the test keeps them equal.
    --line is a decorative hairline; --border outlines a control or card. */
@@ -43,4 +45,17 @@
   --lv0: #b0306a; --lv1: #1f63c6; --lv2: #0b7f86; --lv3: #6a4fd0; --lv4: #86662a; --lvleaf: #5b6475;
   --lv-border: 100%; --lv-frame: 100%;
   color-scheme: light;
+}
+
+/* Type, spacing and shape tokens, the same in both themes. Spacing and
+   radius tokens are named by their size in px; every padding, margin, gap
+   and radius the stylesheets use is one of them. */
+:root {
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 15px; --text-2xl: 16px;
+  --space-1: 1px; --space-2: 2px; --space-3: 3px; --space-4: 4px; --space-5: 5px; --space-6: 6px; --space-8: 8px;
+  --space-10: 10px; --space-12: 12px; --space-14: 14px; --space-16: 16px; --space-18: 18px; --space-20: 20px; --space-24: 24px;
+  --radius-1: 1px; --radius-3: 3px; --radius-4: 4px; --radius-5: 5px; --radius-6: 6px; --radius-8: 8px; --radius-10: 10px;
+  --page-width: 1068px; --feed-width: 900px;
 }

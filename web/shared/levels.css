@@ -11,7 +11,7 @@
 .node { background-image: linear-gradient(var(--lv, transparent), var(--lv, transparent)); background-size: 100% var(--band, 0px);
   background-repeat: no-repeat; }
 .node .title { font-weight: var(--weight, 400); }
-.type { border: 1px solid color-mix(in srgb, var(--lv, var(--border)) var(--lv-border), var(--card)); border-radius: 4px; padding: 0 4px;
+.type { border: 1px solid color-mix(in srgb, var(--lv, var(--border)) var(--lv-border), var(--card)); border-radius: var(--radius-4); padding: 0 var(--space-4);
   background: color-mix(in srgb, var(--lv, var(--line)) 22%, var(--card)); color: var(--text); white-space: nowrap; }
 .frame:is(.lv-0, .lv-1, .lv-2, .lv-3, .lv-4, .lv-leaf) { border-color: color-mix(in srgb, var(--lv) var(--lv-frame), var(--bg));
   background: color-mix(in srgb, var(--lv) 6%, transparent); }
@@ -20,10 +20,10 @@
 
 /* The toolbar legend: level → tone, types, and icons. */
 .levels { position: relative; }
-.levels > summary { cursor: pointer; border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; list-style: none; }
+.levels > summary { cursor: pointer; border: 1px solid var(--border); border-radius: var(--radius-4); padding: var(--space-3) var(--space-8); list-style: none; }
 .legend-pop { position: fixed; z-index: 5; width: max-content; max-width: min(360px, 90vw);
-  display: grid; gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
-.lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.lrow .swatch { width: 28px; height: 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--card)
+  display: grid; gap: var(--space-6); padding: var(--space-10); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-6); font-size: var(--text-sm); }
+.lrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
+.lrow .swatch { width: 28px; height: 14px; border-radius: var(--radius-3); border: 1px solid var(--border); background: var(--card)
   linear-gradient(var(--lv), var(--lv)) top / 100% max(var(--band), 1px) no-repeat; }
 @media (pointer: coarse) { .levels > summary { min-height: 36px; display: flex; align-items: center; } }

@@ -75,7 +75,7 @@ export function TimelineView({ view, update }) {
           <div class="window" style=${win} />
         </div>
         <${Axis} ticks=${view.historyTicks} />
-        <div class="h2" style=${{ margin: '6px 0 4px' }}>Closed work by container
+        <div class="h2 section-title">Closed work by container
           <span class="sub">${view.lanes.length} with work closed in the range · one mark per day, taller means more closed</span></div>
         <div class="lanes" style=${{ '--label': `${view.labelWidth}px`, '--track': `minmax(${MIN_TRACK}px, 1fr)` }}>
           <div class="lane axisrow"><span class="name" /><${Axis} ticks=${view.rangeTicks} /></div>

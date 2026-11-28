@@ -1,8 +1,10 @@
 // Contrast of the colour tokens, computed from theme.css in both themes:
 // text pairs at least 4.5:1, non-text marks (outlines, edges, bars, bands,
 // chip and frame borders) at least 3:1 (WCAG 1.4.3, 1.4.11).
+// Outside theme.css, no stylesheet or component writes a colour, font family,
+// font size, spacing or radius except through a token.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const css = (/** @type {string} */ name) => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -48,6 +50,48 @@ test('test_theme_light_blocks_for_the_system_preference_and_the_explicit_choice_
 test('test_theme_stylesheets_name_every_colour_by_token', () => {
   for (const name of ['style.css', 'detail.css', 'levels.css']) {
     assert.deepEqual(css(name).match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], name);
+  }
+});
+
+/** Properties whose every value must come from a token. */
+const TOKENIZED = /^(font|font-size|font-family|padding|margin|gap|row-gap|column-gap|border-radius)(-[a-z-]+)?$/;
+/** A length written as a number with a unit, or a font family named in place. */
+const LITERAL = /(?<![\w-])\d+(\.\d+)?(px|em|rem|pt)\b|["']|\b(sans-serif|serif|monospace|system-ui|ui-monospace)\b/;
+
+test('test_theme_stylesheets_take_every_font_spacing_and_radius_from_a_token', () => {
+  for (const name of ['style.css', 'detail.css', 'levels.css']) {
+    const literals = [...css(name).matchAll(/(?<![\w-])([a-z-]+)\s*:\s*([^;{}]+)/g)]
+      .filter(([, prop, value]) => TOKENIZED.test(prop) && LITERAL.test(value.replace(/var\([^)]*\)/g, '')))
+      .map(([decl]) => decl.trim());
+    assert.deepEqual(literals, [], name);
+  }
+});
+
+/** The object literal of every `style=${{ … }}` attribute in `source`, nested braces included. @param {string} source */
+function inlineStyles(source) {
+  return [...source.matchAll(/style=\$\{\{/g)].map((m) => {
+    const start = (m.index ?? 0) + m[0].length;
+    let depth = 2;
+    let at = start;
+    for (; at < source.length && depth > 0; at++) depth += source[at] === '{' ? 1 : source[at] === '}' ? -1 : 0;
+    return source.slice(start, at);
+  });
+}
+
+test('test_components_write_no_colour_font_spacing_or_radius_literal_in_inline_styles', () => {
+  const dir = new URL('../src/', import.meta.url);
+  const key =
+    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"])/;
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    const source = readFileSync(new URL(file, dir), 'utf8');
+    const styles = inlineStyles(source);
+    assert.deepEqual(
+      styles.filter((style) => key.test(style)),
+      [],
+      file,
+    );
+    assert.deepEqual(source.match(/style="[^"]*"/g) ?? [], [], `${file}: a literal style attribute`);
+    assert.deepEqual(source.match(/#[0-9a-f]{6}\b|rgba?\(/gi) ?? [], [], `${file}: a colour literal`);
   }
 });
 

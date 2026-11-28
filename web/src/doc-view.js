@@ -61,7 +61,7 @@ export function DocView({ snapshot, params, update }) {
   const meta = 'label' in doc ? [doc.doc_type, doc.format ?? spec.name, doc.origin] : ['repository file', spec.name];
   return html`<div class="docview" ref=${root}>
     <div class="mono muted">${issue ? html`<${Go} to=${{ ...back, path: null, frag: '' }}>${issue.short_id}<//> ${issue.label}` : 'Repository'}</div>
-    <div class="h2" style=${{ fontSize: '16px', margin: '4px 0' }}>${('label' in doc && doc.label) || doc.path}</div>
+    <div class="h2 page-title">${('label' in doc && doc.label) || doc.path}</div>
     <div class="tools muted">
       <span class="mono">${meta.filter(Boolean).join(' · ')}</span>
       <${CopyButton} text=${address} label="Copy address" />

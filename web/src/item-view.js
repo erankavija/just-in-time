@@ -48,7 +48,7 @@ export function ItemView({ params }) {
   return html`<div class="issue-page detail">
     <div class="tools muted"><${Go} to=${{ view: 'project', kind: item.kind, q: '', id: null }}>${item.kind}<//> / ${item.self_id}</div>
     <div class="mono muted"><${CopyButton} text=${item.qualified_id} /></div>
-    <div class="h2" style=${{ fontSize: '15px', marginTop: '4px' }}>${item.self_id}</div>
+    <div class="h2 item-title">${item.self_id}</div>
     <${Markdown} source=${item.text} />
     <h4>Source</h4>
     <div class="dep">${
