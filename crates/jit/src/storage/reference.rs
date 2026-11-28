@@ -349,6 +349,8 @@ fn documented_gate_verdict_path() -> String {
         .replace(digest.as_str(), "<inputs-digest>")
 }
 
+/// Fixed timestamp for the reference's sample records, so the projection is
+/// deterministic.
 fn sample_timestamp() -> DateTime<Utc> {
     DateTime::from_timestamp(1_768_000_000, 0).unwrap_or_default()
 }
@@ -636,6 +638,8 @@ mod tests {
     use std::path::PathBuf;
     use uuid::Uuid;
 
+    /// Absolute path of the committed reference, resolved from the crate root so
+    /// the test is independent of the process working directory.
     fn reference_path() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
@@ -665,6 +669,9 @@ mod tests {
         );
     }
 
+    /// REQ-04 (encoding): the projected keys are the keys the record actually
+    /// writes — the same `serde_json` encoding the repository-state finalizer
+    /// persists.
     #[test]
     fn test_gate_run_fields_match_serialized_record() {
         let record = serde_json::to_value(sample_gate_run()).expect("a gate run serializes");
