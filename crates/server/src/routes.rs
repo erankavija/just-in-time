@@ -1033,35 +1033,38 @@ struct ItemKindInfo {
     link_namespaces: Vec<String>,
 }
 
+/// The `{count, item_kinds}` envelope of the declared item kinds.
+#[derive(Debug, Serialize, Deserialize)]
+struct ItemKindsResponse {
+    count: usize,
+    item_kinds: Vec<ItemKindInfo>,
+}
+
 /// The declared item kinds, in name order.
 async fn get_item_kinds<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     RequestState(state): RequestState<S>,
-) -> Result<Json<Vec<ItemKindInfo>>, ApiFailure> {
+) -> Result<Json<ItemKindsResponse>, ApiFailure> {
     execute_blocking(&state, |executor| {
-        let declarations = executor.config().captured_declarations()?;
-        let kinds =
-            jit::domain::item::resolve_item_kinds(declarations.config().item_kinds.as_ref())
-                .map_err(|error| {
-                    InvalidArgumentError::new(format!(
-                        "invalid [item_kinds] configuration: {error}"
-                    ))
-                })?;
-        Ok(Json(
-            kinds
-                .iter()
-                .map(|kind| ItemKindInfo {
-                    name: kind.name().to_string(),
-                    aliases: kind.aliases().to_vec(),
-                    scope: kind.kind_scope(),
-                    source_of_truth: kind.source_of_truth(),
-                    source: kind
-                        .source()
-                        .or_else(|| kind.toml_source().map(|d| d.toml.as_str()))
-                        .map(str::to_string),
-                    link_namespaces: kind.link_namespaces().to_vec(),
-                })
-                .collect(),
-        ))
+        let item_kinds: Vec<ItemKindInfo> = executor
+            .items()
+            .kinds()?
+            .iter()
+            .map(|kind| ItemKindInfo {
+                name: kind.name().to_string(),
+                aliases: kind.aliases().to_vec(),
+                scope: kind.kind_scope(),
+                source_of_truth: kind.source_of_truth(),
+                source: kind
+                    .source()
+                    .or_else(|| kind.toml_source().map(|d| d.toml.as_str()))
+                    .map(str::to_string),
+                link_namespaces: kind.link_namespaces().to_vec(),
+            })
+            .collect();
+        Ok(Json(ItemKindsResponse {
+            count: item_kinds.len(),
+            item_kinds,
+        }))
     })
     .await
 }
@@ -2517,24 +2520,26 @@ mod tests {
     #[tokio::test]
     async fn test_get_item_kinds_serves_each_declared_kind_with_scope_and_link_namespaces() {
         let harness = item_harness();
-        let declarations = harness.executor.config().captured_declarations().unwrap();
-        let declared =
-            jit::domain::item::resolve_item_kinds(declarations.config().item_kinds.as_ref())
-                .unwrap();
+        let declared = harness.executor.items().kinds().unwrap();
         assert!(!declared.is_empty());
         let server = test_app(harness.executor);
 
         let response = server.get("/config/item-kinds").await;
 
         response.assert_status_ok();
-        let served: Vec<ItemKindInfo> = response.json();
-        assert_eq!(served.len(), declared.len());
-        served.iter().zip(&declared).for_each(|(info, kind)| {
-            assert_eq!(info.name, kind.name());
-            assert_eq!(info.scope, kind.kind_scope());
-            assert_eq!(info.link_namespaces, kind.link_namespaces());
-            assert_eq!(info.source.is_some(), kind.kind_scope().is_project());
-        });
+        let served: ItemKindsResponse = response.json();
+        assert_eq!(served.count, declared.len());
+        assert_eq!(served.item_kinds.len(), declared.len());
+        served
+            .item_kinds
+            .iter()
+            .zip(&declared)
+            .for_each(|(info, kind)| {
+                assert_eq!(info.name, kind.name());
+                assert_eq!(info.scope, kind.kind_scope());
+                assert_eq!(info.link_namespaces, kind.link_namespaces());
+                assert_eq!(info.source.is_some(), kind.kind_scope().is_project());
+            });
     }
 
     #[tokio::test]

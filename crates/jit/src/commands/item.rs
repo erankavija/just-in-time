@@ -98,6 +98,17 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             })
     }
 
+    /// The declared item kinds, in name order, from one capture of the
+    /// declarations. An invalid `[item_kinds]` table is an invalid argument.
+    pub fn kinds(&self) -> Result<Vec<ItemKind>> {
+        Self::item_kinds(&self.exec.captured_declarations()?)
+    }
+
+    /// Resolve the effective item kinds from the captured `[item_kinds]` registry.
+    ///
+    /// The engine bakes in no kinds: with no `[item_kinds]` table the result is
+    /// empty (see [`resolve_item_kinds`]). A profile package or repository-authored
+    /// config can supply the table.
     fn item_kinds(declarations: &Declarations) -> Result<Vec<ItemKind>> {
         resolve_item_kinds(declarations.config().item_kinds.as_ref()).map_err(|err| {
             crate::errors::InvalidArgumentError::new(format!(

@@ -73,7 +73,7 @@ export async function loadProject(origin) {
     getJson(`${origin}/api/gates`),
     getJson(`${origin}/api/config/namespaces`),
   ]);
-  return { kinds, gates, namespaces: namespaces.namespaces };
+  return { kinds: kinds.item_kinds, gates, namespaces: namespaces.namespaces };
 }
 
 /**
