@@ -1,0 +1,68 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "713d28fc74b41dbe52749d64f86f4154efa389ec",
+  "completed_at": "2026-11-28T16:42:51.789807348Z",
+  "duration_ms": 453990,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/server/src/routes.rs",
+        "id": "F1",
+        "line": 653,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/history-independent-cost",
+          "@/charter/D-19",
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Scoped reads clone and rebuild lookups over the entire historical graph even with a warm cache, leaving alignment finding B-1 unresolved."
+      },
+      {
+        "disposition": "blocking",
+        "file": "crates/server/src/routes.rs",
+        "id": "F2",
+        "line": 373,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Subtree issue lists use an ancestor-inclusive graph scope to select full records, returning and counting issues outside the requested subtree."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/doclist.js",
+        "id": "F3",
+        "line": 58,
+        "origin": "issue-impact",
+        "references": [
+          "@/inv/one-computation",
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Document folding still guesses the owned directory from a short-ID prefix instead of using server-provided origin and address_path, producing incorrect folders and leaving B-2 unresolved."
+      }
+    ],
+    "summary": "The three prior blockers are addressed; history-dependent scoped processing, ancestor records in subtree lists, and client-side document-directory guessing remain.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "96f0f958-9f7b-449c-a965-6964e81289bd",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T16:35:17.798861734Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 27649 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a22302-d787-7542-90c0-a5be1b309d33\n--------\nuser\n--- 27636 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 61 reachable commits tagged `jit:1fd8b9a4`; latest `713d28fc7`; uncommitted tracker records excluded.\nPolicy sources: `AGENTS.md`; `dev/TESTING.md`.\nResolved items: `@/issue/1fd8b9a4/requirement/REQ-01` through `@/issue/1fd8b9a4/requirement/REQ-08` (issue description); `@/inv/history-independent-cost`, `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/canonical-cutover`, `@/inv/architecture-dependency-direction`, `@/inv/domain-agnostic`, `@/inv/semantic-types`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/convention-convergence`, `@/inv/single-source-prose` (`.jit/invariants.toml`); `@/charter/D-19`, `@/charter/D-20` (`dev/vision/9db27a3a-charter.md`); `@/gate/jit-validate` (`.jit/gates.toml`).\nGate evidence: cargo-ci passed/0, npm-ci passed/0, docs-mechanical passed/0, jit-validate passed/0—all cover every attributable commit; doc-review passed/0 with partial coverage; security-review passed/null with ancestry unavailable. Prior code-review failed/1; its three blockers are addressed.\nTruncation recovery: Narrower commit, path, and line-range reads recovered relevant evidence; obsolete deleted implementations and historical record bodies were excluded from current-behavior assessment.\n\n1. **F1 — Medium; blocking; issue-impact:** Scoped reads still process the entire historical graph. In [routes.rs:653](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/server/src/routes.rs:653), even a warm-cache request clones the complete graph, rebuilds hierarchy maps over every issue, and filters the full node vector. A one-event page or small subtree request therefore grows with unrelated closed history. The tests establish bounded response size, not bounded processing cost. Retain the resolved lookup structures in the capture and select records directly. This remains unresolved alignment finding B-1; the documented exception covers `/api/completions`.\n\n2. **F2 — Medium; blocking; issue-impact:** Subtree issue lists include ancestor records. [routes.rs:373](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/server/src/routes.rs:373) selects full records using `ReadScope::Under`, whose result deliberately includes ancestors. For `outer → inner → leaf`, requesting `/api/issues?under=inner` also returns `outer`, counts it, and enumerates its documents. Select issue records through the existing containment-membership computation; include ancestors only in the placement nodes. The current fixture has no ancestor above its container.\n\n3. **F3 — Medium; blocking; issue-impact:** Document folding retains the directory guess prohibited by alignment finding B-2. [doclist.js:58](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/doclist.js:58) finds the first segment beginning with the issue’s short ID, ignoring the server’s `origin` and `address_path`. A read-only diagnostic confirmed that external `docs/abcd1234-reference/notes.md` displays as top-level `notes.md`; a configured document root containing that prefix also creates a false folder. Use the server-provided ownership and relative path for folding.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"The three prior blockers are addressed; history-dependent scoped processing, ancestor records in subtree lists, and client-side document-directory guessing remain.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Scoped reads clone and rebuild lookups over the entire historical graph even with a warm cache, leaving alignment finding B-1 unresolved.\",\"file\":\"crates/server/src/routes.rs\",\"line\":653,\"references\":[\"@/inv/history-independent-cost\",\"@/charter/D-19\",\"@/issue/1fd8b9a4/requirement/REQ-06\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Subtree issue lists use an ancestor-inclusive graph scope to select full records, returning and counting issues outside the requested subtree.\",\"file\":\"crates/server/src/routes.rs\",\"line\":373,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-06\"]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Document folding still guesses the owned directory from a short-ID prefix instead of using server-provided origin and address_path, producing incorrect folders and leaving B-2 unresolved.\",\"file\":\"web/shared/doclist.js\",\"line\":58,\"references\":[\"@/inv/one-computation\",\"@/issue/1fd8b9a4/requirement/REQ-06\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
