@@ -567,8 +567,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for offline profile application.** An adopter could previously download the
   native archive but still needed a second source to apply the workflow package
   offline; the archive now carries the package under
-  `packages/jit-dogfood/`. The `jit` and `jit-server` binaries and both license
-  texts remain at the extraction root, so the documented install step is
+  `packages/jit-dogfood/`. The `jit` and `jit-server` binaries and the license
+  text remain at the extraction root, so the documented install step is
   unchanged. The published asset set and checksum file are unchanged because
   the package rides inside the archive they already cover.
 
@@ -827,7 +827,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   smokes every artifact downstream of both, verifies that the tag is annotated
   and names the version the manifests declare, and then creates one GitHub
   release carrying the Linux x86_64 musl archive, the MCP tarball, a SHA-256
-  file covering both, both license texts, and `docs/release-notes/v<version>.md`
+  file covering both, the license text, and `docs/release-notes/v<version>.md`
   as its body — reaching no package registry and no container registry, and
   creating, moving and deleting no git ref. `release-artifacts.yml` owns the
   build: the web bundle is a predecessor of the native build, since
@@ -1406,9 +1406,9 @@ rendered from.
   repository data, and states the upgrade expectations: an upgrade replaces the
   installed artifacts together and leaves repository data in place.
 
-- **The repository carries both texts of its declared `MIT OR Apache-2.0`
-  license.** `LICENSE-MIT` and `LICENSE-APACHE` sit at the repository root and
-  ship inside the published native archive. The workspace manifest declares the
+- **The repository carries the text of its declared `MIT` license.**
+  `LICENSE-MIT` sits at the repository root and ships inside the published
+  native archive. The workspace manifest declares the
   copyright holder once; the crate manifests inherit it, the npm manifests
   restate it, and the MIT copyright line is checked against that declaration
   rather than maintained by hand. The release-metadata check refuses a release
@@ -1420,7 +1420,7 @@ rendered from.
 
 - **Publication paths outside the single GitHub release.** v1.0.0 publishes one
   GitHub release carrying the native archive, the MCP server tarball, their
-  SHA-256 checksums, and both license texts. The MCP server is installed from
+  SHA-256 checksums, and the license text. The MCP server is installed from
   that release tarball rather than a package-registry version; container images
   are no longer published to a registry, and no source distribution is produced
   beyond the source archives GitHub generates for the tag.

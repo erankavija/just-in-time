@@ -4,7 +4,7 @@
 [![jit coverage](https://raw.githubusercontent.com/erankavija/just-in-time/badges/jit.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
 [![jit-server coverage](https://raw.githubusercontent.com/erankavija/just-in-time/badges/jit-server.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
 [![workspace coverage](https://raw.githubusercontent.com/erankavija/just-in-time/badges/workspace.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](#license)
 
 **Orchestrate, automate and supervise the work of AI agents.** A repository-local CLI issue tracker that enables defining complex workflows, quality control and project planning with AI agents.
 
@@ -254,4 +254,4 @@ versioning contract](docs/reference/storage-format.md#versioning).
 
 ## License
 
-MIT OR Apache-2.0
+[MIT](LICENSE-MIT)

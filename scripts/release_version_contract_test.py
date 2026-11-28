@@ -19,18 +19,11 @@ CAPABILITIES = (
     "built web UI",
 )
 UPGRADE_SECTION = "## Upgrade expectations"
-LICENSE_EXPRESSION = "MIT OR Apache-2.0"
+LICENSE_EXPRESSION = "MIT"
 MIT_PHRASES = (
     "Permission is hereby granted, free of charge",
     "The above copyright notice and this permission notice shall be included",
     'THE SOFTWARE IS PROVIDED "AS IS"',
-)
-APACHE_PHRASES = (
-    "Apache License",
-    "Version 2.0, January 2004",
-    "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
-    "END OF TERMS AND CONDITIONS",
-    "APPENDIX: How to apply the Apache License to your work.",
 )
 AUTHOR = "Example Holder"
 MIT_COPYRIGHT_LINE = f"Copyright (c) 2026 {AUTHOR}"
@@ -144,7 +137,6 @@ class ReleaseVersionContractTests(unittest.TestCase):
             + "\n\n".join(MIT_PHRASES)
             + "\n",
         )
-        self._write("LICENSE-APACHE", "\n\n".join(APACHE_PHRASES) + "\n")
 
         self._write(
             "CHANGELOG.md",
@@ -157,8 +149,7 @@ class ReleaseVersionContractTests(unittest.TestCase):
             self._release_note,
             f"# JIT v{self.version}\n\n"
             "## Release assets\n\n"
-            "- the native archive, carrying [LICENSE-MIT](../../LICENSE-MIT) and\n"
-            "  [LICENSE-APACHE](../../LICENSE-APACHE)\n\n"
+            "- the native archive, carrying [LICENSE-MIT](../../LICENSE-MIT)\n\n"
             "## Compatibility\n\n"
             "See [the compatibility record](../reference/compatibility.md).\n",
         )
@@ -303,14 +294,14 @@ class ReleaseVersionContractTests(unittest.TestCase):
         self._assert_fails_with(UPGRADE_SECTION)
 
     def test_contract_rejects_missing_license_text(self) -> None:
-        (self.root / "LICENSE-APACHE").unlink()
+        (self.root / "LICENSE-MIT").unlink()
 
-        self._assert_fails_with("LICENSE-APACHE")
+        self._assert_fails_with("LICENSE-MIT")
 
     def test_contract_rejects_incomplete_license_text(self) -> None:
-        self._edit("LICENSE-APACHE", APACHE_PHRASES[-1], "")
+        self._edit("LICENSE-MIT", MIT_PHRASES[-1], "")
 
-        self._assert_fails_with(APACHE_PHRASES[-1])
+        self._assert_fails_with(MIT_PHRASES[-1])
 
     def test_contract_rejects_unfilled_license_copyright_line(self) -> None:
         self._edit("LICENSE-MIT", MIT_COPYRIGHT_LINE, "Copyright (c) <year> <holders>")
@@ -377,9 +368,9 @@ class ReleaseVersionContractTests(unittest.TestCase):
     def test_contract_rejects_release_note_source_omitting_a_license_asset(
         self,
     ) -> None:
-        self._edit(self._release_note, "(../../LICENSE-APACHE)", "(elsewhere)")
+        self._edit(self._release_note, "(../../LICENSE-MIT)", "(elsewhere)")
 
-        self._assert_fails_with("LICENSE-APACHE")
+        self._assert_fails_with("LICENSE-MIT")
 
     def test_contract_rejects_release_note_source_omitting_the_compatibility_record(
         self,

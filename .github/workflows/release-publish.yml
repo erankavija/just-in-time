@@ -105,13 +105,13 @@ jobs:
       # where it is assembled so the sums cover the bytes that are uploaded.
       - name: Assemble the release assets
         run: |
-          cp LICENSE-MIT LICENSE-APACHE dist/
+          cp LICENSE-MIT dist/
           cd dist
           sha256sum jit-linux-x64.tar.gz > checksums.txt
           cat checksums.txt
 
       # One release for the tag, carrying the archive, its checksum,
-      # both license texts, and the committed release note as its body. No
+      # the license text, and the committed release note as its body. No
       # package registry, no container registry, no other output.
       - name: Publish the release
         env:
@@ -124,5 +124,4 @@ jobs:
             --notes-file "docs/release-notes/v${VERSION}.md" \
             dist/jit-linux-x64.tar.gz \
             dist/checksums.txt \
-            dist/LICENSE-MIT \
-            dist/LICENSE-APACHE
+            dist/LICENSE-MIT

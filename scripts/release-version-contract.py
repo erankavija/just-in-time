@@ -103,16 +103,6 @@ LICENSE_CONTRACTS: dict[str, LicenseContract] = {
         ),
         requires_declared_copyright=True,
     ),
-    "Apache-2.0": LicenseContract(
-        phrases=(
-            "Apache License",
-            "Version 2.0, January 2004",
-            "TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION",
-            "END OF TERMS AND CONDITIONS",
-            "APPENDIX: How to apply the Apache License to your work.",
-        ),
-        requires_declared_copyright=False,
-    ),
 }
 
 

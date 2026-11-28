@@ -118,7 +118,7 @@ jobs:
             --target x86_64-unknown-linux-musl \
             --bin jit --bin jit-server
 
-      # The binaries and license texts land at the extraction root. The
+      # The binaries and the license text land at the extraction root. The
       # packed workflow package and the checked-in default package travel
       # under the same package directory so the extracted archive is sufficient
       # for offline profile application.
@@ -133,7 +133,7 @@ jobs:
           cp target/x86_64-unknown-linux-musl/release/jit stage/jit
           cp target/x86_64-unknown-linux-musl/release/jit-server stage/jit-server
           strip stage/jit stage/jit-server
-          cp LICENSE-MIT LICENSE-APACHE stage/
+          cp LICENSE-MIT stage/
           stage/jit profile pack \
             --source profiles/jit-dogfood \
             --output stage/jit-dogfood.jitprof
@@ -148,7 +148,6 @@ jobs:
             jit
             jit-server
             LICENSE-MIT
-            LICENSE-APACHE
             packages/jit-default
             packages/jit-dogfood
           )
@@ -192,7 +191,7 @@ jobs:
       - name: Verify what the archive carries
         run: |
           prefix="${RUNNER_TEMP}/prefix"
-          for asset in jit jit-server LICENSE-MIT LICENSE-APACHE; do
+          for asset in jit jit-server LICENSE-MIT; do
             if [ ! -s "$prefix/$asset" ]; then
               echo "the archive carries no $asset"
               exit 1

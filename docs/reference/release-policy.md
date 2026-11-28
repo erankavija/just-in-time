@@ -49,9 +49,9 @@ The release carries these assets:
 
 | Asset | Contents | Installed by |
 | --- | --- | --- |
-| native archive | the `jit` CLI, the `jit-server` binary, both license texts, the `jit-default` vocabulary package under `packages/jit-default/`, and the assembled `jit-dogfood` workflow package under `packages/jit-dogfood/`, built for Linux x86_64 against musl | [Installation Guide](../../INSTALL.md#pre-built-binaries) |
+| native archive | the `jit` CLI, the `jit-server` binary, the license text, the `jit-default` vocabulary package under `packages/jit-default/`, and the assembled `jit-dogfood` workflow package under `packages/jit-dogfood/`, built for Linux x86_64 against musl | [Installation Guide](../../INSTALL.md#pre-built-binaries) |
 | checksum file | SHA-256 sums covering the archive, computed where the assets are assembled | [Installation Guide](../../INSTALL.md#download-and-verify) |
-| license texts | the two texts the manifest expression names, published beside the archive that also carries them | downloaded from the release page |
+| license text | the text the manifest expression names, published beside the archive that also carries it | downloaded from the release page |
 
 The committed release note for the declared version is the release body, so
 each version's published narrative is reviewed in the repository rather than
