@@ -10,13 +10,6 @@
   "documents": [
     {
       "commit": null,
-      "doc_type": "evidence",
-      "format": "markdown",
-      "label": null,
-      "path": ".jit/docs/f1dc843a-redo-mutations/benchmarks/rust-build-budgets/README.md"
-    },
-    {
-      "commit": null,
       "doc_type": "design",
       "format": "markdown",
       "label": null,
@@ -59,5 +52,5 @@
   "priority": "high",
   "state": "done",
   "title": "Testing guide publication-cost evidence",
-  "updated_at": "2026-10-01T23:22:48.024084713Z"
+  "updated_at": "2026-11-28T10:52:38.690626723Z"
 }

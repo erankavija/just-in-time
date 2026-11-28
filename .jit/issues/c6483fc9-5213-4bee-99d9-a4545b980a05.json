@@ -1,0 +1,24 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T10:51:22.087737993Z",
+  "dependencies": [],
+  "description": "Peer-session leads that share one checkout commit each other's staged changes, so one lead's work lands under another lead's commit message and issue.\n\n## Background\n\nThe project-lead skill puts concurrent subagent leads in their own worktrees (`.agents/skills/jit-project-lead/SKILL.md`, \"Concurrent subagent leads each work in their own worktree\"), but states no rule for a peer session it briefs. On 2026-11-28 two peer sessions worked in the main checkout at once. One staged the deletion of six Docker files for its own change; the other ran a plain commit for an unrelated tracker change, and commit `6f99359d0` (\"file the web UI replacement and its alignment review\") carried those six deletions. The first session's own commit then held only the remainder of its change.\n\nA second failure came from the obvious workaround, committing only named paths. `git commit -- <paths>` stages each named path from the working tree, so a path removed from the index with `git rm --cached` but still present on disk is re-added: commit `aa52214f0` re-tracked 9,580 records its author had just untracked, and `8634b9a57` had to remove them again.\n\n## Success Criteria\n\n- [hard] REQ-01: The project-lead skill requires every concurrent lead it briefs, subagent or peer session, to work in a worktree of its own, and the brief it describes states that worktree.\n- [hard] REQ-02: The lead guidance a lead follows when committing in a checkout it may share states that a commit contains only the lead's own changes, checked against the staged set before committing.\n- [hard] REQ-03: That guidance names the failure of a path-limited commit over a path removed from the index but present on disk, and the way to commit such a removal.\n- [hard] REQ-04: The skill files changed by this issue remain consistent with the package that ships them.\n\n## Notes\n\nFile boundary: `.agents/skills/jit-project-lead/SKILL.md` and `.agents/skills/jit-execution-lead/references/worktree-dispatch-protocol.md`. The skills ship in the `jit-dogfood` package, so this changes a shipped surface.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T10:51:22.087737993Z",
+  "gates_required": [
+    "doc-review",
+    "package-drift"
+  ],
+  "gates_status": {},
+  "id": "c6483fc9-5213-4bee-99d9-a4545b980a05",
+  "labels": [
+    "milestone:v1.0",
+    "component:docs",
+    "type:enhancement"
+  ],
+  "priority": "normal",
+  "state": "ready",
+  "title": "Concurrent leads each work in their own worktree and commit only their own changes",
+  "updated_at": "2026-11-28T10:51:22.087737993Z"
+}
