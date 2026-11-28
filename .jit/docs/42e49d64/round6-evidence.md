@@ -1,4 +1,4 @@
-# 42e49d64 mechanical evidence at 0bc32486c, start commit c99fc88ee
+# 42e49d64 mechanical evidence at 75cfb585b, start commit c99fc88ee
 
 ## Touched set (17 files)
 - `crates/jit/src/commands/batch_create.rs`
@@ -57,8 +57,8 @@ crates/jit/src/commands/issue.rs:22: Gate status.  ||  pub status: crate::domain
 ```
 $ git ls-files -z -- crates/jit/src/commands crates/jit/src/storage crates/jit/src/repository_state | xargs -0 grep -h -c -E "^\s*//" | awk "{s+=\$1} END {print s}"
 start c99fc88ee: 11420
-HEAD: 8435
-reduction: 2985
+HEAD: 8434
+reduction: 2986
 ```
 
 ## REQ-09: `jit --schema` byte-identical
@@ -91,3 +91,11 @@ Files without a named example are restored whole to `c99fc88ee` and are outside 
 ## Per-file listings
 
 `round6-listings/<file>.md`: the exhaustive audit tables, the contract-loss screen, the restorations applied, and the lead's adjudications.
+
+## Check (a) detector
+
+The protected-item check detects single-line, multi-line and `cfg_attr` derives of `JsonSchema` and the clap traits. Two multi-line `JsonSchema` derives sit in the touched sets (`repository_state::image::FileMode`, `domain::State`). Both are byte-identical to `c99fc88ee`, diffed by item.
+
+## Pre-review lead sweep
+
+A lead read of every unprotected single-line comment in the touched set deleted `storage/claim_coordinator.rs` "/// Automatically evict expired lease" on `AutoEvict` (restates the variant; the enum derives no protected trait).

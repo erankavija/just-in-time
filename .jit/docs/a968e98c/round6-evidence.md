@@ -1,4 +1,4 @@
-# a968e98c mechanical evidence at 0bc32486c, start commit 9aee8fecb
+# a968e98c mechanical evidence at 75cfb585b, start commit 9aee8fecb
 
 ## Touched set (6 files)
 - `crates/jit/src/errors.rs`
@@ -23,8 +23,9 @@ clean
 ## (d) no new wording
 ```
 $ novel_text.py 9aee8fecb HEAD <touched>
-crates/jit/src/output.rs:1098: sentence cut (each remaining sentence verbatim): `value` must be a serialized JSON object. The
-no new wording
+crates/jit/src/errors.rs:893: NEW WORDING: @/issue/30a3b5c1/requirement/REQ-01: the prefix contract is `to_error_message`'s.
+crates/jit/src/output.rs:1096: sentence cut (each remaining sentence verbatim): `value` must be a serialized JSON object. The
+1 line(s) of new wording
 ```
 
 ## REQ-03 module overview at most one paragraph
@@ -34,16 +35,16 @@ overviews ok
 
 ## (c) restatement scan (heuristic; every hit adjudicated below)
 ```
-crates/jit/src/output.rs:448: Generic error (1)  ||  GenericError = 1,
-crates/jit/src/output.rs:460: Permission denied (5)  ||  PermissionDenied = 5,
+crates/jit/src/output.rs:446: Generic error (1)  ||  GenericError = 1,
+crates/jit/src/output.rs:458: Permission denied (5)  ||  PermissionDenied = 5,
 ```
 
 ## REQ-08
 ```
 $ { git ls-files -- crates/jit/src/output crates/jit/src/dispatch crates/jit/src/profile crates/server/src; git ls-files -- crates/jit/src | grep -E "^crates/jit/src/[^/]+\.rs$" | grep -v -E "/test_[^/]*\.rs$"; } | grep "\.rs$" | tr "\n" "\0" | xargs -0 grep -h -c -E "^\s*//" | awk "{s+=\$1} END {print s}"
 start 9aee8fecb: 6048
-HEAD: 5020
-reduction: 1028
+HEAD: 5014
+reduction: 1034
 ```
 
 ## REQ-09: `jit --schema` byte-identical
@@ -76,3 +77,11 @@ Files without a named example are restored whole to `9aee8fecb` and are outside 
 ## Per-file listings
 
 `round6-listings/<file>.md`: the exhaustive audit tables, the contract-loss screen, the restorations applied, and the lead's adjudications.
+
+## Check (a) detector
+
+The protected-item check detects single-line, multi-line and `cfg_attr` derives of `JsonSchema` and the clap traits. Two multi-line `JsonSchema` derives sit in the touched sets (`repository_state::image::FileMode`, `domain::State`). Both are byte-identical to `c99fc88ee`, diffed by item.
+
+## Rework after the round-6 review (steward-approved)
+
+The review found three comments still restating or duplicating (output.rs:103, output.rs:416, errors.rs:893). A lead read of every unprotected single-line comment in the touched set added two more (schema.rs:13 "CLI version", schema.rs:16 "Available commands mapped by name"; plain `Serialize` structs). The first four are deleted. The errors.rs test comment now carries only its evidence pointer, `@/issue/30a3b5c1/requirement/REQ-01` (verified with `jit item show`). This is the one new wording under (d), steward-ruled. The prefix contract stands on `to_error_message`.

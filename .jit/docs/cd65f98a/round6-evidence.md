@@ -1,4 +1,4 @@
-# cd65f98a mechanical evidence at 0bc32486c, start commit c99fc88ee
+# cd65f98a mechanical evidence at 75cfb585b, start commit c99fc88ee
 
 ## Touched set (9 files)
 - `crates/jit/src/declarations/rules.rs`
@@ -88,3 +88,11 @@ Files without a named example are restored whole to `c99fc88ee` and are outside 
 ## Per-file listings
 
 `round6-listings/<file>.md`: the exhaustive audit tables, the contract-loss screen, the restorations applied, and the lead's adjudications.
+
+## Check (a) detector
+
+The protected-item check detects single-line, multi-line and `cfg_attr` derives of `JsonSchema` and the clap traits. Two multi-line `JsonSchema` derives sit in the touched sets (`repository_state::image::FileMode`, `domain::State`). Both are byte-identical to `c99fc88ee`, diffed by item.
+
+## Pre-review lead sweep
+
+A lead read of every unprotected single-line comment in the touched set found no remaining pure restatement.
