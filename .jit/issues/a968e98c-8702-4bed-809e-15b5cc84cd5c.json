@@ -11,7 +11,20 @@
     "cargo-ci",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "010388f7-093f-4329-9e9b-39603938399c",
+      "status": "failed",
+      "updated_at": "2026-11-28T12:29:47.729570492Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "7023d0d1-a956-4dad-a0c4-708950703dca",
+      "status": "failed",
+      "updated_at": "2026-11-28T12:35:21.068130906Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "a968e98c-8702-4bed-809e-15b5cc84cd5c",
   "labels": [
     "milestone:v1.0",
@@ -22,5 +35,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the CLI, output, profile and server modules",
-  "updated_at": "2026-11-28T11:26:58.704793893Z"
+  "updated_at": "2026-11-28T12:35:21.068130906Z"
 }
