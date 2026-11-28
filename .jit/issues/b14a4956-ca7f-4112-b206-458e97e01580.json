@@ -17,7 +17,7 @@
     "type:task"
   ],
   "priority": "low",
-  "state": "backlog",
+  "state": "ready",
   "title": "Bound the timeline completion histogram by a window",
-  "updated_at": "2026-11-28T01:32:56.485073794Z"
+  "updated_at": "2026-11-28T17:55:52.359355623Z"
 }

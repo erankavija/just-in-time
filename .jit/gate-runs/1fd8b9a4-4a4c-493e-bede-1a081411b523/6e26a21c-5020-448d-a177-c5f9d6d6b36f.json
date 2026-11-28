@@ -1,0 +1,23 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "jit validate \"$JIT_ISSUE_ID\"",
+  "commit": "30fadd8b32a972310e1628f2009cd4841f2a38b7",
+  "completed_at": "2026-11-28T17:54:17.962707717Z",
+  "duration_ms": 200,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "jit-validate",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "6e26a21c-5020-448d-a177-c5f9d6d6b36f",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T17:54:17.762401396Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Issue validation passed\n"
+}

@@ -28119,3 +28119,10 @@
 {"fields":["dependencies"],"id":"c6abac83-42b1-421c-8cca-5a21cd02c89b","issue_id":"0735879a-ed40-450e-9959-5cfe80653745","timestamp":"2026-11-28T17:47:51.586258030Z","type":"issue_updated","updated_by":"dependency-add"}
 {"from":"ready","id":"5449dd0c-dd02-4e34-903f-3dd18e61c560","issue_id":"28c752b3-c96e-43d2-a567-aaee0e0bdb34","timestamp":"2026-11-28T17:47:56.281026569Z","to":"backlog","type":"issue_state_changed"}
 {"from":"backlog","id":"1a01d92a-7829-4f1e-bf6a-808dfba1cd70","issue_id":"28c752b3-c96e-43d2-a567-aaee0e0bdb34","timestamp":"2026-11-28T17:48:13.620904466Z","to":"ready","type":"issue_state_changed"}
+{"gate_key":"jit-validate","id":"b1271c3a-79bc-4915-a7f4-dce8543c0166","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T17:54:17.970077040Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"160323d1-9b45-4ab3-b5b3-5930f054f961","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T17:54:19.333720044Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"d21d23a2-68b5-4462-abd8-6fd080b13d2e","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T17:54:23.900874459Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"778b677b-7f1f-4fd4-80a7-619e26bfdb1e","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T17:55:24.343580925Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"backlog","id":"ae4fe131-6aa1-4ca7-b586-3de3cd1bf17e","issue_id":"b14a4956-ca7f-4112-b206-458e97e01580","timestamp":"2026-11-28T17:55:52.359355623Z","to":"ready","type":"issue_state_changed"}
+{"gate_key":"code-review","id":"0e52e215-49e9-4517-96a5-2b0d3a89bee8","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:01:02.598573324Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"eeda69a0-e850-4984-b3af-be27532a9299","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:03:01.445501701Z","type":"gate_passed","updated_by":"auto:executor"}

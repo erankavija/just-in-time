@@ -1,0 +1,55 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "30fadd8b32a972310e1628f2009cd4841f2a38b7",
+  "completed_at": "2026-11-28T18:01:02.591436872Z",
+  "duration_ms": 338106,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/document.rs",
+        "id": "F1",
+        "line": 1512,
+        "origin": "issue-impact",
+        "references": [
+          "@/invariant/history-independent-cost",
+          "@/charter/D-19",
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Each item-page request resolves all labels in the kind's link namespaces, parsing unrelated historical target issues even with a warm capture; B-1 remains unresolved beyond its documented exceptions."
+      },
+      {
+        "disposition": "advisory",
+        "file": "crates/jit/src/commands/item.rs",
+        "id": "F2",
+        "line": 756,
+        "origin": "issue-impact",
+        "references": [
+          "@/invariant/essential-code-prose"
+        ],
+        "severity": "low",
+        "summary": "The project_source rustdoc was left above ScopeItems and now documents the wrong declaration."
+      }
+    ],
+    "summary": "Prior subtree and document-ownership blockers are fixed, but warm item backlink reads still process unrelated history; one rustdoc attachment error is advisory.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "8435cbe0-1e7e-4ea4-9f4f-311a411e1be3",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T17:55:24.484472639Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 62425 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2234c-2f83-72b0-934f-66c7a0ea4094\n--------\nuser\n--- 62412 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 66 reachable commits tagged `jit:1fd8b9a4`, including `fbbea4b22`, `bfc5bbe3f`, and `30fadd8b3`; uncommitted changes excluded.\nPolicy sources: `AGENTS.md` (no subtree policies found).\nResolved items: `.jit/invariants.toml`: @/invariant/history-independent-cost, @/invariant/one-computation, @/invariant/orthogonal-tests, @/invariant/essential-code-prose, @/invariant/architecture-dependency-direction, @/invariant/domain-agnostic, @/invariant/semantic-test-assertions, @/invariant/shared-test-contracts, @/invariant/canonical-cutover; issue description: @/issue/1fd8b9a4/requirement/REQ-03, @/issue/1fd8b9a4/requirement/REQ-06; `dev/vision/9db27a3a-charter.md`: @/charter/D-19; `.jit/gates.toml`: @/gate/jit-validate.\nGate evidence: cargo-ci passed (0), npm-ci passed (0), docs-mechanical passed (0), jit-validate passed (0), all covering every tagged commit; doc-review passed (0), covering only earlier work; security-review passed (exit none), ancestry unavailable; prior code-review failed (1).\nTruncation recovery: narrower commit, path, and line-range reads recovered relevant evidence; historical run records, deleted UI bodies, and formatting-only detail excluded from current-behavior judgments.\n\n1. **F1 — Medium · blocking · issue-impact:** Item backlinks still process unrelated history on every request. At [document.rs:1512](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/jit/src/commands/document.rs:1512), `linking()` resolves every distinct label in the kind’s link namespaces before selecting matching carriers. For issue-scoped labels such as `satisfies:<issue>/REQ-01`, this parses the unrelated target issues’ items through `names_item()`. `/items/show` creates a fresh context each request, so warming the capture does not eliminate this work. Adding closed issues with distinct unrelated labels increases the cost of displaying an unchanged item. Neither documented B-1 exception covers this, leaving REQ-06 unmet. Index backlinks by canonical target per capture and cover warm item-page reads with unrelated historical labels.\n\n2. **F2 — Low · advisory · issue-impact:** Rustdoc attaches to the wrong declaration at [item.rs:756](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/jit/src/commands/item.rs:756). The `project_source` documentation now precedes `ScopeItems`, incorrectly describing that tuple alias as a repository-relative source. Move the source documentation back above `project_source`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior subtree and document-ownership blockers are fixed, but warm item backlink reads still process unrelated history; one rustdoc attachment error is advisory.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Each item-page request resolves all labels in the kind's link namespaces, parsing unrelated historical target issues even with a warm capture; B-1 remains unresolved beyond its documented exceptions.\",\"file\":\"crates/jit/src/commands/document.rs\",\"line\":1512,\"references\":[\"@/invariant/history-independent-cost\",\"@/charter/D-19\",\"@/issue/1fd8b9a4/requirement/REQ-06\"]},{\"id\":\"F2\",\"severity\":\"low\",\"disposition\":\"advisory\",\"origin\":\"issue-impact\",\"summary\":\"The project_source rustdoc was left above ScopeItems and now documents the wrong declaration.\",\"file\":\"crates/jit/src/commands/item.rs\",\"line\":756,\"references\":[\"@/invariant/essential-code-prose\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
