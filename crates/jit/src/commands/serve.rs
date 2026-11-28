@@ -1,9 +1,4 @@
-//! `jit serve` — Start the JIT API and web UI server as a background daemon process.
-//!
-//! Manages a `jit-server` process per repository through its data-root PID
-//! record for lifecycle tracking and collision detection.
-//! Auto-selects an available port in the range 3000–3099 when the preferred
-//! port is already bound.
+//! Starts and manages a per-repository `jit-server` process through its PID record.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -19,10 +14,6 @@ use crate::repository_state::{RepositoryLayout, VirtualPath};
 use crate::storage::atomic_write::{publish_control_file, ControlFile};
 use anyhow::{bail, Context, Result};
 
-// ────────────────────────────────────────────────────────────────────────────
-// Types
-// ────────────────────────────────────────────────────────────────────────────
-
 /// Runtime state persisted at [`VirtualPath::SERVER_PID`].
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct ServerPidFile {
@@ -30,7 +21,6 @@ pub struct ServerPidFile {
     pub pid: u32,
     /// TCP port the server is listening on.
     pub port: u16,
-    /// When the server was started (UTC).
     pub started_at: DateTime<Utc>,
     /// Absolute path to the `.jit` data directory being served.
     pub data_dir: PathBuf,
@@ -52,7 +42,6 @@ pub enum ServeOutcome {
     AlreadyRunning { pid: u32, port: u16 },
 }
 
-/// Inputs to [`run_foreground`].
 #[derive(Debug)]
 pub struct ForegroundOptions {
     /// Selected repository roots used to resolve the data directory and PID record.
@@ -76,7 +65,6 @@ pub struct ForegroundLaunch {
     pub web_dir: Option<PathBuf>,
 }
 
-/// Outcome of `jit serve --fg`.
 #[derive(Debug, PartialEq)]
 pub enum ForegroundOutcome {
     /// A live server was already running; nothing was spawned.
@@ -88,7 +76,6 @@ pub enum ForegroundOutcome {
     },
 }
 
-/// The foreground server exited with a failure status.
 #[derive(Debug, thiserror::Error)]
 #[error("Foreground server on port {port} exited with {status}")]
 pub struct ForegroundServerExited {
@@ -110,7 +97,6 @@ impl ServeActionFailed {
     }
 }
 
-/// Outcome of `jit serve --stop`.
 #[derive(Debug, PartialEq)]
 pub enum StopOutcome {
     /// Server was killed successfully.
@@ -118,10 +104,6 @@ pub enum StopOutcome {
     /// No server was running (no PID file or stale PID).
     NotRunning,
 }
-
-// ────────────────────────────────────────────────────────────────────────────
-// PID file helpers
-// ────────────────────────────────────────────────────────────────────────────
 
 /// Resolve the PID record through the selected repository layout.
 pub fn pid_file_path(layout: &RepositoryLayout) -> Result<PathBuf> {
@@ -155,10 +137,6 @@ pub fn remove_pid_file(layout: &RepositoryLayout) -> Result<()> {
         Err(e) => Err(anyhow::anyhow!("Failed to remove PID file: {e}")),
     }
 }
-
-// ────────────────────────────────────────────────────────────────────────────
-// Port selection
-// ────────────────────────────────────────────────────────────────────────────
 
 /// Selects an available TCP port and returns it as an owned, already-bound
 /// listener on `0.0.0.0` (all interfaces — the address the server serves on).
@@ -251,17 +229,12 @@ pub fn spawn_with_listener(
     Ok(child)
 }
 
-// ────────────────────────────────────────────────────────────────────────────
-// Server binary discovery
-// ────────────────────────────────────────────────────────────────────────────
-
 /// Finds the `jit-server` binary.
 ///
 /// Search order:
 /// 1. Sibling of the current executable (covers `cargo install` and release builds)
 /// 2. `which jit-server` (covers PATH-based installs)
 pub fn find_server_binary() -> Result<PathBuf> {
-    // 1. Sibling of current executable
     if let Ok(exe) = std::env::current_exe() {
         let sibling = exe.with_file_name("jit-server");
         if sibling.exists() {
@@ -269,7 +242,6 @@ pub fn find_server_binary() -> Result<PathBuf> {
         }
     }
 
-    // 2. PATH
     which::which("jit-server").map_err(|_| {
         // Generic NotFoundError: a missing executable has no dedicated domain type.
         // Still downcastable -> exit 3; message preserved verbatim.
@@ -280,10 +252,6 @@ pub fn find_server_binary() -> Result<PathBuf> {
         .into()
     })
 }
-
-// ────────────────────────────────────────────────────────────────────────────
-// Startup observation
-// ────────────────────────────────────────────────────────────────────────────
 
 /// Ceiling on each of connecting, sending, and reading within one liveness
 /// probe, so a probe against a socket nobody is serving answers rather than
@@ -480,24 +448,15 @@ fn terminate_child(child: &mut Child) {
     let _ = child.wait();
 }
 
-// ────────────────────────────────────────────────────────────────────────────
-// Start / stop logic
-// ────────────────────────────────────────────────────────────────────────────
-
 /// Options for starting the server as a background daemon.
 #[derive(Debug)]
 pub struct ServeOptions {
     /// Selected repository roots used to resolve the data directory and server files.
     pub layout: RepositoryLayout,
-    /// Preferred starting port (auto-selects if unavailable).
     pub preferred_port: u16,
     /// Log file path. Defaults to [`VirtualPath::SERVER_LOG`].
     pub log_file: Option<PathBuf>,
-    /// Directory containing built web UI static files.
-    /// `None` means auto-detect; use [`find_web_dir`] before calling `start_server`.
     pub web_dir: Option<PathBuf>,
-    /// Override the server binary path (testing only; normally resolved by
-    /// [`find_server_binary`] automatically).
     pub server_binary: Option<PathBuf>,
 }
 
@@ -507,7 +466,6 @@ pub struct ServeOptions {
 /// 1. Sibling `web/dist/` next to the current executable
 /// 2. `web/dist/` relative to the current working directory
 pub fn find_web_dir() -> Option<PathBuf> {
-    // 1. Next to the jit binary (installed layout or cargo target/debug/)
     if let Ok(exe) = std::env::current_exe() {
         // target/{profile}/jit -> exe.parent() = target/{profile}/
         // go up two more: target/ -> repo root
@@ -522,7 +480,6 @@ pub fn find_web_dir() -> Option<PathBuf> {
             }
         }
     }
-    // 2. Current working directory
     if let Ok(cwd) = std::env::current_dir() {
         let p = cwd.join("web/dist");
         if p.is_dir() {
@@ -555,7 +512,6 @@ pub fn start_server(opts: ServeOptions, watch: StartupWatch<'_>) -> Result<Serve
     let layout = &opts.layout;
     let data_dir = layout.data_root();
 
-    // Check existing PID file
     if let Some(pf) = read_pid_file(layout)? {
         if process::is_alive(pf.pid) {
             return Ok(ServeOutcome::AlreadyRunning {
@@ -563,7 +519,6 @@ pub fn start_server(opts: ServeOptions, watch: StartupWatch<'_>) -> Result<Serve
                 port: pf.port,
             });
         }
-        // Stale PID — clean up
         remove_pid_file(layout)?;
     }
 
@@ -608,7 +563,6 @@ pub fn start_server(opts: ServeOptions, watch: StartupWatch<'_>) -> Result<Serve
         }
     }
 
-    // Daemonize: redirect stdin to /dev/null, stdout/stderr to log file.
     let dev_null = std::fs::File::open("/dev/null").context("Cannot open /dev/null")?;
 
     let log_stderr = log.try_clone().context("Cannot clone log file handle")?;
@@ -724,8 +678,6 @@ pub fn run_foreground(
     if let Some(web) = &web_dir {
         cmd.arg("--web-dir").arg(web);
     }
-    // Hand the bound socket to the child (inherited fd); it adopts
-    // this exact socket instead of re-binding.
     let mut child = spawn_with_listener(&mut cmd, listener).context("Failed to run jit-server")?;
     let status = child.wait().context("Failed to wait on jit-server")?;
     Ok(ForegroundOutcome::Exited { port, status })
@@ -781,17 +733,12 @@ pub fn server_status(layout: &RepositoryLayout) -> Result<Option<ServerPidFile>>
     match read_pid_file(layout)? {
         Some(pf) if process::is_alive(pf.pid) => Ok(Some(pf)),
         Some(_) => {
-            // Stale — clean up
             remove_pid_file(layout)?;
             Ok(None)
         }
         None => Ok(None),
     }
 }
-
-// ────────────────────────────────────────────────────────────────────────────
-// Unit tests
-// ────────────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
@@ -832,8 +779,6 @@ mod tests {
     fn test_stop_server(data_root: &Path) -> Result<StopOutcome> {
         stop_server(&test_layout(data_root))
     }
-
-    // ── PID file round-trip ──────────────────────────────────────────────────
 
     #[test]
     fn test_pid_file_round_trip() {
@@ -885,7 +830,6 @@ mod tests {
     #[test]
     fn test_remove_pid_file_idempotent() {
         let tmp = TempDir::new().unwrap();
-        // Should not error even when file does not exist.
         remove_test_pid_file(tmp.path()).unwrap();
         remove_test_pid_file(tmp.path()).unwrap();
     }
@@ -908,8 +852,6 @@ mod tests {
         assert!(!test_pid_path(data_dir).exists());
     }
 
-    // ── Process liveness ────────────────────────────────────────────────────
-
     /// Spawns a short-lived child process and returns its PID after it exits.
     /// The returned PID is guaranteed to be a valid positive i32 but dead.
     fn dead_pid() -> u32 {
@@ -921,8 +863,6 @@ mod tests {
         pid
     }
 
-    // ── Port selection ───────────────────────────────────────────────────────
-
     #[test]
     fn test_find_available_port_returns_bound_listener() {
         // start=0 requests an OS-assigned port with no fixed range to walk,
@@ -932,10 +872,6 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         assert!(port > 0, "OS should assign a nonzero ephemeral port");
 
-        // The listener returned is already bound and live — a peer can
-        // connect to it without any further bind call on our part. This is
-        // the type-level guarantee: the caller never has to (and must not)
-        // re-bind to learn whether the port is usable.
         std::net::TcpStream::connect(("127.0.0.1", port))
             .expect("should connect to the already-bound listener");
     }
@@ -960,8 +896,6 @@ mod tests {
             "chosen port {port} should be within the scanned range starting at {held_port}"
         );
     }
-
-    // ── listener handoff (parent side) ────────────────────────────────────────
 
     #[test]
     fn test_inherit_listener_hands_off_socket() {
@@ -1077,14 +1011,11 @@ mod tests {
         );
     }
 
-    // ── server_status with stale PID ─────────────────────────────────────────
-
     #[test]
     fn test_server_status_cleans_stale_pid_file() {
         let tmp = TempDir::new().unwrap();
         let data_dir = tmp.path();
 
-        // Write a PID file with a known-dead process.
         let pf = ServerPidFile {
             pid: dead_pid(),
             port: 3000,
@@ -1108,8 +1039,6 @@ mod tests {
         let status = test_server_status(tmp.path()).unwrap();
         assert!(status.is_none());
     }
-
-    // ── stop_server with no running server ──────────────────────────────────
 
     #[test]
     fn test_stop_server_when_not_running() {
@@ -1161,8 +1090,6 @@ mod tests {
         assert!(test_pid_path(data_dir).exists());
     }
 
-    // ── liveness probe ───────────────────────────────────────────────────────
-
     /// Serves one HTTP status line on an OS-assigned loopback port and returns
     /// that port. The thread accepts exactly one connection and ends.
     fn serve_one_status_line() -> u16 {
@@ -1209,8 +1136,6 @@ mod tests {
 
         assert!(!is_serving_on_port(port));
     }
-
-    // ── startup observation ──────────────────────────────────────────────────
 
     /// A readiness observation that never reports the server serving, so the
     /// only outcomes left to a case using it are the child's exit and the bound.
@@ -1285,8 +1210,6 @@ mod tests {
             .open(fifo)
             .ok()
     }
-
-    // ── startup failure: the child exits ──────────────────────────────────────
 
     #[test]
     fn test_run_foreground_reports_child_exit_status() {
@@ -1462,8 +1385,6 @@ mod tests {
         );
     }
 
-    // ── startup failure: the child is unreachable ─────────────────────────────
-
     /// A [`WatchClock`] on which time passes only by waiting: each wait moves
     /// "now" forward by exactly what was asked and returns at once.
     struct SteppedWatchClock {
@@ -1555,8 +1476,6 @@ mod tests {
         );
     }
 
-    // ── startup success: the server answers ──────────────────────────────────
-
     /// A start that observes the server serving records that server's PID, and
     /// the record is what stops it again.
     #[test]
@@ -1608,8 +1527,6 @@ mod tests {
             "the record must be enough to stop the server it names"
         );
     }
-
-    // ── orphan cleanup: pid-file write fails after successful spawn ──────────
 
     #[test]
     fn test_start_server_kills_orphan_when_pid_write_fails() {
