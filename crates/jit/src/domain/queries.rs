@@ -1,8 +1,4 @@
-//! Pure query operations on issue collections.
-//!
-//! This module provides domain-level query functions that operate on slices of issues
-//! without requiring storage access. These are pure functions that can be used
-//! independently of the CLI orchestration layer.
+//! Pure queries and indexed views over issue collections, independent of storage and CLI orchestration.
 
 use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
@@ -75,10 +71,7 @@ pub fn query_available(issues: &[Issue], filter: AvailableFilter<'_>) -> Vec<Iss
     matches
 }
 
-/// Build a HashMap of issue ID to issue reference for dependency resolution.
-///
-/// This is a common pattern used throughout query and validation code to enable
-/// efficient lookups when checking if issues are blocked by dependencies.
+/// Index issues by id for dependency checks.
 pub fn build_issue_map(issues: &[Issue]) -> HashMap<IssueId, &Issue> {
     issues.iter().map(|i| (i.id.clone(), i)).collect()
 }
@@ -644,7 +637,6 @@ fn note_index_lookup() {
     });
 }
 
-/// Note a pass visiting `records` records of the repository.
 pub(crate) fn note_repository_pass(records: usize) {
     #[cfg(test)]
     REPOSITORY_READS.with(|reads| {
@@ -773,22 +765,14 @@ pub enum BlockingReason {
     /// effective terminal state — `Done`, `Rejected`, or `Archived` retired from
     /// one of those).
     Dependency {
-        /// Id of the depended-on issue.
         id: IssueId,
-        /// Title of the depended-on issue.
         title: String,
-        /// Current state of the depended-on issue.
         state: State,
     },
     /// A required gate that is not yet `Passed`. `status` is the gate's current
     /// status, defaulting to [`GateStatus::Pending`] when it has never been
     /// evaluated.
-    Gate {
-        /// The required gate key.
-        key: GateKey,
-        /// Current gate status.
-        status: GateStatus,
-    },
+    Gate { key: GateKey, status: GateStatus },
 }
 
 impl std::fmt::Display for BlockingReason {
@@ -845,7 +829,6 @@ pub fn query_blocked(issues: &[Issue]) -> Vec<(Issue, Vec<BlockingReason>)> {
         .collect()
 }
 
-/// Query issues by assignee.
 pub fn query_by_assignee(issues: &[Issue], assignee: &Assignee) -> Vec<Issue> {
     issues
         .iter()
@@ -854,7 +837,6 @@ pub fn query_by_assignee(issues: &[Issue], assignee: &Assignee) -> Vec<Issue> {
         .collect()
 }
 
-/// Query issues by state.
 pub fn query_by_state(issues: &[Issue], state: State) -> Vec<Issue> {
     issues
         .iter()
@@ -863,7 +845,6 @@ pub fn query_by_state(issues: &[Issue], state: State) -> Vec<Issue> {
         .collect()
 }
 
-/// Query issues by priority.
 pub fn query_by_priority(issues: &[Issue], priority: Priority) -> Vec<Issue> {
     issues
         .iter()
@@ -872,8 +853,6 @@ pub fn query_by_priority(issues: &[Issue], priority: Priority) -> Vec<Issue> {
         .collect()
 }
 
-/// Query issues by label pattern.
-///
 /// Pattern format: `namespace:value` or `namespace:*` for wildcard matching.
 pub fn query_by_label(issues: &[Issue], pattern: &str) -> Vec<Issue> {
     use crate::labels;
@@ -980,40 +959,6 @@ pub fn count_by_state(issues: &[Issue]) -> Vec<(State, usize)> {
 /// independent of `child-type-exclude`, which governs only the coverage rule's
 /// candidate traversal.
 ///
-/// # Examples
-///
-/// ```rust
-/// use jit::domain::queries::bracket_scope_ids;
-/// use jit::domain::Issue;
-/// use jit::test_utils::issue_id;
-///
-/// // A spine `C -> I -> B -> P`: container, an impl task, a breakdown node,
-/// // and the plan upstream of the breakdown. Edges point dependent -> dependency.
-/// let mut c = Issue::draft(issue_id(1), "container".to_string(), String::new());
-/// c.labels = vec!["type:epic".to_string()];
-/// c.dependencies = vec![issue_id(2)];
-///
-/// let mut i = Issue::draft(issue_id(2), "impl".to_string(), String::new());
-/// i.dependencies = vec![issue_id(3)];
-///
-/// let mut b = Issue::draft(issue_id(3), "breakdown".to_string(), String::new());
-/// b.labels = vec!["type:breakdown".to_string()];
-/// b.dependencies = vec![issue_id(4)];
-///
-/// let p = Issue::draft(issue_id(4), "plan".to_string(), String::new());
-///
-/// let issues = jit::domain::queries::IndexedIssues::new(vec![c, i, b, p]);
-/// let resolve = |id: &_| issues.get(id);
-///
-/// // The walk halts AT the breakdown node: C, I and B are in scope, P is not.
-/// let ids = bracket_scope_ids(&issue_id(1), resolve, Some("breakdown"));
-/// assert!(ids.contains(&issue_id(1)) && ids.contains(&issue_id(2)) && ids.contains(&issue_id(3)));
-/// assert!(!ids.contains(&issue_id(4)));
-///
-/// // With no configured boundary the walk descends the full closure.
-/// let full = bracket_scope_ids(&issue_id(1), resolve, None);
-/// assert!(full.contains(&issue_id(4)));
-/// ```
 pub fn bracket_scope_ids<'a>(
     container_id: &IssueId,
     resolve: impl Fn(&IssueId) -> Option<&'a Issue>,
@@ -1363,23 +1308,19 @@ mod tests {
 
     #[test]
     fn test_build_issue_map() {
-        // Create test issues
         let issue1 = crate::test_utils::fixture_issue("Task 1".to_string(), String::new());
         let issue2 = crate::test_utils::fixture_issue("Task 2".to_string(), String::new());
         let issue3 = crate::test_utils::fixture_issue("Task 3".to_string(), String::new());
 
         let issues = vec![issue1.clone(), issue2.clone(), issue3.clone()];
 
-        // Build the map
         let map = build_issue_map(&issues);
 
-        // Verify all issues are in the map
         assert_eq!(map.len(), 3);
         assert_eq!(map.get(&issue1.id).unwrap().id, issue1.id);
         assert_eq!(map.get(&issue2.id).unwrap().id, issue2.id);
         assert_eq!(map.get(&issue3.id).unwrap().id, issue3.id);
 
-        // Verify we can look up by ID
         assert_eq!(map.get(&issue1.id).unwrap().title, "Task 1");
         assert_eq!(map.get(&issue2.id).unwrap().title, "Task 2");
         assert_eq!(map.get(&issue3.id).unwrap().title, "Task 3");
@@ -1431,7 +1372,6 @@ mod tests {
             labeled_issue("C", &["epic:auth", "component:web"]),
         ];
 
-        // Wildcard on one pattern, exact match on the other: AND still applies.
         let result = query_by_labels(
             &issues,
             &["epic:*".to_string(), "component:api".to_string()],
@@ -1651,7 +1591,6 @@ mod tests {
                 state: State::InProgress,
             }]
         );
-        // Display renders the canonical reason string.
         assert_eq!(
             result[0].1[0].to_string(),
             format!("dependency:{} (Upstream:in_progress)", issue_id(63))
@@ -1677,7 +1616,6 @@ mod tests {
 
     #[test]
     fn test_query_blocked_omits_rejected_dependency_from_reasons() {
-        // A Rejected dependency is met: only the in_progress one is a reason.
         let mut rejected = crate::test_utils::fixture_issue("Abandoned".to_string(), String::new());
         rejected.id = crate::test_utils::issue_id(63);
         rejected.state = State::Rejected;
@@ -1709,8 +1647,6 @@ mod tests {
     fn test_query_blocked_gate_reason_is_typed_and_defaults_pending() {
         use crate::domain::{GateState, GateStatus};
 
-        // A Backlog issue with an unmet dependency keeps it blocked; a required
-        // gate with no recorded status contributes a Pending gate reason.
         let mut dep = crate::test_utils::fixture_issue("Upstream".to_string(), String::new());
         dep.id = crate::test_utils::issue_id(63);
         dep.state = State::InProgress;
@@ -1753,8 +1689,6 @@ mod tests {
 
     #[test]
     fn test_bracket_scope_ignores_dangling_dependency() {
-        // Container depends on an id absent from the store; the walk must not
-        // panic and must not include the missing id.
         let issues = vec![scope_issue(issue_id(200), "epic", &[issue_id(207)])];
         let ids = scope_of(&issue_id(200), &issues, Some("breakdown"));
         assert_eq!(ids, std::collections::HashSet::from([issue_id(200)]));
