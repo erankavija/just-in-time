@@ -1862,6 +1862,25 @@ mod tests {
 
     #[test]
     fn test_validate_fix_rejects_ambiguous_region_without_writing_other_repairs() {
+        let assert_rejected_without_writes =
+            |backend: &str,
+             report: crate::validation::ValidationReport,
+             before_rules: &[u8],
+             after_rules: &[u8],
+             before_agents: &[u8],
+             after_agents: &[u8]| {
+                let error = report.structural_failure.unwrap();
+                assert!(
+                    format!("{error:#}").contains("invariants"),
+                    "{backend}: {error:#}"
+                );
+                assert_eq!(after_rules, before_rules, "{backend}: rules were written");
+                assert_eq!(
+                    after_agents, before_agents,
+                    "{backend}: AGENTS.md was written"
+                );
+            };
+
         let repo = crate::test_utils::profiled_repository_fixture(
             "jit-dogfood",
             crate::test_utils::PROFILE_PACKAGE_SOURCES,
@@ -1890,14 +1909,15 @@ mod tests {
             crate::storage::discover_repository_layout(repo.path(), storage.root()).unwrap();
         let executor = CommandExecutor::new(storage).with_layout(layout).unwrap();
         let (_, _, report, _) = executor.validation().validate_with_fix(false).unwrap();
-        let error = report.structural_failure.unwrap();
-        assert!(format!("{error:#}").contains("invariants"), "{error:#}");
-        assert_eq!(std::fs::read(&rules_path).unwrap(), before_rules);
-        assert_eq!(std::fs::read(&agents_path).unwrap(), before_agents);
-    }
+        assert_rejected_without_writes(
+            "JsonFileStorage",
+            report,
+            &before_rules,
+            &std::fs::read(&rules_path).unwrap(),
+            &before_agents,
+            &std::fs::read(&agents_path).unwrap(),
+        );
 
-    #[test]
-    fn test_validate_fix_rejects_ambiguous_region_without_memory_writes() {
         use crate::commands::test_helpers::memory_executor_declaring;
         use crate::test_harness::seed_memory_repository_file;
 
@@ -1921,10 +1941,16 @@ mod tests {
         seed_memory_repository_file(&storage, "AGENTS.md", &agents);
 
         let (_, _, report, _) = executor.validation().validate_with_fix(false).unwrap();
-        let error = report.structural_failure.unwrap();
-        assert!(format!("{error:#}").contains("invariants"), "{error:#}");
-        assert_eq!(read_repo_text(&storage, ".jit/rules.toml").unwrap(), rules);
-        assert_eq!(read_repo_text(&storage, "AGENTS.md").unwrap(), agents);
+        let after_rules = read_repo_text(&storage, ".jit/rules.toml").unwrap();
+        let after_agents = read_repo_text(&storage, "AGENTS.md").unwrap();
+        assert_rejected_without_writes(
+            "InMemoryStorage",
+            report,
+            rules.as_bytes(),
+            after_rules.as_bytes(),
+            agents.as_bytes(),
+            after_agents.as_bytes(),
+        );
     }
 
     /// REQ-01: repository validation reports a drifted profile-owned target as
