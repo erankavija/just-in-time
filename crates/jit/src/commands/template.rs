@@ -1,13 +1,4 @@
-//! Graph-template apply engine.
-//!
-//! Expansion is pure. Publication derives issues, gates, and events from one
-//! captured repository image, then submits one typed materialization plan so the
-//! complete scaffold is published atomically. Force-refresh updates prose only;
-//! replaying transforms over a live scaffold would corrupt its dependency spine.
-//!
-//! Types, gates, document locations, labels, roles, and anchors come from the
-//! repository template rather than hardcoded workflow vocabulary
-//! (`@/inv/domain-agnostic`).
+//! Applies repository-declared graph templates from one captured image.
 
 use crate::domain::identity::GateKey;
 use crate::domain::queries::{IssueIndex, IssueView};
@@ -209,7 +200,6 @@ pub struct TemplateOps<'a, S: IssueStore> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// The template family.
     pub fn templates(&self) -> TemplateOps<'_, S> {
         TemplateOps { exec: self }
     }
@@ -245,8 +235,10 @@ impl<S: IssueStore> TemplateOps<'_, S> {
     ///
     /// This request value is explicit, but all repository declarations and issue
     /// records still come from one bounded captured image. Fresh application and
-    /// `--force` refresh both publish one redo record; a conflict recaptures
-    /// and re-derives while preserving operation-scoped identifiers and time.
+    /// `--force` refresh both publish one redo record atomically; a conflict
+    /// recaptures and re-derives while preserving operation-scoped identifiers
+    /// and time. A force refresh updates prose only because replaying transforms
+    /// would alter the live dependency graph.
     pub fn apply_template_with(
         &self,
         template: &GraphTemplate,

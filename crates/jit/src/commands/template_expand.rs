@@ -1,23 +1,4 @@
-//! Pure expansion of a graph template into a [`TemplateDelta`].
-//!
-//! [`expand_template`] takes a template, a CONTAINER SNAPSHOT, the resolved
-//! anchor bindings, and each bound anchor's pre-apply dependency snapshot, and
-//! returns the complete set of writes an apply would perform: the issues to
-//! create, the edges to add, the edges to remove, and the gates to attach to
-//! bound anchors. It performs no storage access, so the whole shape of an apply
-//! is computable, testable, and checkable (see [`validate_delta_acyclic`])
-//! before the first mutation.
-//!
-//! The executor ([`apply_template_with`](crate::commands::TemplateOps::apply_template_with))
-//! is the only layer that touches storage: it validates the delta, then commits
-//! it under one repository lock.
-//!
-//! # Domain-agnostic
-//!
-//! Node types, gates, doc locations, descriptions, labels, and slugs all come from the
-//! template. The only interpretation this module applies is the fixed `{token}`
-//! substitution of `InterpolationContext`, whose `{container.dir}` value is
-//! the document directory the container owns, resolved by the caller.
+//! Purely derives the issue, edge, and gate delta for a graph-template application.
 
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -132,6 +113,9 @@ pub struct TemplateDelta {
 /// container owns, the value of `{container.dir}`. `item_kinds` are the
 /// repository's declared item kinds, the source of `{container.criteria}`, and
 /// `content_format` the repository's default content format.
+/// Template data supplies workflow vocabulary; expansion only substitutes its
+/// fixed `{token}` values, with `{container.dir}` supplied by the caller
+/// (`@/inv/domain-agnostic`).
 ///
 /// # Errors
 ///

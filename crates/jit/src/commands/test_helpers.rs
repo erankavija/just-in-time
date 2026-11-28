@@ -1,6 +1,4 @@
-//! Test helper functions for command tests.
-//!
-//! Provides reusable setup functions to eliminate duplication across test modules.
+//! Shared setup and race helpers for command tests.
 
 pub use super::dependency::DependenciesAddResult;
 use crate::commands::CommandExecutor;
@@ -468,11 +466,6 @@ pub fn memory_executor_wrapping<W: IssueStore>(
         .unwrap()
 }
 
-/// Create an executor with enforcement mode configured.
-///
-/// # Arguments
-///
-/// * `mode` - An [`EnforcementMode`](crate::config::EnforcementMode) token
 pub fn setup_with_enforcement(mode: &str) -> CommandExecutor<InMemoryStorage> {
     memory_executor_declaring(
         InMemoryStorage::new(),

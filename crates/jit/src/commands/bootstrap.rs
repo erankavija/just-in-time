@@ -1,6 +1,4 @@
-//! Repository opening for one CLI invocation: data-root selection, the
-//! linked-checkout write decision, startup recovery and store validation, in
-//! the order the invocation's correctness depends on.
+//! Opens a CLI repository invocation, completing committed recovery before root selection, write policy, and store validation.
 
 use super::{CommandExecutor, DispatchMutationAnnotation};
 use crate::domain::relative_path::{normalize_lexical, EscapePolicy, RelativeInput};

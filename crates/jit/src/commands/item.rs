@@ -1,11 +1,4 @@
-//! Addressable-item query operations (`jit item list/show/search/resolve`).
-//!
-//! These commands surface the pure [`item`](crate::domain::item) model across the
-//! whole repository: they read the `[item_kinds]` registry from config, index
-//! every issue's description through the storage boundary, and return derived
-//! qualified ids. All projection logic lives in `domain/item.rs`; this module
-//! only orchestrates config + storage + the pure index (the layer boundary in
-//! AGENTS.md "Separation of Concerns").
+//! Orchestrates addressable-item queries over issue descriptions and config-declared project sources.
 
 use super::*;
 use crate::config::SourceOfTruth;
@@ -55,13 +48,13 @@ enum ResolvedItemAddress {
     Issue(IssueItemAddress),
 }
 
-/// Addressable-item operations of a [`CommandExecutor`].
+/// Addressable-item operations of a [`CommandExecutor`]. Address parsing and
+/// projection stay in the pure [`item`](crate::domain::item) model.
 pub struct ItemOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// The addressable-item family.
     pub fn items(&self) -> ItemOps<'_, S> {
         ItemOps { exec: self }
     }
@@ -435,20 +428,11 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         }
     }
 
-    /// Classify an item address into the scope + kind + self-id `show_item`
-    /// resolves against, applying the sugar-expansion and kind-segmented grammars.
-    ///
-    /// A non-`@` input is the `<short-id>/<self-id>` sugar, whose kind is inferred
-    /// from the self-id's shape. An `@`-prefixed input is an explicit kind-segmented
-    /// address; a malformed one (including a kindless `@/<self-id>`) is an
-    /// invalid argument, never a self-id-only match. Each failure is reported
-    /// through [`address_error`].
+    /// Classify an address for [`Self::show_item`].
     fn resolve_item_address(
         declarations: &Declarations,
         qualified: &str,
     ) -> Result<ResolvedItemAddress> {
-        // Sugar `<short-id>/<self-id>`: infer the kind from the self-id's shape
-        // against the issue-scoped kinds (project-scoped kinds have no sugar form).
         if !qualified.starts_with(PROJECT_SCOPE_SENTINEL) {
             if !qualified.contains('/') {
                 return Err(InvalidArgumentError::new(format!(
@@ -461,19 +445,9 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
                 .map_err(|err| address_error(qualified, err));
         }
 
-        // An `@`-prefixed input is an explicit kind-segmented address.
         match parse_kind_segmented_address(qualified) {
             Ok(addr) => {
-                // Canonicalize the parsed kind segment: it may be a config-declared
-                // alias (`@/inv/...`), which resolves to the registry name items
-                // carry, so downstream kind-AND-self-id filtering matches. An
-                // unknown kind stays verbatim, giving a descriptive not-found.
                 let kind = Self::canonical_kind_name(declarations, &addr.kind)?;
-                // Bind the parsed scope token to local project identity: a bare
-                // `@` or a `@<name>` naming the repo's own declared project both
-                // collapse to `Scope::Project`; a `@<name>` naming any other
-                // project is `ItemError::NotResolvable` (no federation or remote
-                // lookup — REQ-09, D5).
                 let scope = addr
                     .scope
                     .bind_local(crate::config_manager::project_name_from_config(
@@ -769,7 +743,6 @@ mod tests {
 
         let result = exec.items().list_items(None).unwrap();
         assert_eq!(result.items.len(), 3);
-        // Qualified ids disambiguate the two REQ-01s by their issue scope.
         let qids: Vec<&str> = result
             .items
             .iter()
@@ -877,8 +850,7 @@ mod tests {
             },
         );
 
-        // The `<short-id>/<self-id>` sugar still resolves as INPUT (D3-A), but the
-        // minted qualified id it resolves to is the canonical kind-segmented form.
+        // D3-A — input shorthand still mints a canonical kind-segmented id.
         let shown = exec.items().show_item(&format!("{short}/REQ-01")).unwrap();
         assert_eq!(shown.item.self_id, "REQ-01");
         assert_eq!(
@@ -886,7 +858,6 @@ mod tests {
             format!("@/issue/{short}/requirement/REQ-01")
         );
         assert_eq!(shown.issue_title.as_deref(), Some("A"));
-        // The owning issue id is the FULL id, resolved from the short-id scope.
         assert_eq!(shown.issue_full_id.as_ref(), Some(&a_id));
     }
 
@@ -918,7 +889,6 @@ mod tests {
 
     #[test]
     fn test_show_item_project_scope_missing_self_id_errors() {
-        // An unresolvable project-scope id is reported, never silently dropped.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -939,9 +909,6 @@ mod tests {
 
     #[test]
     fn test_show_item_project_scope_absent_source_is_graceful() {
-        // REQ-01 (degradation): with no source seeded, the captured source is
-        // absent and `@/<kind>/<id>` resolves to a descriptive not-found error (not a
-        // panic, not the issue resolver).
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
             MemoryDeclarations {
@@ -957,8 +924,6 @@ mod tests {
 
     #[test]
     fn test_show_item_same_self_id_distinct_scopes() {
-        // REQ-04: the same self-id under an issue scope and the project scope are
-        // two distinct items, each resolved by its own qualified id.
         let issue = crate::test_utils::fixture_issue(
             "A".to_string(),
             "## Success Criteria\n\n- [hard] GLOSS-01: issue one\n".to_string(),
@@ -1001,9 +966,6 @@ mod tests {
 
     #[test]
     fn test_show_item_explicit_kind_disambiguates_same_self_id() {
-        // REQ-01: a `custom-rule` and a `custom-gate` both self-id `coverage-preview` in the
-        // project scope each resolve to their OWN distinct item via the explicit
-        // `@/<kind>/<self-id>` address, never a silent first-match.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -1039,8 +1001,6 @@ mod tests {
         assert_eq!(gate.item.self_id, "coverage-preview");
         assert!(gate.item.text.contains("gate form"));
 
-        // Distinct items sharing a scope and self-id: the kind is a segment of the
-        // minted id, so they even derive DISTINCT qualified ids.
         assert_ne!(rule.item.text, gate.item.text);
         assert_eq!(rule.item.qualified_id, "@/custom-rule/coverage-preview");
         assert_eq!(gate.item.qualified_id, "@/custom-gate/coverage-preview");
@@ -1049,9 +1009,6 @@ mod tests {
 
     #[test]
     fn test_show_item_wrong_kind_is_not_found() {
-        // REQ-02: asking for a kind that does not own the matched self-id in that
-        // scope is a clear not-found error, never a silent fallback to the kind that
-        // DOES own it.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -1071,7 +1028,6 @@ mod tests {
             },
         );
 
-        // The self-id `only-rule` belongs to `custom-rule`, not `custom-gate`.
         let err = exec
             .items()
             .show_item("@/custom-gate/only-rule")
@@ -1080,7 +1036,6 @@ mod tests {
         assert!(msg.contains("no addressable item"), "message: {msg}");
         assert!(msg.contains("gate"), "message: {msg}");
 
-        // Sanity: the correct kind DOES resolve it.
         assert_eq!(
             exec.items()
                 .show_item("@/custom-rule/only-rule")
@@ -1093,9 +1048,6 @@ mod tests {
 
     #[test]
     fn test_show_item_named_project_matching_local_name_resolves_like_bare_at() {
-        // REQ-03 (task a1b6b3da): `@<declared-name>/<kind>/<self-id>` routes
-        // through `AddressScope::bind_local` and resolves identically to the
-        // bare-`@/<kind>/<self-id>` form when the repo declares that name.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -1191,8 +1143,6 @@ mod tests {
 
     #[test]
     fn test_list_items_includes_project_scope() {
-        // REQ-01: project-scoped items surface in the cross-repo list alongside
-        // issue-scoped ones.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(
             &storage,
@@ -1284,10 +1234,6 @@ statement = \"Every dependency edge stays acyclic.\"
 
     #[test]
     fn test_project_items_indexes_custom_toml_registry_kind() {
-        // REQ-02: a NON-invariant registry-first kind backed by a custom `.toml`
-        // through the declared field mapping indexes `@/<kind>/<self-id>` items, with
-        // the toml read going through the storage boundary and link-fields surfacing
-        // as namespace-qualified link labels.
         let storage = InMemoryStorage::new();
         seed_memory_repository_file(&storage, "policies.toml", TWO_POLICIES);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
@@ -1304,7 +1250,6 @@ statement = \"Every dependency edge stays acyclic.\"
         assert_eq!(first.item.scope, "@");
         assert_eq!(first.item.kind, "policy");
         assert!(first.item.text.contains("atomic"));
-        // The `enforced-by` toml field maps to the `enforces` link namespace.
         assert_eq!(
             first.item.links,
             vec![
@@ -1312,15 +1257,12 @@ statement = \"Every dependency edge stays acyclic.\"
                 "enforces:jit-validate".to_string()
             ]
         );
-        // No owning issue: a project-scope item.
         assert_eq!(first.issue_full_id, None);
 
-        // An entry with no link field is graceful: it still indexes, with no labels.
         let second = exec.items().show_item("@/policy/POL-02").unwrap();
         assert_eq!(second.item.self_id, "POL-02");
         assert!(second.item.links.is_empty());
 
-        // Both surface in the cross-repo list under the `@` project scope.
         let listed = exec.items().list_items(Some("policy")).unwrap();
         assert_eq!(listed.items.len(), 2);
     }
@@ -1443,9 +1385,6 @@ kind = \"advisory\"
 
     #[test]
     fn test_list_items_kind_invariant_returns_registry_entry() {
-        // REQ-01: in a repo with the canonical `[item_kinds]` table and a
-        // `.jit/invariants.toml`, `jit item list --kind invariant` returns each
-        // loaded invariant addressed as `@/<kind>/<self-id>`.
         let config = crate::test_utils::shipped_item_kind_tables(&["invariant"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1465,8 +1404,6 @@ kind = \"advisory\"
             .collect();
         assert!(qids.contains(&"@/invariant/sample-invariant"));
         assert!(qids.contains(&"@/invariant/second-invariant"));
-        // The self-id is the invariant's id; the statement is its text; the kind is
-        // `invariant`; the scope is `@`.
         let first = result
             .items
             .iter()
@@ -1479,8 +1416,6 @@ kind = \"advisory\"
 
     #[test]
     fn test_show_item_resolves_invariant_by_qualified_id() {
-        // REQ-01: the generic resolver returns an invariant by its
-        // `@/<kind>/<self-id>` address.
         let config = crate::test_utils::shipped_item_kind_tables(&["invariant"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1499,7 +1434,6 @@ kind = \"advisory\"
         assert_eq!(shown.item.qualified_id, "@/invariant/second-invariant");
         assert_eq!(shown.item.kind, "invariant");
         assert_eq!(shown.item.scope, "@");
-        // No owning issue for a project-scope item.
         assert_eq!(shown.issue_full_id, None);
         assert_eq!(shown.issue_title, None);
     }
@@ -1517,11 +1451,7 @@ assert = { require-section = { heading = \"Goals\" } }
 
     #[test]
     fn test_show_item_resolves_rule_by_qualified_id() {
-        // REQ-03 (cdc33a0f): the generic resolver returns a colon-free
-        // rule id (e.g. `coverage-preview`) as a project-scope `rule` item via
-        // the kind-segmented `@/rule/<self-id>` address (story 71ebd1e8 REQ-01),
-        // mirroring the invariant kind's resolution path above but sourced from
-        // `.jit/rules.toml`'s `rules` table.
+        // Registry-first rules use the generic kind-segmented resolver (jit:cdc33a0f; jit:71ebd1e8).
         let config = crate::test_utils::shipped_item_kind_tables(&["rule"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1534,13 +1464,10 @@ assert = { require-section = { heading = \"Goals\" } }
         );
         let shown = exec.items().show_item("@/rule/coverage-preview").unwrap();
         assert_eq!(shown.item.self_id, "coverage-preview");
-        // The minted qualified id carries the kind segment, so it equals the
-        // kind-segmented address it resolved from (round-trip).
         assert_eq!(shown.item.qualified_id, "@/rule/coverage-preview");
         assert_eq!(shown.item.kind, "rule");
         assert_eq!(shown.item.scope, "@");
         assert!(!shown.item.text.is_empty());
-        // No owning issue for a project-scope item.
         assert_eq!(shown.issue_full_id, None);
         assert_eq!(shown.issue_title, None);
     }
@@ -1565,9 +1492,6 @@ mode = \"manual\"
 
     #[test]
     fn test_list_items_kind_gate_returns_registry_entries() {
-        // REQ-03: `jit item list --kind gate` returns every gate in `.jit/gates.toml`
-        // as an addressable item, mirroring the existing invariant/rule behavior for
-        // other project-scoped registry-first kinds.
         let config = crate::test_utils::shipped_item_kind_tables(&["gate"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1603,9 +1527,6 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_resolves_gate_by_qualified_id() {
-        // REQ-02: `jit item show @/gate/<key>` resolves a configured gate's item,
-        // whose text is that gate's description. Uses the kind-segmented address
-        // (story 71ebd1e8 REQ-01).
         let config = crate::test_utils::shipped_item_kind_tables(&["gate"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1618,8 +1539,6 @@ mode = \"manual\"
         );
         let shown = exec.items().show_item("@/gate/cargo-ci").unwrap();
         assert_eq!(shown.item.self_id, "cargo-ci");
-        // The minted qualified id carries the kind segment, so it round-trips with
-        // the kind-segmented address it resolved from.
         assert_eq!(shown.item.qualified_id, "@/gate/cargo-ci");
         assert_eq!(shown.item.kind, "gate");
         assert_eq!(shown.item.scope, "@");
@@ -1628,7 +1547,6 @@ mode = \"manual\"
             "Full Rust CI pipeline: formatting check, zero-warning clippy, and the \
              workspace test suite must all pass."
         );
-        // No owning issue for a project-scope item.
         assert_eq!(shown.issue_full_id, None);
         assert_eq!(shown.issue_title, None);
     }
@@ -1644,13 +1562,7 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_rule_and_gate_share_self_id_resolve_to_distinct_items() {
-        // Load-bearing cross-kind collision (jit:42898915): `coverage-preview` is
-        // BOTH a rule and a gate. Per-(scope, kind) uniqueness
-        // (`domain::item::derive_scope_items`) keeps them distinct, and because the
-        // kind is a segment of the minted id they derive DISTINCT qualified-id
-        // strings (`@/rule/coverage-preview` vs `@/gate/coverage-preview`). Each
-        // kind-segmented address must resolve to its OWN item, never a silent
-        // first-match or a spurious `DuplicateSelfId`.
+        // jit:42898915 — kind-segmented addresses distinguish same-scope items sharing a self-id.
         let config = crate::test_utils::shipped_item_kind_tables(&["rule", "gate"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1682,15 +1594,12 @@ mode = \"manual\"
         assert_ne!(rule.item.text, gate.item.text);
         assert_ne!(rule.item.qualified_id, gate.item.qualified_id);
 
-        // Both coexist in one unfiltered list with no DuplicateSelfId despite the
-        // shared self-id (they differ by kind).
         let all = exec.items().list_items(None).unwrap();
         assert_eq!(all.items.len(), 2);
     }
 
     #[test]
     fn test_search_items_finds_invariant_by_statement() {
-        // The generic search path reaches registry-first invariants too.
         let config = crate::test_utils::shipped_item_kind_tables(&["invariant"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1711,10 +1620,6 @@ mode = \"manual\"
 
     #[test]
     fn test_invariant_registry_is_authoritative_no_markdown_index() {
-        // REQ-02: the registry is the authoritative source for invariants and NO
-        // markdown index is produced for them. An issue description containing an
-        // invariant-looking line is NOT projected as an invariant item — invariants
-        // come ONLY from `.jit/invariants.toml`.
         let issue = crate::test_utils::fixture_issue(
             "A".to_string(),
             "## Success Criteria\n\n- [hard] missing-invariant: a markdown line that LOOKS like an invariant\n"
@@ -1739,8 +1644,6 @@ mode = \"manual\"
             .iter()
             .map(|i| i.qualified_id.as_str())
             .collect();
-        // Only the two registry entries are invariants; the issue's missing-invariant line is
-        // NOT among them (no markdown index for invariants).
         assert_eq!(invariants.items.len(), 2);
         assert!(qids.contains(&"@/invariant/sample-invariant"));
         assert!(qids.contains(&"@/invariant/second-invariant"));
@@ -1750,8 +1653,6 @@ mode = \"manual\"
 
     #[test]
     fn test_list_items_without_invariants_file_has_no_invariants() {
-        // Registry-first: with no `.jit/invariants.toml`, the invariant kind yields
-        // no items (graceful), and nothing is read from any markdown source.
         let issue = issue_with_criteria("A", "## Success Criteria\n\n- [hard] REQ-01: a\n");
         let storage = InMemoryStorage::new();
         seed_issue(&storage, issue);
@@ -1771,11 +1672,6 @@ mode = \"manual\"
 
     #[test]
     fn test_invariant_config_resolves_through_its_toml_descriptor() {
-        // REQ-03: the `invariant` name carries no special routing — a config-declared
-        // `[item_kinds.invariant]` (shipped) with a toml `source` descriptor indexes its
-        // registry items exactly like any other registry-first kind. Here the
-        // descriptor names `.jit/invariants.toml`, so `item list --kind invariant`
-        // returns the registry entries through the GENERIC toml path.
         let config = crate::test_utils::shipped_item_kind_tables(&["invariant"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -1802,16 +1698,11 @@ mode = \"manual\"
         assert_eq!(result.items.len(), 2);
         assert!(qids.contains(&"@/invariant/sample-invariant"));
         assert!(qids.contains(&"@/invariant/second-invariant"));
-        // The issue's missing-invariant line is NOT a project invariant (registry-first reads
-        // only the toml, never a markdown section).
         assert!(!qids.iter().any(|q| q.contains("missing-invariant")));
     }
 
     #[test]
     fn test_issue_scoped_registry_first_kind_indexes_issue_descriptions() {
-        // REQ-03: a custom `[item_kinds.tenet]` declared registry-first BUT
-        // issue-scoped resolves as an ordinary issue-scope kind, indexing its items
-        // from issue descriptions like any other.
         let issue = issue_with_criteria(
             "A",
             "## Success Criteria\n\n- sample-invariant: an issue-scoped invariant line\n",
@@ -1834,7 +1725,6 @@ mode = \"manual\"
             },
         );
         seed_issue(exec.storage(), issue);
-        // The kind resolves and indexes from the issue description.
         let result = exec.items().list_items(Some("tenet")).unwrap();
         assert_eq!(result.items.len(), 1);
         assert_eq!(
@@ -1845,11 +1735,6 @@ mode = \"manual\"
 
     #[test]
     fn test_registry_first_project_kind_without_descriptor_is_typed_error() {
-        // REQ-03: a registry-first project kind that declares no toml `source`
-        // descriptor has nothing to project from. It is rejected at kind resolution
-        // with a typed MissingProjectSource (symmetric to a markdown-first project
-        // kind missing its source) rather than silently producing no items.
-        // `foo` is a custom kind.
         let config = "[item_kinds.foo]\n\
             section = \"success_criteria\"\n\
             id-pattern = \"FOO-[0-9]+\"\n\
@@ -1871,7 +1756,6 @@ mode = \"manual\"
             msg.contains("declares no 'source'") && msg.contains("foo"),
             "expected MissingProjectSource for 'foo', got: {msg}"
         );
-        // The same typed rejection surfaces when the kind is filtered directly.
         assert!(exec.items().list_items(Some("foo")).is_err());
     }
 
@@ -2102,11 +1986,7 @@ mode = \"manual\"
 
     #[test]
     fn test_show_item_kindless_at_address_is_parse_error_not_self_id_match() {
-        // REQ-02: a kindless `@/<self-id>` is an address missing its kind segment,
-        // so it is a clear InvalidAddress parse error naming the input, never a
-        // self-id-only project match. The `.jit/rules.toml`-backed `coverage-preview` rule exists
-        // and DOES resolve via the kind-segmented `@/rule/coverage-preview`, proving
-        // the kindless form fails on grammar, not on a missing item.
+        // The valid control below proves failure comes from the missing kind segment.
         let config = crate::test_utils::shipped_item_kind_tables(&["rule"]);
         let exec = crate::commands::test_helpers::memory_executor_declaring(
             InMemoryStorage::new(),
@@ -2128,7 +2008,6 @@ mode = \"manual\"
             "got: {msg}"
         );
         assert!(!msg.contains("no addressable item"), "got: {msg}");
-        // The kind-segmented address still resolves the same item.
         assert_eq!(
             exec.items()
                 .show_item("@/rule/coverage-preview")

@@ -1,14 +1,4 @@
-//! Configuration read commands (`jit config show` / `jit config get`).
-//!
-//! `jit config get` (see [`ConfigOps::get_config`]): a dotted-key
-//! accessor covering the WHOLE configuration surface (jit:043ae624), built by
-//! walking [`EffectiveConfig::full_snapshot`]'s generic JSON snapshot with
-//! [`resolve_dotted_key`] rather than hand-mapping each recognised key —
-//! adding a field to a config section needs no change here, only to that
-//! section's own `Serialize` derive.
-//!
-//! Before `jit validate` opens a repository, [`configuration_error`] reports
-//! the configuration assembly failure that would refuse the open.
+//! Dotted-key config reads walk the generic effective-config snapshot (`jit:043ae624`).
 
 use super::*;
 use crate::config::EffectiveConfig;
@@ -181,7 +171,6 @@ pub struct ConfigOps<'a, S: IssueStore> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// The configuration family.
     pub fn config(&self) -> ConfigOps<'_, S> {
         ConfigOps { exec: self }
     }
