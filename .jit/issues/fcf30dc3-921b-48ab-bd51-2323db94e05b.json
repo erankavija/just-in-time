@@ -6,6 +6,7 @@
   "dependencies": [],
   "description": "Replace the unmaintained `chrono` crate with `jiff` 1.x across the workspace so the dependency audit reports no advisory, as `@/charter/D-11` requires for v1.0.\n\n## Background\n\n`chrono` 0.4.42 carries the unmaintained-crate advisory RUSTSEC-2026-0543, and no release clears it; the dependency audit treats the warning as a failure. `jit`, `jit-server` and `schemars` 0.8 (through its `chrono` feature) depend on it. Timestamps are persisted and emitted as RFC 3339 UTC strings, and the JSON schema marks them `\"format\": \"date-time\"`. `jiff::Timestamp` reads and writes that form; `schemars` has no integration for `jiff` 1.x.\n\n## Success Criteria\n\n- [hard] REQ-01: `Cargo.lock` contains no `chrono` package, and no workspace manifest names `chrono`.\n- [hard] REQ-02: `cargo audit -D warnings` over the workspace lock file reports no vulnerability and no warning.\n- [hard] REQ-03: Every timestamp field the machine schema describes keeps `\"type\": \"string\"` with `\"format\": \"date-time\"`, and the schema reports the same number of `date-time` fields as before the change.\n- [hard] REQ-04: A record holding a timestamp written in the previous form (nine fractional digits, `Z` suffix) loads to the same instant, and serializes back as RFC 3339 UTC with a `Z` suffix.\n- [hard] REQ-05: Completion-per-day counts (CLI query and server completions endpoint) still bucket by UTC calendar day and serialize the day as `YYYY-MM-DD`.\n- [hard] REQ-06: No code orders or compares timestamps through their string form.\n- [hard] REQ-07: The workspace builds, lints with zero warnings and passes its tests with default and with all features, and the API documentation builds without warnings.\n\n## Notes\n\nThe web UI consumes server timestamps as RFC 3339 strings; it needs no change unless REQ-06 finds a string comparison there.\n",
   "documents": [],
+  "done_at": "2026-11-28T20:46:12.531724659Z",
   "first_ready_at": "2026-11-28T20:19:00.234435202Z",
   "gates_required": [
     "cargo-ci",
@@ -15,7 +16,44 @@
     "jit-validate",
     "code-review"
   ],
-  "gates_status": {},
+  "gates_status": {
+    "cargo-ci": {
+      "run_id": "309cb178-1e36-42ee-9c52-5b41d8f591c1",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:39:39.774094892Z",
+      "updated_by": "auto:executor"
+    },
+    "cargo-ci-features": {
+      "run_id": "590023f2-a041-4b56-bcb1-4ba1bdc89fdd",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:34:57.776066318Z",
+      "updated_by": "auto:executor"
+    },
+    "code-review": {
+      "run_id": "17b05c74-922b-4137-924e-1dadd25239c6",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:46:12.423097461Z",
+      "updated_by": "auto:executor"
+    },
+    "dependency-audit": {
+      "run_id": "a5e954aa-f25c-49e8-986a-397bef7d3f20",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:32:21.318301996Z",
+      "updated_by": "auto:executor"
+    },
+    "doc-build": {
+      "run_id": "b247856f-7ef1-47cb-b1b4-e368af47dbce",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:32:24.273129790Z",
+      "updated_by": "auto:executor"
+    },
+    "jit-validate": {
+      "run_id": "5653b486-032f-4655-a4c2-7293d347f3b7",
+      "status": "passed",
+      "updated_at": "2026-11-28T20:32:24.625697499Z",
+      "updated_by": "auto:executor"
+    }
+  },
   "id": "fcf30dc3-921b-48ab-bd51-2323db94e05b",
   "labels": [
     "milestone:v1.0",
@@ -23,7 +61,7 @@
     "type:task"
   ],
   "priority": "high",
-  "state": "in_progress",
+  "state": "done",
   "title": "Replace chrono with jiff",
-  "updated_at": "2026-11-28T20:19:07.639955910Z"
+  "updated_at": "2026-11-28T20:46:12.531724659Z"
 }
