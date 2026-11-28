@@ -1,0 +1,71 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "42c38380fa93d5b004867840f21fe832417ddb4f",
+  "completed_at": "2026-11-28T12:36:06.850814399Z",
+  "duration_ms": 483845,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "web/shared/style.css",
+        "id": "F1",
+        "line": 114,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "Letter-spacing literals bypass token enforcement and remain outside the theme tokens."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/test/budget.test.js",
+        "id": "F2",
+        "line": 115,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-07"
+        ],
+        "severity": "medium",
+        "summary": "The Mermaid budget checks individual chunks while supported multi-diagram pages exceed 400000 gzip bytes."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/doc-view.js",
+        "id": "F3",
+        "line": 34,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "A superseded document response can overwrite the current document and leave it permanently loading."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/feed-view.js",
+        "id": "F4",
+        "line": 36,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Feed's separate cache survives Refresh and can retain stale events after returning from another view."
+      }
+    ],
+    "summary": "Four blocking issue-impact findings remain in spacing tokens, aggregate Mermaid budgeting, document loading, and Feed refresh.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "0c7b20c6-30da-4015-b758-7463952a5b14",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T12:28:03.005699738Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 17774 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a22220-7a6e-7841-91a5-1b1622dfde93\n--------\nuser\n--- 17761 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 49 reachable commits tagged `jit:1fd8b9a4`; latest `42c38380f`; working tree clean.\nPolicy sources: `AGENTS.md` (no subtree policies found).\nResolved items: @/issue/1fd8b9a4/requirement/REQ-01, @/issue/1fd8b9a4/requirement/REQ-02, @/issue/1fd8b9a4/requirement/REQ-03, @/issue/1fd8b9a4/requirement/REQ-04, @/issue/1fd8b9a4/requirement/REQ-05, @/issue/1fd8b9a4/requirement/REQ-06, @/issue/1fd8b9a4/requirement/REQ-07, @/issue/1fd8b9a4/requirement/REQ-08 (`.jit/issues/1fd8b9a4-4a4c-493e-bede-1a081411b523.json`); @/inv/canonical-cutover, @/inv/domain-agnostic, @/inv/shared-test-contracts, @/inv/semantic-test-assertions, @/inv/orthogonal-tests, @/inv/architecture-dependency-direction, @/inv/convention-convergence, @/inv/essential-code-prose, @/inv/history-independent-cost, @/inv/one-computation, @/inv/single-source-prose (`.jit/invariants.toml`); @/charter/D-19 (`dev/vision/9db27a3a-charter.md`); @/gate/jit-validate (`.jit/gates.toml`).\nGate evidence: cargo-ci passed (0), npm-ci passed (0), doc-review failed (1), docs-mechanical passed (0), jit-validate passed (0), security-review passed (null); prior code-review failed (1). Supplied ancestry excludes the latest three tagged commits from executable-gate coverage; security-review ancestry unavailable. Passing gates were not rerun.\nTruncation recovery: Narrower commit, path, and line-range reads recovered relevant policy, issue, patch, threat-model, and stylesheet output.\n\n1. **F1 — Medium, blocking, issue-impact: Letter spacing remains outside the token system.** `web/shared/style.css:114` and `:144` contain `letter-spacing: 0.06em`. The property whitelist in `web/shared/theme.test.js:57` excludes `letter-spacing`, so these literals pass enforcement and cannot be overridden through a declared token. Tokenize them and extend enforcement to cover typography spacing. References: @/issue/1fd8b9a4/requirement/REQ-03.\n\n2. **F2 — Medium, blocking, issue-impact: The Mermaid budget undercounts pages containing multiple diagram types.** `web/test/budget.test.js:115` measures each dynamic chunk separately and retains only the largest result. Markdown renders every diagram block, allowing one page to load several chunks. Read-only inspection of the existing build found that treemap, use-case, and sequence diagrams together require **413,841 gzip bytes**, already exceeding the **400,000-byte** limit. Enforce the aggregate page download and bring supported combinations within budget. References: @/issue/1fd8b9a4/requirement/REQ-07.\n\n3. **F3 — Medium, blocking, issue-impact: Late document responses can leave the current document permanently loading.** The effect at `web/src/doc-view.js:34` unconditionally writes each response into one `body` state. Navigate from document A to B while A is pending: if B completes first and A completes afterward, A overwrites B, making `body.url !== url`. A read-only reproduction of the effect confirmed `loaded: false` after both requests finished. Key results by URL or prevent superseded requests from updating state.\n\n4. **F4 — Medium, blocking, issue-impact: Feed’s cache survives Refresh and misses changes made while another view is open.** `web/src/feed-view.js:36` reuses the module-level `logs` cache and skips fetching when its depth is satisfied or its cursor is exhausted. Refresh clears only `useLoad` entries. Consequently, leaving Feed, adding events, returning, and pressing Refresh can retain the old feed indefinitely until another change arrives; the SSE endpoint does not replay missed changes. Invalidate or revalidate Feed’s head on return and Refresh.\n\nTotal findings: 4\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Four blocking issue-impact findings remain in spacing tokens, aggregate Mermaid budgeting, document loading, and Feed refresh.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Letter-spacing literals bypass token enforcement and remain outside the theme tokens.\",\"file\":\"web/shared/style.css\",\"line\":114,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-03\"]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The Mermaid budget checks individual chunks while supported multi-diagram pages exceed 400000 gzip bytes.\",\"file\":\"web/test/budget.test.js\",\"line\":115,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-07\"]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"A superseded document response can overwrite the current document and leave it permanently loading.\",\"file\":\"web/src/doc-view.js\",\"line\":34,\"references\":[]},{\"id\":\"F4\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Feed's separate cache survives Refresh and can retain stale events after returning from another view.\",\"file\":\"web/src/feed-view.js\",\"line\":36,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
