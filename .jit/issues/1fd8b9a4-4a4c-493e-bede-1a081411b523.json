@@ -18,39 +18,39 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "71c2f64f-cc13-4e6a-9993-ab8c81f770ba",
+      "run_id": "e4325ff4-bcf8-4e1b-9111-3af75d432e8f",
       "status": "passed",
-      "updated_at": "2026-11-28T18:11:57.805014012Z",
+      "updated_at": "2026-11-28T18:28:20.095100328Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
-      "run_id": "7fb6dd31-1be9-4643-b0e4-3dfb4381ead7",
+      "run_id": "ce8ffb70-33b8-4261-bf37-6843f8e4cb9c",
       "status": "failed",
-      "updated_at": "2026-11-28T18:16:55.575198162Z",
+      "updated_at": "2026-11-28T18:36:11.761264369Z",
       "updated_by": "auto:executor"
     },
     "doc-review": {
-      "run_id": "dd964feb-fdb8-4c8e-92cb-e7ef2882b390",
-      "status": "failed",
-      "updated_at": "2026-11-28T18:19:45.958032485Z",
+      "run_id": "878f2f1f-5d24-4b5d-aed8-2edc672fe47b",
+      "status": "passed",
+      "updated_at": "2026-11-28T18:38:21.373521319Z",
       "updated_by": "auto:executor"
     },
     "docs-mechanical": {
-      "run_id": "f2f33a07-30d2-48bc-b297-ca836ab06ce4",
+      "run_id": "2202e448-d164-40c8-8e73-5e335d62a0a6",
       "status": "passed",
-      "updated_at": "2026-11-28T18:09:18.607505991Z",
+      "updated_at": "2026-11-28T18:26:15.817535011Z",
       "updated_by": "auto:executor"
     },
     "jit-validate": {
-      "run_id": "09b60bf7-466d-41a8-a2bc-bc855c4a6121",
+      "run_id": "4b205d4d-a9a9-4d1a-bd06-5af8634d64a6",
       "status": "passed",
-      "updated_at": "2026-11-28T18:09:17.169791009Z",
+      "updated_at": "2026-11-28T18:26:14.542340049Z",
       "updated_by": "auto:executor"
     },
     "npm-ci": {
-      "run_id": "4fda5f04-e333-470d-86f4-7ba237cc3192",
+      "run_id": "401d7716-f41e-4093-804c-88781b7f4f96",
       "status": "passed",
-      "updated_at": "2026-11-28T18:09:18.837916627Z",
+      "updated_at": "2026-11-28T18:26:15.958639075Z",
       "updated_by": "auto:executor"
     },
     "security-review": {
@@ -69,5 +69,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Replace the React web UI with the Preact web UI",
-  "updated_at": "2026-11-28T18:19:45.958032485Z"
+  "updated_at": "2026-11-28T18:38:21.373521319Z"
 }

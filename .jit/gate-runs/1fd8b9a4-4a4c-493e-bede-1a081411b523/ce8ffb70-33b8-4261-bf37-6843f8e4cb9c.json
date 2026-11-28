@@ -1,0 +1,51 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "6ab3b6ae3e0093085b5d05cc28e85fb40ac41e51",
+  "completed_at": "2026-11-28T18:36:11.753340012Z",
+  "duration_ms": 471508,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "crates/jit/src/commands/document.rs",
+        "id": "F1",
+        "line": 1643,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Cached backlinks do not invalidate when configured project item sources change, leaving linked_from stale after Refresh or reload."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/main.js",
+        "id": "F2",
+        "line": 107,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-04",
+          "@/issue/1fd8b9a4/requirement/REQ-06"
+        ],
+        "severity": "medium",
+        "summary": "Changing themes updates the card-size CSS token without recomputing graph geometry or its cards-versus-groups fit decision."
+      }
+    ],
+    "summary": "Prior warm-read blockers are resolved; backlink cache invalidation and graph relayout after theme changes remain defective.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ce8ffb70-33b8-4261-bf37-6843f8e4cb9c",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:28:20.244500860Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 32596 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a2236a-5522-76a0-9009-df5a1dd47387\n--------\nuser\n--- 32583 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 72 reachable commits tagged `jit:1fd8b9a4`, inspected individually with rename detection; latest `6ab3b6ae3`. Uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md` (no subtree policies).\nResolved items: Issue requirements REQ-01–REQ-08 from `.jit/issues/1fd8b9a4-4a4c-493e-bede-1a081411b523.json`; `@/invariant/history-independent-cost`, `@/invariant/one-computation`, `@/invariant/orthogonal-tests`, `@/invariant/essential-code-prose`, `@/invariant/canonical-cutover`, `@/invariant/shared-test-contracts`, `@/invariant/semantic-test-assertions`, `@/invariant/architecture-dependency-direction`, `@/invariant/domain-agnostic` from `.jit/invariants.toml`; `@/charter/D-19` from `dev/vision/9db27a3a-charter.md`; `@/gate/jit-validate` from `.jit/gates.toml`.\nGate evidence: cargo-ci passed (exit 0), docs-mechanical passed (0), jit-validate passed (0): supplied ancestry covers all tagged commits. npm-ci passed (null), security-review passed (null): ancestry unavailable. doc-review failed (1): independent judgment, predating the latest fixes. Prior code-review blockers are resolved. Passing gates were not rerun.\nTruncation recovery: Narrower commit, path, and line reads recovered relevant omissions; deleted legacy bodies and formatting-only context were excluded from current-behavior analysis.\n\n1. **F1 — Medium, blocking, issue-impact: Backlinks remain stale after project-source edits.** [document.rs:1643](/mnt/nvme/jit/agents/worktrees/poc-webui-2/crates/jit/src/commands/document.rs:1643) caches only labels resolving to existing items. That cache persists with the server snapshot, while the watcher tracks selected `.jit/` paths. After warming the cache, defining a previously missing project item in its Markdown source leaves its existing label absent from `linked_from`. The item itself loads successfully, but **Linked from** remains incorrect even after Refresh or page reload. Invalidate backlinks when their configured sources change, with regression coverage for a source-only edit.\n\n2. **F2 — Medium, blocking, issue-impact: Theme changes do not recompute graph geometry.** [main.js:107](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/main.js:107) reads `--text-card` only when `App` renders. `ThemeToggle` updates its own state and `data-theme`, without invalidating `App`. A repository theme using 12px cards in dark mode and 24px in light mode therefore updates text while retaining the smaller boxes and stale fit decision. A read-only model probe confirmed that the same fixture requires cards at 12px and groups at 24px. Recompute geometry for explicit and system theme changes. References: `@/issue/1fd8b9a4/requirement/REQ-04`, `@/issue/1fd8b9a4/requirement/REQ-06`.\n\nTotal findings: 2\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Prior warm-read blockers are resolved; backlink cache invalidation and graph relayout after theme changes remain defective.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Cached backlinks do not invalidate when configured project item sources change, leaving linked_from stale after Refresh or reload.\",\"file\":\"crates/jit/src/commands/document.rs\",\"line\":1643,\"references\":[]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Changing themes updates the card-size CSS token without recomputing graph geometry or its cards-versus-groups fit decision.\",\"file\":\"web/src/main.js\",\"line\":107,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-04\",\"@/issue/1fd8b9a4/requirement/REQ-06\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

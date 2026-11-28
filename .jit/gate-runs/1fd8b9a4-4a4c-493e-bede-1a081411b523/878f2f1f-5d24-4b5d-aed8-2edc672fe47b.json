@@ -1,0 +1,28 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "6ab3b6ae3e0093085b5d05cc28e85fb40ac41e51",
+  "completed_at": "2026-11-28T18:38:21.365888853Z",
+  "duration_ms": 129538,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The replacement UI's documentation impact is covered accurately and discoverably; prior finding F1 is resolved.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "878f2f1f-5d24-4b5d-aed8-2edc672fe47b",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:36:11.827722295Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Configured type levels and the resolved DAG classify `1fd8b9a4` as a leaf with no children. Attribution uses its 72 reachable tagged commits, inspected individually with rename detection; uncommitted tracker changes were excluded.\n\nThe current documentation covers the replacement views, theming configuration and tokens, Mermaid limitations, and build workflows. Affected local links resolve, and the focused theme documentation test passes. Prior finding F1 is resolved: the hierarchy guide no longer claims layout reads server-provided `rank`.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The replacement UI's documentation impact is covered accurately and discoverably; prior finding F1 is resolved.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}
