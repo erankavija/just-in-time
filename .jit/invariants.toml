@@ -108,7 +108,7 @@ enforced-by = "@/gate/code-review"
 
 [[invariants]]
 id = "gate-semantics"
-statement = "An issue cannot reach Done with pending or failed gates; unpassed gates divert completion to Gated."
+statement = "An issue cannot reach Done with pending or failed gates; unpassed gates divert completion to Gated, and a terminal issue takes no new gate verdict."
 kind = "enforced"
 enforced-by = "@/gate/cargo-ci"
 
