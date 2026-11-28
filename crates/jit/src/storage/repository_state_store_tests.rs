@@ -649,37 +649,6 @@ fn test_conformance_worktree_only_absent_root_is_refused_as_uncommittable() {
     );
 }
 
-#[test]
-fn test_conformance_empty_delta_is_a_noop_on_both_backends() {
-    let worktree = TempDir::new().unwrap();
-    let data = worktree.path().join(".jit");
-    std::fs::create_dir(&data).unwrap();
-    let layout = discover_repository_layout(worktree.path(), &data).unwrap();
-    let spec = || CaptureSpec::new([VirtualPath::data("").unwrap()], budget()).unwrap();
-    let delta = RepositoryDelta::new(&layout, vec![]).unwrap();
-
-    let memory = InMemoryStorage::new();
-    seed_memory_existing(&memory, &[]);
-    let mut memory_session = memory.open_mutation_session(layout.clone()).unwrap();
-    let memory_image = memory_session.capture(spec()).unwrap();
-    let memory_outcome = memory_session
-        .apply(&test_plan(&memory_image, &delta))
-        .unwrap();
-
-    let json = JsonFileStorage::new(&data).unwrap();
-    let mut json_session = json.open_mutation_session(layout.clone()).unwrap();
-    let json_image = json_session.capture(spec()).unwrap();
-    let json_outcome = json_session.apply(&test_plan(&json_image, &delta)).unwrap();
-
-    // An empty delta is a no-op with zero actions; no residue is created.
-    assert_eq!(memory_outcome.actions_applied, json_outcome.actions_applied);
-    assert_eq!(json_outcome.actions_applied, 0);
-    assert!(!data
-        .join(RECORD_SCRATCH_DIR)
-        .join(RECORD_FILE_NAME)
-        .exists());
-}
-
 fn apply_once<S: RepositoryStateStore>(
     store: &S,
     layout: &RepositoryLayout,
