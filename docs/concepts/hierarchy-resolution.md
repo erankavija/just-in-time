@@ -85,7 +85,8 @@ the DAG-authoritative rule decides containment either way.
 The web UI takes that choice: it groups open work at the lowest declared
 container level that holds more than half of the open issues, and a level
 switch selects another. Group membership follows each node's resolved `parent`
-from `GET /graph`, walked up to the grouping level; layout reads its `rank`. The core resolver is the only implementation of the rule; the fixture
+from `GET /graph`, walked up to the grouping level. The core resolver is the
+only implementation of the rule; the fixture
 `test-vectors/hierarchy_resolution.json` pins its output.
 
 ## Where it surfaces

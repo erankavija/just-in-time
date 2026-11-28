@@ -1368,7 +1368,7 @@ type ProjectAddresses<'a> = Box<dyn Fn(&str) -> Vec<String> + 'a>;
 /// The indexes over a capture that link resolution reads, built once per
 /// capture so a caller that keeps them resolves a link without a scan: issue
 /// prefixes, the directory each issue owns, the issues referencing each
-/// document, and the issues carrying each label.
+/// document, the issues carrying each label, and the labels naming each item.
 #[derive(Debug, Clone)]
 pub struct LinkFacts {
     index: crate::domain::queries::IdIndex,
@@ -1376,9 +1376,9 @@ pub struct LinkFacts {
     referenced: std::collections::HashMap<String, Vec<IssueId>>,
     /// Positions of the issues carrying each label.
     labelled: std::collections::HashMap<String, Vec<usize>>,
-    /// The distinct labels of each namespace, by the last `/` segment of
-    /// their value: where an item address or its sugar names the self-id.
-    by_target: std::collections::HashMap<(String, String), Vec<String>>,
+    /// The link labels naming each existing item, by its canonical address,
+    /// each label resolved once per capture.
+    backlinks: std::collections::HashMap<String, Vec<String>>,
 }
 
 /// The repository facts [`crate::document::LinkContext`] reads, over issues a
@@ -1501,26 +1501,21 @@ impl<'a> RepositoryLinks<'a> {
         kind: &str,
         address: &str,
     ) -> Vec<(&'a crate::domain::Issue, Vec<String>)> {
-        use crate::document::{resolve_label, LinkDestination};
         let Some(kind) = self.kinds.iter().find(|declared| declared.name() == kind) else {
             return Vec::new();
         };
-        let named = LinkDestination::Item {
-            address: address.to_string(),
-        };
-        // The kind's link labels whose value ends in the address's self-id,
-        // each resolved once, then only the issues carrying one that names it.
-        let self_id = address.rsplit('/').next().unwrap_or(address);
-        let naming: std::collections::HashSet<&str> = kind
-            .link_namespaces()
-            .iter()
-            .filter_map(|namespace| {
-                self.facts
-                    .by_target
-                    .get(&(namespace.clone(), self_id.to_string()))
-            })
+        // The labels the capture resolved to the address, in the kind's link namespaces.
+        let naming: std::collections::HashSet<&str> = self
+            .facts
+            .backlinks
+            .get(address)
+            .into_iter()
             .flatten()
-            .filter(|label| resolve_label(label, self).as_ref() == Some(&named))
+            .filter(|label| {
+                label.split_once(':').is_some_and(|(namespace, _)| {
+                    kind.link_namespaces().iter().any(|ns| ns == namespace)
+                })
+            })
             .map(String::as_str)
             .collect();
         let carriers: std::collections::BTreeSet<usize> = naming
@@ -1632,26 +1627,28 @@ impl<'e, S: IssueStore> DocumentOps<'e, S> {
                 labelled
             },
         );
-        let by_target = labelled.keys().fold(
-            std::collections::HashMap::<(String, String), Vec<String>>::new(),
-            |mut by_target, label| {
-                if let Some((namespace, value)) = label.split_once(':') {
-                    let target = value.rsplit('/').next().unwrap_or(value);
-                    by_target
-                        .entry((namespace.to_string(), target.to_string()))
-                        .or_default()
-                        .push(label.clone());
-                }
-                by_target
-            },
-        );
-        Ok(LinkFacts {
+        let mut facts = LinkFacts {
             index: crate::domain::queries::IdIndex::new(issues),
             directories,
             referenced,
             labelled,
-            by_target,
-        })
+            backlinks: Default::default(),
+        };
+        let backlinks = {
+            use crate::document::{resolve_label, LinkDestination};
+            let links = self.link_context_with(issues, std::borrow::Cow::Borrowed(&facts))?;
+            facts.labelled.keys().fold(
+                std::collections::HashMap::<String, Vec<String>>::new(),
+                |mut backlinks, label| {
+                    if let Some(LinkDestination::Item { address }) = resolve_label(label, &links) {
+                        backlinks.entry(address).or_default().push(label.clone());
+                    }
+                    backlinks
+                },
+            )
+        };
+        facts.backlinks = backlinks;
+        Ok(facts)
     }
 }
 
@@ -1717,10 +1714,10 @@ mod tests {
         assert_eq!(links.issue(&owner.short_id().parse().unwrap()), Some(owner));
     }
 
-    /// Linking an item resolves only the link labels that end in its self-id,
-    /// so issues declaring other items are never read for it.
+    /// Linking an item reads no issue's items: every link label was resolved
+    /// once, with the capture's facts.
     #[test]
-    fn test_linking_reads_only_the_scopes_of_labels_naming_the_items_self_id() {
+    fn test_linking_reads_no_item_scope_once_the_facts_resolved_the_labels() {
         let harness = crate::test_harness::TestHarness::new().with_item_kinds();
         let host =
             harness.create_issue_with_desc("Host", "## Success Criteria\n\n- [hard] REQ-01: one\n");
@@ -1768,7 +1765,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![linker]
         );
-        assert!(!links.items.borrow().contains_key(&other.to_string()));
+        assert!(links.items.borrow().is_empty());
     }
 
     #[test]

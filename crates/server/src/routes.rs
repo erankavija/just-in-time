@@ -192,6 +192,10 @@ struct Snapshot {
 struct CaptureIndex {
     graph: GraphData,
     position: std::collections::HashMap<IssueId, usize>,
+    /// The graph's nodes without their children, which a scope lists anew.
+    bare: Vec<GraphNode>,
+    /// Each issue's dependencies, for membership tests.
+    depends_on: std::collections::HashMap<IssueId, std::collections::HashSet<IssueId>>,
     resolution: jit::graph::hierarchy::HierarchyResolution<Issue>,
     open: std::collections::BTreeSet<IssueId>,
     completions: jit::domain::queries::CompletionOrder,
@@ -204,19 +208,29 @@ struct CaptureIndex {
 impl CaptureIndex {
     /// The graph node `id` names, counted as one indexed lookup in tests.
     fn graph_node(&self, id: &IssueId) -> Option<&GraphNode> {
+        self.node_in(&self.graph.nodes, id)
+    }
+
+    /// The graph node `id` names without its children, counted likewise.
+    fn bare_node(&self, id: &IssueId) -> Option<&GraphNode> {
+        self.node_in(&self.bare, id)
+    }
+
+    fn node_in<'n>(&self, nodes: &'n [GraphNode], id: &IssueId) -> Option<&'n GraphNode> {
+        self.note(1);
+        self.position.get(id).map(|&position| &nodes[position])
+    }
+
+    /// Count `n` looked-up or examined entries, in tests.
+    fn note(&self, _n: usize) {
         #[cfg(test)]
         self.touched
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.position
-            .get(id)
-            .map(|&position| &self.graph.nodes[position])
+            .fetch_add(_n, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// The record `id` names, counted as one indexed lookup in tests.
     fn record(&self, id: &IssueId) -> Option<&Issue> {
-        #[cfg(test)]
-        self.touched
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.note(1);
         self.resolution.node(id)
     }
 }
@@ -662,6 +676,26 @@ async fn capture_index<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
                     .enumerate()
                     .map(|(position, node)| (node.id.clone(), position))
                     .collect();
+                let bare = graph
+                    .nodes
+                    .iter()
+                    .map(|node| GraphNode {
+                        hierarchy: NodeHierarchy {
+                            children: Vec::new(),
+                            ..node.hierarchy.clone()
+                        },
+                        ..node.clone()
+                    })
+                    .collect();
+                let depends_on = issues
+                    .iter()
+                    .map(|issue| {
+                        (
+                            issue.id.clone(),
+                            issue.dependencies.iter().cloned().collect(),
+                        )
+                    })
+                    .collect();
                 let completions = jit::domain::queries::CompletionOrder::new(&issues);
                 let days = jit::domain::queries::completions_per_day(&issues)
                     .into_iter()
@@ -684,6 +718,8 @@ async fn capture_index<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
                 Ok(Arc::new(CaptureIndex {
                     graph,
                     position,
+                    bare,
+                    depends_on,
                     resolution,
                     open,
                     completions,
@@ -740,31 +776,48 @@ async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 }
 
 /// The nodes `ids` selects, each listing only the children selected with it,
-/// so a scoped node never carries its container's whole membership.
+/// so a scoped node never carries its container's whole membership. Children
+/// come from the selected ids' parents, so the cost is the selection's.
 fn scoped_nodes(index: &CaptureIndex, ids: &std::collections::BTreeSet<IssueId>) -> Vec<GraphNode> {
+    let mut children: std::collections::HashMap<&IssueId, Vec<IssueId>> =
+        std::collections::HashMap::new();
+    for id in ids {
+        if let Some(parent) = index.resolution.parent(id).filter(|p| ids.contains(*p)) {
+            children.entry(parent).or_default().push(id.clone());
+        }
+    }
     ids.iter()
-        .filter_map(|id| index.graph_node(id))
+        .filter_map(|id| index.bare_node(id))
         .map(|node| {
             let mut node = node.clone();
-            node.hierarchy.children.retain(|child| ids.contains(child));
+            node.hierarchy.children = children.remove(&node.id).unwrap_or_default();
             node
         })
         .collect()
 }
 
-/// The dependency edges between `ids`.
+/// The dependency edges between `ids`, each node's found by whichever is
+/// smaller, its dependencies or the selection, so the cost is bounded by the
+/// selection's size squared.
 fn scoped_edges(index: &CaptureIndex, ids: &std::collections::BTreeSet<IssueId>) -> Vec<GraphEdge> {
     ids.iter()
         .filter_map(|id| index.record(id))
         .flat_map(|issue| {
-            issue
-                .dependencies
-                .iter()
-                .filter(|dep| ids.contains(*dep))
-                .map(|dep| GraphEdge {
-                    from: issue.id.clone(),
-                    to: dep.clone(),
-                })
+            let deps = &index.depends_on[&issue.id];
+            index.note(deps.len().min(ids.len()));
+            let targets: Vec<&IssueId> = if deps.len() <= ids.len() {
+                issue
+                    .dependencies
+                    .iter()
+                    .filter(|dep| ids.contains(*dep))
+                    .collect()
+            } else {
+                ids.iter().filter(|to| deps.contains(*to)).collect()
+            };
+            targets.into_iter().map(|to| GraphEdge {
+                from: issue.id.clone(),
+                to: to.clone(),
+            })
         })
         .collect()
 }
@@ -3378,6 +3431,67 @@ mod tests {
             answers[0], answers[1],
             "same answers, same records looked up"
         );
+    }
+
+    /// An open scope's container lists only its selected children and edges,
+    /// so closed siblings under the same container add nothing a warm read
+    /// examines.
+    #[tokio::test]
+    async fn test_open_graph_on_a_warm_capture_examines_the_same_entries_whatever_closed_siblings_it_has(
+    ) {
+        let mut answers = Vec::new();
+        for siblings in [1u128, 200] {
+            let executor = memory_executor_declaring(
+                InMemoryStorage::new(),
+                MemoryDeclarations {
+                    config: Some(&taxonomy_config()),
+                    ..MemoryDeclarations::default()
+                },
+            );
+            let taxonomy = jit::test_taxonomy::test_taxonomy();
+            let seed = |n: u128, level: u8, state: IssueState, deps: Vec<IssueId>| {
+                let mut issue = Issue::draft(
+                    jit::test_utils::issue_id(n),
+                    format!("Issue {n}"),
+                    String::new(),
+                );
+                issue.labels = vec![format!("type:{}", taxonomy.type_at_level(level))];
+                issue.state = state;
+                issue.dependencies = deps;
+                jit::test_harness::seed_memory_issue(executor.storage(), &issue);
+                issue.id
+            };
+            let open = seed(1, 4, IssueState::Ready, vec![]);
+            let closed: Vec<IssueId> = (0..siblings)
+                .map(|k| seed(100 + k, 4, IssueState::Done, vec![]))
+                .collect();
+            seed(
+                2,
+                2,
+                IssueState::InProgress,
+                std::iter::once(open).chain(closed).collect(),
+            );
+            let (server, cache) = test_app_with_cache(executor);
+            let read = || async {
+                let mut body: serde_json::Value = server
+                    .get("/graph")
+                    .add_query_param("scope", "open")
+                    .await
+                    .json();
+                // The repository's size and the closed count, which state the history by design.
+                body.as_object_mut().unwrap().remove("total");
+                for node in body["nodes"].as_array_mut().unwrap() {
+                    node.as_object_mut().unwrap().remove("closed_dependencies");
+                }
+                body
+            };
+            let touched = || cache.touched.load(std::sync::atomic::Ordering::Relaxed);
+            read().await;
+            let before = touched();
+            let warm = read().await;
+            answers.push((warm, touched() - before));
+        }
+        assert_eq!(answers[0], answers[1]);
     }
 
     /// A subtree list holds the subtree's own records; the container above it
