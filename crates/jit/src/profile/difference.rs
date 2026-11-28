@@ -1,26 +1,5 @@
-//! What a profile selection would do to a repository, read from the decision a
-//! publication would act on.
-//!
-//! A prepared materialization plan carries one decision per target and one per
-//! semantic identity each participating profile takes part in: the values it
-//! would create or update, the declarations it would publish, and the targets
-//! and declarations it cannot publish at all. [`profile_target_decisions`] and
-//! [`profile_contribution_decisions`] are the sole readers of that decision, and
-//! each has exactly two callers: the difference report, which states the
-//! decision without publishing any of it, and [`ensure_publishable_targets`],
-//! which refuses a publication the decision says cannot be made. A reported
-//! outcome and a published outcome therefore cannot disagree — there is nothing
-//! for them to disagree about.
-//!
-//! Both halves of the decision are read the same way because contributions
-//! compose by identity: a package claims a semantic declaration inside a
-//! registry rather than the registry file, so what publishing it would do and
-//! whether it can be published at all are answered per identity and reported
-//! beside the file targets rather than folded into them.
-//!
-//! The refusal carries every conflicting decision rather than the first one,
-//! because a selection is refused as a whole and an adopter resolving one
-//! conflict per run cannot see how much work the selection actually is.
+//! Project a materialization plan's target and declaration decisions for profile
+//! reports and publication refusal.
 
 use crate::domain::identity::ProfileId;
 use crate::domain::relative_path::RootRelativePath;
@@ -42,6 +21,9 @@ use std::collections::BTreeSet;
 /// profile made and no others. A target more than one selected profile
 /// contributes is decided by each of them and therefore answers under each —
 /// attributing it to one owner would misreport the others.
+/// This and [`profile_contribution_decisions`] are the sole decision readers
+/// used by the report and [`ensure_publishable_targets`], so the two cannot
+/// disagree about the plan.
 pub(crate) fn profile_target_decisions<'plan>(
     plan: &'plan MaterializationPlan,
     owner: &ProfileId,
@@ -53,7 +35,8 @@ pub(crate) fn profile_target_decisions<'plan>(
 }
 
 /// Every declaration `owner` decided in a prepared plan, in canonical identity
-/// order. Scoped to one profile for the same reason its targets are.
+/// order. Contributions are decided per semantic identity and reported beside
+/// file targets.
 pub(crate) fn profile_contribution_decisions<'plan>(
     plan: &'plan MaterializationPlan,
     owner: &ProfileId,
@@ -141,7 +124,8 @@ pub(crate) fn profile_run_entry(
 /// a conflicting decision stops a publication regardless of which command asked
 /// for it, and regardless of whether it was about a file or a declaration. The
 /// difference report is the one caller that reads the same decision without
-/// refusing it.
+/// refusing it. The refusal includes every conflicting decision because the
+/// selection is rejected as a whole.
 ///
 /// # Errors
 ///

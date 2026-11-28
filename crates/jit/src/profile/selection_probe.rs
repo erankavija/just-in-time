@@ -1,10 +1,5 @@
-//! Test-only counters for the stages a profile selection runs once per
-//! invocation.
-//!
-//! Each stage records itself at the one site that performs it, under
-//! `#[cfg(test)]`, so production builds carry neither the counters nor a second
-//! code path. Counts are thread-local because a command invocation runs its
-//! selection on the calling thread, which keeps parallel tests independent.
+//! Test-only, thread-local counters for profile-selection stages; thread-local
+//! storage keeps parallel test observations independent.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -29,6 +24,8 @@ thread_local! {
 }
 
 /// Count one run of `stage` while an [`observe`] call is active on this thread.
+/// Each stage records at its operation site; call sites are test-gated, so
+/// production selection has no probe path.
 pub(crate) fn record(stage: SelectionStage) {
     COUNTS.with(|counts| {
         if let Some(counts) = counts.borrow_mut().as_mut() {
