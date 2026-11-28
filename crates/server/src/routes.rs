@@ -171,11 +171,54 @@ impl<S: IssueStore + RepositoryStateStore + Send + Sync> FromRequestParts<AppSta
 #[derive(Default)]
 pub struct ProjectionCache {
     captures: CaptureCache<Snapshot>,
+    /// How many [`CaptureIndex`]es were built, and how many indexed records
+    /// reads looked up, so a test can see what a warm read costs.
+    #[cfg(test)]
+    index_builds: std::sync::atomic::AtomicUsize,
+    #[cfg(test)]
+    touched: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 struct Snapshot {
     issues: Vec<Issue>,
-    graph: OnceCell<GraphData>,
+    index: OnceCell<Arc<CaptureIndex>>,
+    links: OnceCell<Arc<jit::commands::LinkFacts>>,
+}
+
+/// What a scoped read looks up, built once per capture so a warm read costs
+/// the part it selects: the whole graph with a position per id, the hierarchy
+/// over owned records with each node's dependents, the open scope, the
+/// completion order, and how many issues require each gate.
+struct CaptureIndex {
+    graph: GraphData,
+    position: std::collections::HashMap<IssueId, usize>,
+    resolution: jit::graph::hierarchy::HierarchyResolution<Issue>,
+    open: std::collections::BTreeSet<IssueId>,
+    completions: jit::domain::queries::CompletionOrder,
+    days: Vec<DayCount>,
+    required: std::collections::HashMap<GateKey, usize>,
+    #[cfg(test)]
+    touched: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl CaptureIndex {
+    /// The graph node `id` names, counted as one indexed lookup in tests.
+    fn graph_node(&self, id: &IssueId) -> Option<&GraphNode> {
+        #[cfg(test)]
+        self.touched
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.position
+            .get(id)
+            .map(|&position| &self.graph.nodes[position])
+    }
+
+    /// The record `id` names, counted as one indexed lookup in tests.
+    fn record(&self, id: &IssueId) -> Option<&Issue> {
+        #[cfg(test)]
+        self.touched
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.resolution.node(id)
+    }
 }
 
 async fn capture_snapshot<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
@@ -189,7 +232,8 @@ async fn capture_snapshot<S: IssueStore + RepositoryStateStore + Send + Sync + '
                 let issues = executor.queries().capture_issues()?;
                 Ok(Snapshot {
                     issues,
-                    graph: OnceCell::new(),
+                    index: OnceCell::new(),
+                    links: OnceCell::new(),
                 })
             })
             .await
@@ -360,27 +404,21 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     let issues: Vec<Issue> = match (under, query.closed_after, query.closed_before) {
         (Some(root), _, _) => {
             // The subtree's own members; their ancestors only place them, in `nodes`.
-            let ids = resolved_ids(&state, &snapshot, |resolution| {
-                resolution
-                    .membership_closure(&root)
-                    .into_iter()
-                    .map(|issue| issue.id.clone())
-                    .collect()
-            })
-            .await?;
-            snapshot
-                .issues
-                .iter()
-                .filter(|issue| ids.contains(&issue.id))
-                .cloned()
-                .collect()
-        }
-        (None, Some(after), Some(before)) => {
-            jit::domain::queries::closed_within(&snapshot.issues, after, before)
+            capture_index(&state, &snapshot)
+                .await?
+                .resolution
+                .membership_closure(&root)
                 .into_iter()
                 .cloned()
                 .collect()
         }
+        (None, Some(after), Some(before)) => capture_index(&state, &snapshot)
+            .await?
+            .completions
+            .within(&snapshot.issues, after, before)
+            .into_iter()
+            .cloned()
+            .collect(),
         (None, None, None) => jit::domain::queries::query_listing(
             &snapshot.issues,
             jit::domain::queries::AllFilter {
@@ -396,7 +434,7 @@ async fn list_issues<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
     };
     let named = ReadScope::Named(issues.iter().map(|issue| issue.id.clone()).collect());
     let placed = scope_ids(&state, &snapshot, &named).await?;
-    let nodes = scoped_nodes(cached_graph(&state, &snapshot).await?.nodes, &placed);
+    let nodes = scoped_nodes(&*capture_index(&state, &snapshot).await?, &placed);
     let mut responses: Vec<_> = issues.iter().cloned().map(IssueResponse::from).collect();
     let brief = query.brief;
     execute_blocking(&state, move |executor| {
@@ -460,7 +498,7 @@ async fn get_theme<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 }
 
 /// One UTC day's first completions.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct DayCount {
     day: chrono::NaiveDate,
     count: usize,
@@ -479,10 +517,7 @@ async fn get_completions<S: IssueStore + RepositoryStateStore + Send + Sync + 's
     RequestState(state): RequestState<S>,
 ) -> Result<Json<CompletionsResponse>, ApiFailure> {
     let snapshot = capture_snapshot(&state).await?;
-    let days: Vec<DayCount> = jit::domain::queries::completions_per_day(&snapshot.issues)
-        .into_iter()
-        .map(|(day, count)| DayCount { day, count })
-        .collect();
+    let days = capture_index(&state, &snapshot).await?.days.clone();
     Ok(Json(CompletionsResponse {
         count: days.len(),
         days,
@@ -555,15 +590,22 @@ pub struct GraphEdge {
     pub to: IssueId,
 }
 
-/// The whole graph, resolved once per capture.
-async fn cached_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+/// The capture's [`CaptureIndex`], built on first use.
+async fn capture_index<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
     snapshot: &Arc<Snapshot>,
-) -> Result<GraphData, ApiFailure> {
-    let graph = snapshot
-        .graph
+) -> Result<Arc<CaptureIndex>, ApiFailure> {
+    let index = snapshot
+        .index
         .get_or_try_init(|| async {
+            #[cfg(test)]
+            state
+                .capture_cache
+                .index_builds
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let issues = snapshot.issues.clone();
+            #[cfg(test)]
+            let touched = state.capture_cache.touched.clone();
             execute_blocking(state, move |executor| {
                 // Build node lookup for blocked state calculation
                 let issue_map: std::collections::HashMap<IssueId, &Issue> =
@@ -604,17 +646,57 @@ async fn cached_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'stat
                     })
                     .collect();
 
-                Ok(GraphData {
+                let facts = resolution
+                    .iter()
+                    .map(|(id, facts)| (id.clone(), facts.clone()))
+                    .collect();
+                let graph = GraphData {
                     count: nodes.len(),
                     total: nodes.len(),
                     nodes,
                     edges,
-                })
+                };
+                let position = graph
+                    .nodes
+                    .iter()
+                    .enumerate()
+                    .map(|(position, node)| (node.id.clone(), position))
+                    .collect();
+                let completions = jit::domain::queries::CompletionOrder::new(&issues);
+                let days = jit::domain::queries::completions_per_day(&issues)
+                    .into_iter()
+                    .map(|(day, count)| DayCount { day, count })
+                    .collect();
+                let required = issues.iter().flat_map(|issue| &issue.gates_required).fold(
+                    std::collections::HashMap::new(),
+                    |mut required, gate| {
+                        *required.entry(gate.clone()).or_default() += 1;
+                        required
+                    },
+                );
+                let resolution =
+                    jit::graph::hierarchy::HierarchyResolution::from_resolved(issues, facts);
+                let open = jit::graph::scope::scope_ids(
+                    &resolution,
+                    jit::graph::scope::GraphScope::Open,
+                    |issue| issue.state.is_open(),
+                );
+                Ok(Arc::new(CaptureIndex {
+                    graph,
+                    position,
+                    resolution,
+                    open,
+                    completions,
+                    days,
+                    required,
+                    #[cfg(test)]
+                    touched,
+                }))
             })
             .await
         })
         .await?;
-    Ok(graph.clone())
+    Ok(index.clone())
 }
 
 /// A bounded part of the graph ([`jit::graph::scope::GraphScope`]).
@@ -626,29 +708,19 @@ enum ReadScope {
     Named(Vec<IssueId>),
 }
 
-/// The ids `select` picks from the capture's hierarchy, rebuilt from the
-/// cached facts.
+/// The ids `select` picks from the capture's hierarchy.
 async fn resolved_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
     snapshot: &Arc<Snapshot>,
     select: impl FnOnce(
-        &jit::graph::hierarchy::HierarchyResolution<'_, Issue>,
+        &jit::graph::hierarchy::HierarchyResolution<Issue>,
     ) -> std::collections::BTreeSet<IssueId>,
 ) -> Result<std::collections::BTreeSet<IssueId>, ApiFailure> {
-    let graph = cached_graph(state, snapshot).await?;
-    let facts = graph
-        .nodes
-        .into_iter()
-        .map(|node| (node.id, node.hierarchy))
-        .collect();
-    let refs: Vec<&Issue> = snapshot.issues.iter().collect();
-    Ok(select(
-        &jit::graph::hierarchy::HierarchyResolution::from_resolved(&refs, facts),
-    ))
+    Ok(select(&capture_index(state, snapshot).await?.resolution))
 }
 
 /// The ids `scope` selects from the capture, through the core's scope
-/// function.
+/// function; the open scope is kept with the capture.
 async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
     snapshot: &Arc<Snapshot>,
@@ -656,7 +728,7 @@ async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 ) -> Result<std::collections::BTreeSet<IssueId>, ApiFailure> {
     use jit::graph::scope::GraphScope;
     let core_scope = match scope {
-        ReadScope::Open => GraphScope::Open,
+        ReadScope::Open => return Ok(capture_index(state, snapshot).await?.open.clone()),
         ReadScope::Around(id) => GraphScope::Around(id),
         ReadScope::Under(id) => GraphScope::Under(id),
         ReadScope::Named(ids) => GraphScope::Named(ids),
@@ -669,18 +741,50 @@ async fn scope_ids<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 
 /// The nodes `ids` selects, each listing only the children selected with it,
 /// so a scoped node never carries its container's whole membership.
-fn scoped_nodes(
-    nodes: Vec<GraphNode>,
-    ids: &std::collections::BTreeSet<IssueId>,
-) -> Vec<GraphNode> {
-    nodes
-        .into_iter()
-        .filter(|node| ids.contains(&node.id))
-        .map(|mut node| {
+fn scoped_nodes(index: &CaptureIndex, ids: &std::collections::BTreeSet<IssueId>) -> Vec<GraphNode> {
+    ids.iter()
+        .filter_map(|id| index.graph_node(id))
+        .map(|node| {
+            let mut node = node.clone();
             node.hierarchy.children.retain(|child| ids.contains(child));
             node
         })
         .collect()
+}
+
+/// The dependency edges between `ids`.
+fn scoped_edges(index: &CaptureIndex, ids: &std::collections::BTreeSet<IssueId>) -> Vec<GraphEdge> {
+    ids.iter()
+        .filter_map(|id| index.record(id))
+        .flat_map(|issue| {
+            issue
+                .dependencies
+                .iter()
+                .filter(|dep| ids.contains(*dep))
+                .map(|dep| GraphEdge {
+                    from: issue.id.clone(),
+                    to: dep.clone(),
+                })
+        })
+        .collect()
+}
+
+/// The capture's [`jit::commands::LinkFacts`], built on first use.
+async fn link_facts<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    state: &AppState<S>,
+    snapshot: &Arc<Snapshot>,
+) -> Result<Arc<jit::commands::LinkFacts>, ApiFailure> {
+    let facts = snapshot
+        .links
+        .get_or_try_init(|| async {
+            let captured = snapshot.clone();
+            execute_blocking(state, move |executor| {
+                Ok(Arc::new(executor.documents().link_facts(&captured.issues)?))
+            })
+            .await
+        })
+        .await?;
+    Ok(facts.clone())
 }
 
 /// The issue a path or query names, by id or unique prefix.
@@ -745,22 +849,17 @@ async fn get_graph<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
 ) -> Result<Json<GraphData>, ApiFailure> {
     let scope = query.read_scope(&state).await?;
     let snapshot = capture_snapshot(&state).await?;
-    let graph = cached_graph(&state, &snapshot).await?;
+    let index = capture_index(&state, &snapshot).await?;
     let Some(scope) = scope else {
-        return Ok(Json(graph));
+        return Ok(Json(index.graph.clone()));
     };
     let ids = scope_ids(&state, &snapshot, &scope).await?;
-    let nodes = scoped_nodes(graph.nodes, &ids);
-    let edges = graph
-        .edges
-        .into_iter()
-        .filter(|edge| ids.contains(&edge.from) && ids.contains(&edge.to))
-        .collect();
+    let nodes = scoped_nodes(&index, &ids);
     Ok(Json(GraphData {
         count: nodes.len(),
         nodes,
-        edges,
-        total: graph.total,
+        edges: scoped_edges(&index, &ids),
+        total: index.graph.total,
     }))
 }
 
@@ -1398,15 +1497,25 @@ struct ItemQuery {
     q: String,
     /// A kind name or alias.
     kind: Option<String>,
+    /// An issue id or prefix: only the items that issue declares.
+    issue: Option<String>,
 }
 
-/// Every addressable item, optionally of one kind, as `jit item list --json`.
+/// Every addressable item, optionally of one kind, as `jit item list --json`;
+/// with `issue`, the items that issue declares, read from its record alone.
 async fn list_items<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(params): Query<ItemQuery>,
     RequestState(state): RequestState<S>,
 ) -> Result<Json<jit::commands::ItemListResult>, ApiFailure> {
+    let issue = match params.issue {
+        Some(requested) => Some(resolve_issue(&state, requested).await?),
+        None => None,
+    };
     execute_blocking(&state, move |executor| {
-        Ok(Json(executor.items().list_items(params.kind.as_deref())?))
+        Ok(Json(match issue {
+            Some(id) => executor.items().items_declared_by(&id)?,
+            None => executor.items().list_items(params.kind.as_deref())?,
+        }))
     })
     .await
 }
@@ -1438,10 +1547,13 @@ async fn show_item<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
     RequestState(state): RequestState<S>,
 ) -> Result<Json<ItemPage>, ApiFailure> {
     let snapshot = capture_snapshot(&state).await?;
+    let facts = link_facts(&state, &snapshot).await?;
     let captured = snapshot.clone();
     let (shown, linking, gate) = execute_blocking(&state, move |executor| {
         let shown = executor.items().show_item(&params.id)?;
-        let links = executor.documents().link_context(&captured.issues)?;
+        let links = executor
+            .documents()
+            .link_context_with(&captured.issues, std::borrow::Cow::Borrowed(&facts))?;
         let linking: Vec<(IssueId, Vec<String>)> = links
             .linking(&shown.item.kind, &shown.item.qualified_id)
             .into_iter()
@@ -1467,27 +1579,19 @@ async fn show_item<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
         Ok((shown, linking, gate))
     })
     .await?;
-    let graph = cached_graph(&state, &snapshot).await?;
+    let index = capture_index(&state, &snapshot).await?;
     let linked_from = linking
         .into_iter()
         .filter_map(|(id, via)| {
-            graph
-                .nodes
-                .iter()
-                .find(|node| node.id == id)
-                .map(|node| LinkingIssue {
-                    node: node.clone(),
-                    via,
-                })
+            index.graph_node(&id).map(|node| LinkingIssue {
+                node: node.clone(),
+                via,
+            })
         })
         .collect();
-    let required_by = gate.as_ref().map(|gate| {
-        snapshot
-            .issues
-            .iter()
-            .filter(|issue| issue.gates_required.contains(&gate.key))
-            .count()
-    });
+    let required_by = gate
+        .as_ref()
+        .map(|gate| index.required.get(&gate.key).copied().unwrap_or(0));
     Ok(Json(ItemPage {
         issue_short_id: shown
             .issue_full_id
@@ -1581,8 +1685,11 @@ async fn resolve_links<S: IssueStore + RepositoryStateStore + Send + Sync + 'sta
         None => None,
     };
     let snapshot = capture_snapshot(&state).await?;
+    let facts = link_facts(&state, &snapshot).await?;
     execute_blocking(&state, move |executor| {
-        let context = executor.documents().link_context(&snapshot.issues)?;
+        let context = executor
+            .documents()
+            .link_context_with(&snapshot.issues, std::borrow::Cow::Borrowed(&facts))?;
         let origin = LinkOrigin {
             document: query.document.as_deref(),
             issue: issue.as_ref(),
@@ -1669,7 +1776,7 @@ async fn list_events<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .collect();
     let snapshot = capture_snapshot(&state).await?;
     let ids = scope_ids(&state, &snapshot, &ReadScope::Named(named)).await?;
-    let nodes = scoped_nodes(cached_graph(&state, &snapshot).await?.nodes, &ids);
+    let nodes = scoped_nodes(&*capture_index(&state, &snapshot).await?, &ids);
     Ok(Json(EventPageResponse {
         count: page.events.len(),
         events: page.events,
@@ -1708,14 +1815,22 @@ mod tests {
     fn test_app<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
         executor: CommandExecutor<S>,
     ) -> TestServer {
+        test_app_with_cache(executor).0
+    }
+
+    /// A test server and the projection cache it reads through.
+    fn test_app_with_cache<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+        executor: CommandExecutor<S>,
+    ) -> (TestServer, Arc<ProjectionCache>) {
+        let cache = Arc::new(ProjectionCache::default());
         let state = AppState {
             executor: Arc::new(executor),
             tracker: Arc::new(ChangeTracker::new(16)),
-            capture_cache: Default::default(),
+            capture_cache: cache.clone(),
             project_name: "test-project".to_string(),
             shutdown: CancellationToken::new(),
         };
-        TestServer::new(create_routes(state)).unwrap()
+        (TestServer::new(create_routes(state)).unwrap(), cache)
     }
 
     #[tokio::test]
@@ -2955,6 +3070,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_list_items_for_an_issue_serves_the_core_items_that_issue_declares() {
+        let harness = item_harness();
+        let other = harness.create_issue_with_desc(
+            "Other",
+            "## Success Criteria\n\n- [hard] REQ-01: elsewhere\n",
+        );
+        let expected =
+            serde_json::to_value(harness.executor.items().items_declared_by(&other).unwrap())
+                .unwrap();
+        let server = test_app(harness.executor);
+
+        let response = server
+            .get("/items")
+            .add_query_param("issue", other.short_id().to_string())
+            .await;
+
+        response.assert_status_ok();
+        let body: serde_json::Value = response.json();
+        assert_eq!(body, expected);
+        assert_eq!(body["count"], 1);
+    }
+
+    #[tokio::test]
     async fn test_search_items_serves_the_core_search_for_the_query() {
         let harness = item_harness();
         let expected = serde_json::to_value(
@@ -3103,6 +3241,7 @@ mod tests {
     /// seeded with explicit states and completion times.
     struct ScopedFixture {
         server: TestServer,
+        cache: Arc<ProjectionCache>,
         container: IssueId,
         open: IssueId,
         closed: IssueId,
@@ -3153,8 +3292,10 @@ mod tests {
             ];
             seed(base + 2, 2, IssueState::Done, Some(21), members);
         }
+        let (server, cache) = test_app_with_cache(executor);
         ScopedFixture {
-            server: test_app(executor),
+            server,
+            cache,
             container,
             open,
             closed,
@@ -3173,6 +3314,70 @@ mod tests {
 
     fn ids(issues: &[&IssueId]) -> std::collections::BTreeSet<String> {
         issues.iter().map(|id| id.to_string()).collect()
+    }
+
+    /// A scoped read on a capture already indexed builds no index and looks up
+    /// only the records it selects, so neither its answer nor its lookups grow
+    /// with closed history outside its scope.
+    #[tokio::test]
+    async fn test_scoped_reads_on_a_warm_capture_look_up_the_same_records_at_any_closed_history() {
+        let mut answers = Vec::new();
+        for history in [0, 200] {
+            let f = scoped_fixture(history);
+            let reads = [
+                ("/graph", vec![("scope", "open".to_string())]),
+                (
+                    "/graph",
+                    vec![("scope", "around".to_string()), ("id", f.open.to_string())],
+                ),
+                (
+                    "/graph",
+                    vec![
+                        ("scope", "under".to_string()),
+                        ("id", f.container.to_string()),
+                    ],
+                ),
+                ("/issues", vec![("under", f.container.to_string())]),
+                (
+                    "/issues",
+                    vec![
+                        ("closed_after", "2026-01-01T00:00:00Z".to_string()),
+                        ("closed_before", "2026-01-10T00:00:00Z".to_string()),
+                    ],
+                ),
+            ];
+            let read_all = || async {
+                let mut bodies = Vec::new();
+                for (path, params) in &reads {
+                    let mut request = f.server.get(path);
+                    for (key, value) in params {
+                        request = request.add_query_param(key, value);
+                    }
+                    let mut body: serde_json::Value = request.await.json();
+                    // The repository's size, which the response states apart from its scope.
+                    body.as_object_mut().unwrap().remove("total");
+                    bodies.push(body);
+                }
+                bodies
+            };
+            let builds = || {
+                f.cache
+                    .index_builds
+                    .load(std::sync::atomic::Ordering::Relaxed)
+            };
+            let touched = || f.cache.touched.load(std::sync::atomic::Ordering::Relaxed);
+            let cold = read_all().await;
+            assert_eq!(builds(), 1, "one index per capture");
+            let before = touched();
+            let warm = read_all().await;
+            assert_eq!(builds(), 1, "a warm read builds no index");
+            assert_eq!(warm, cold);
+            answers.push((warm, touched() - before));
+        }
+        assert_eq!(
+            answers[0], answers[1],
+            "same answers, same records looked up"
+        );
     }
 
     /// A subtree list holds the subtree's own records; the container above it

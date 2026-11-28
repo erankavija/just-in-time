@@ -2,10 +2,12 @@
 //!
 //! Every scope is closed under resolved ancestry, so each returned node's
 //! `parent` is returned too and a reader never needs the rest of the graph to
-//! place it. Visits start from the scope's seeds; [`GraphScope::Open`] and the
-//! dependents of [`GraphScope::Around`] scan the input, because no index maps a
-//! state or a dependency target to its issues.
+//! place it. Visits start from the scope's seeds, so a scope costs what it
+//! selects, except [`GraphScope::Open`], which scans the input because no index
+//! maps a state to its issues; a caller that keeps a resolution keeps that
+//! selection with it.
 
+use std::borrow::Borrow;
 use std::collections::BTreeSet;
 
 use super::hierarchy::{HierarchyNode, HierarchyResolution};
@@ -26,8 +28,8 @@ pub enum GraphScope<'s, Id> {
 
 /// The ids `scope` selects from `resolution`'s input, with every selected
 /// node's ancestors. A seed id absent from the input selects nothing.
-pub fn scope_ids<T: HierarchyNode>(
-    resolution: &HierarchyResolution<'_, T>,
+pub fn scope_ids<T: HierarchyNode, S: Borrow<T>>(
+    resolution: &HierarchyResolution<T, S>,
     scope: GraphScope<'_, T::Id>,
     is_open: impl Fn(&T) -> bool,
 ) -> BTreeSet<T::Id> {
@@ -40,12 +42,7 @@ pub fn scope_ids<T: HierarchyNode>(
         GraphScope::Around(id) => resolution.node(id).map_or_else(Vec::new, |node| {
             std::iter::once(node.id())
                 .chain(node.dependencies())
-                .chain(
-                    resolution
-                        .input_nodes()
-                        .filter(|other| other.dependencies().any(|dep| dep == id))
-                        .map(GraphNode::id),
-                )
+                .chain(resolution.dependents(id).map(GraphNode::id))
                 .cloned()
                 .collect()
         }),
@@ -78,6 +75,7 @@ mod proptests {
     use crate::test_harness::arbitrary_dag;
     use proptest::prelude::*;
 
+    #[derive(Clone)]
     struct Node {
         id: String,
         deps: Vec<String>,
@@ -120,7 +118,7 @@ mod proptests {
 
     /// `id` and its resolved ancestors.
     fn with_ancestors<T: HierarchyNode<Id = String>>(
-        resolution: &HierarchyResolution<'_, T>,
+        resolution: &HierarchyResolution<T, &T>,
         id: &str,
     ) -> BTreeSet<String> {
         std::iter::successors(Some(id.to_string()), |current| {
@@ -131,7 +129,7 @@ mod proptests {
 
     /// The expected selection: the seeds and their ancestors.
     fn closed<'s>(
-        resolution: &HierarchyResolution<'_, Node>,
+        resolution: &HierarchyResolution<Node, &Node>,
         seeds: impl IntoIterator<Item = &'s String>,
     ) -> BTreeSet<String> {
         seeds
@@ -176,6 +174,40 @@ mod proptests {
                     scope_ids(&resolution, GraphScope::Under(&node.id), |n| n.open),
                     closed(&resolution, &subtree)
                 );
+            }
+        }
+    }
+
+    proptest! {
+        /// A resolution that owns its nodes, rebuilt from another's facts,
+        /// selects what the borrowing one selects for every scope.
+        #[test]
+        fn prop_scope_ids_of_an_owned_resolution_match_the_borrowing_one(
+            spec in arbitrary_dag(),
+            open in prop::collection::vec(any::<bool>(), 1..8),
+        ) {
+            let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
+            let nodes = build(&spec, &open);
+            let refs: Vec<&Node> = nodes.iter().collect();
+            let borrowed = resolve_hierarchy(&refs, &config).unwrap();
+            let facts = borrowed.iter().map(|(id, facts)| (id.clone(), facts.clone())).collect();
+            let owned = HierarchyResolution::<Node>::from_resolved(nodes.clone(), facts);
+            let named: Vec<String> = nodes.iter().step_by(2).map(|n| n.id.clone()).collect();
+            prop_assert_eq!(
+                scope_ids(&owned, GraphScope::Open, |n| n.open),
+                scope_ids(&borrowed, GraphScope::Open, |n| n.open)
+            );
+            prop_assert_eq!(
+                scope_ids(&owned, GraphScope::Named(&named), |n| n.open),
+                scope_ids(&borrowed, GraphScope::Named(&named), |n| n.open)
+            );
+            for node in &nodes {
+                for scope in [GraphScope::Around(&node.id), GraphScope::Under(&node.id)] {
+                    prop_assert_eq!(
+                        scope_ids(&owned, scope.clone(), |n| n.open),
+                        scope_ids(&borrowed, scope, |n| n.open)
+                    );
+                }
             }
         }
     }

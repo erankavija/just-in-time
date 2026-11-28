@@ -51,17 +51,45 @@ pub fn query_listing(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
         .collect()
 }
 
-/// Issues first completed within `[after, before)`, in input order. Scans every
-/// record: no index orders issues by completion time.
+/// Issues first completed within `[after, before)`, in input order.
 pub fn closed_within(
     issues: &[Issue],
     after: chrono::DateTime<chrono::Utc>,
     before: chrono::DateTime<chrono::Utc>,
 ) -> Vec<&Issue> {
-    issues
-        .iter()
-        .filter(|issue| issue.done_at.is_some_and(|at| after <= at && at < before))
-        .collect()
+    CompletionOrder::new(issues).within(issues, after, before)
+}
+
+/// The completed records of a capture in first-completion order, so a caller
+/// that keeps it answers a completion range by binary search.
+#[derive(Debug, Clone, Default)]
+pub struct CompletionOrder(Vec<(chrono::DateTime<chrono::Utc>, usize)>);
+
+impl CompletionOrder {
+    pub fn new(records: &[Issue]) -> Self {
+        let mut order: Vec<_> = records
+            .iter()
+            .enumerate()
+            .filter_map(|(position, issue)| issue.done_at.map(|at| (at, position)))
+            .collect();
+        order.sort_unstable();
+        Self(order)
+    }
+
+    /// The records of `records`, the capture this order was built over, first
+    /// completed within `[after, before)`, in input order.
+    pub fn within<'r>(
+        &self,
+        records: &'r [Issue],
+        after: chrono::DateTime<chrono::Utc>,
+        before: chrono::DateTime<chrono::Utc>,
+    ) -> Vec<&'r Issue> {
+        let start = self.0.partition_point(|(at, _)| *at < after);
+        let end = self.0.partition_point(|(at, _)| *at < before).max(start);
+        let mut positions: Vec<usize> = self.0[start..end].iter().map(|&(_, p)| p).collect();
+        positions.sort_unstable();
+        positions.into_iter().map(|p| &records[p]).collect()
+    }
 }
 
 /// First completions per UTC day, oldest day first.

@@ -1365,16 +1365,29 @@ fn commit_info_from_git(commit: crate::storage::git::FileHistoryCommit) -> Commi
 /// Reads a project kind's item addresses from its declared source.
 type ProjectAddresses<'a> = Box<dyn Fn(&str) -> Vec<String> + 'a>;
 
+/// The indexes over a capture that link resolution reads, built once per
+/// capture so a caller that keeps them resolves a link without a scan: issue
+/// prefixes, the directory each issue owns, the issues referencing each
+/// document, and the issues carrying each label.
+#[derive(Debug, Clone)]
+pub struct LinkFacts {
+    index: crate::domain::queries::IdIndex,
+    directories: std::collections::HashMap<String, IssueId>,
+    referenced: std::collections::HashMap<String, Vec<IssueId>>,
+    /// Positions of the issues carrying each label.
+    labelled: std::collections::HashMap<String, Vec<usize>>,
+    /// The distinct labels of each namespace.
+    namespaces: std::collections::HashMap<String, Vec<String>>,
+}
+
 /// The repository facts [`crate::document::LinkContext`] reads, over issues a
-/// caller already captured: the declared kinds, issue prefixes, the documents
-/// each issue owns or references, and the items under each scope an address
-/// names, indexed on first use.
+/// caller already captured: the declared kinds, the [`LinkFacts`] of the
+/// capture, and the items under each scope an address names, indexed on first
+/// use.
 pub struct RepositoryLinks<'a> {
     kinds: Vec<crate::domain::item::ItemKind>,
     issues: &'a [crate::domain::Issue],
-    index: crate::domain::queries::IdIndex,
-    directories: std::collections::HashMap<String, IssueId>,
-    referenced: std::collections::HashMap<&'a str, Vec<IssueId>>,
+    facts: std::borrow::Cow<'a, LinkFacts>,
     local_project: Option<String>,
     content_format: crate::domain::ContentFormat,
     project_addresses: ProjectAddresses<'a>,
@@ -1403,7 +1416,7 @@ impl crate::domain::item::ItemLookup for RepositoryLinks<'_> {
         prefix: &crate::domain::identity::IssueIdPrefix,
     ) -> std::result::Result<crate::domain::identity::IssueIdPrefix, crate::domain::item::ItemError>
     {
-        crate::domain::item::issue_scope_of(prefix, &self.index.named(self.issues, prefix))
+        crate::domain::item::issue_scope_of(prefix, &self.facts.index.named(self.issues, prefix))
     }
 
     fn names_item(&self, address: &str) -> bool {
@@ -1413,7 +1426,7 @@ impl crate::domain::item::ItemLookup for RepositoryLinks<'_> {
         };
         let found = match parsed.scope {
             AddressScope::Issue(prefix) => {
-                let [issue] = self.index.named(self.issues, &prefix)[..] else {
+                let [issue] = self.facts.index.named(self.issues, &prefix)[..] else {
                     return false;
                 };
                 self.items_under(issue.id.to_string(), || {
@@ -1456,7 +1469,7 @@ impl crate::document::LinkContext for RepositoryLinks<'_> {
     }
 
     fn issue(&self, prefix: &crate::domain::identity::IssueIdPrefix) -> Option<IssueId> {
-        match self.index.named(self.issues, prefix).as_slice() {
+        match self.facts.index.named(self.issues, prefix).as_slice() {
             [only] => Some(only.id.clone()),
             _ => None,
         }
@@ -1467,8 +1480,9 @@ impl crate::document::LinkContext for RepositoryLinks<'_> {
             current.rsplit_once('/').map(|(parent, _)| parent)
         })
         .skip(1)
-        .filter_map(|directory| self.directories.get(directory));
-        self.referenced
+        .filter_map(|directory| self.facts.directories.get(directory));
+        self.facts
+            .referenced
             .get(path)
             .into_iter()
             .flatten()
@@ -1493,18 +1507,30 @@ impl<'a> RepositoryLinks<'a> {
         let named = LinkDestination::Item {
             address: address.to_string(),
         };
-        let mut linking: Vec<_> = self
-            .issues
+        // The kind's link labels that name the address, each resolved once,
+        // then only the issues carrying one of them.
+        let naming: std::collections::HashSet<&str> = kind
+            .link_namespaces()
             .iter()
+            .filter_map(|namespace| self.facts.namespaces.get(namespace))
+            .flatten()
+            .filter(|label| resolve_label(label, self).as_ref() == Some(&named))
+            .map(String::as_str)
+            .collect();
+        let carriers: std::collections::BTreeSet<usize> = naming
+            .iter()
+            .filter_map(|label| self.facts.labelled.get(*label))
+            .flatten()
+            .copied()
+            .collect();
+        let mut linking: Vec<_> = carriers
+            .into_iter()
+            .map(|position| &self.issues[position])
             .filter_map(|issue| {
                 let mut via: Vec<String> = issue
                     .labels
                     .iter()
-                    .filter(|label| {
-                        label.split_once(':').is_some_and(|(namespace, _)| {
-                            kind.link_namespaces().iter().any(|ns| ns == namespace)
-                        }) && resolve_label(label, self).as_ref() == Some(&named)
-                    })
+                    .filter(|label| naming.contains(label.as_str()))
                     .filter_map(|label| label.split_once(':').map(|(ns, _)| ns.to_string()))
                     .collect();
                 via.dedup();
@@ -1528,34 +1554,28 @@ impl<'e, S: IssueStore> DocumentOps<'e, S> {
         'e: 'a,
         S: crate::storage::RepositoryStateStore,
     {
+        let facts = self.link_facts(issues)?;
+        self.link_context_with(issues, std::borrow::Cow::Owned(facts))
+    }
+
+    /// The link context over `issues` with `facts` a caller kept from
+    /// [`Self::link_facts`] over the same capture.
+    pub fn link_context_with<'a>(
+        &self,
+        issues: &'a [crate::domain::Issue],
+        facts: std::borrow::Cow<'a, LinkFacts>,
+    ) -> Result<RepositoryLinks<'a>>
+    where
+        'e: 'a,
+        S: crate::storage::RepositoryStateStore,
+    {
         let declarations = self.exec.captured_declarations()?;
         let config = declarations.config();
-        let directories = issues
-            .iter()
-            .map(|issue| {
-                issue_document_directory(issue, config)
-                    .map(|directory| (directory.repository_relative(), issue.id.clone()))
-            })
-            .collect::<Result<_>>()?;
-        let referenced = issues.iter().fold(
-            std::collections::HashMap::<&str, Vec<IssueId>>::new(),
-            |mut referenced, issue| {
-                for document in &issue.documents {
-                    referenced
-                        .entry(document.path.as_str())
-                        .or_default()
-                        .push(issue.id.clone());
-                }
-                referenced
-            },
-        );
         let exec = self.exec;
         Ok(RepositoryLinks {
             kinds: self.exec.items().kinds()?,
             issues,
-            index: crate::domain::queries::IdIndex::new(issues),
-            directories,
-            referenced,
+            facts,
             local_project: config
                 .project
                 .as_ref()
@@ -1568,6 +1588,62 @@ impl<'e, S: IssueStore> DocumentOps<'e, S> {
                     .unwrap_or_default()
             }),
             items: Default::default(),
+        })
+    }
+
+    /// The [`LinkFacts`] of `issues`, a capture the caller holds.
+    pub fn link_facts(&self, issues: &[crate::domain::Issue]) -> Result<LinkFacts>
+    where
+        S: crate::storage::RepositoryStateStore,
+    {
+        let declarations = self.exec.captured_declarations()?;
+        let config = declarations.config();
+        let directories = issues
+            .iter()
+            .map(|issue| {
+                issue_document_directory(issue, config)
+                    .map(|directory| (directory.repository_relative(), issue.id.clone()))
+            })
+            .collect::<Result<_>>()?;
+        let referenced = issues.iter().fold(
+            std::collections::HashMap::<String, Vec<IssueId>>::new(),
+            |mut referenced, issue| {
+                for document in &issue.documents {
+                    referenced
+                        .entry(document.path.clone())
+                        .or_default()
+                        .push(issue.id.clone());
+                }
+                referenced
+            },
+        );
+        let labelled = issues.iter().enumerate().fold(
+            std::collections::HashMap::<String, Vec<usize>>::new(),
+            |mut labelled, (position, issue)| {
+                for label in &issue.labels {
+                    labelled.entry(label.clone()).or_default().push(position);
+                }
+                labelled
+            },
+        );
+        let namespaces = labelled.keys().fold(
+            std::collections::HashMap::<String, Vec<String>>::new(),
+            |mut namespaces, label| {
+                if let Some((namespace, _)) = label.split_once(':') {
+                    namespaces
+                        .entry(namespace.to_string())
+                        .or_default()
+                        .push(label.clone());
+                }
+                namespaces
+            },
+        );
+        Ok(LinkFacts {
+            index: crate::domain::queries::IdIndex::new(issues),
+            directories,
+            referenced,
+            labelled,
+            namespaces,
         })
     }
 }

@@ -196,6 +196,16 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
         Ok(ItemListResult::new(items))
     }
 
+    /// The items issue `id` declares, reading that one record.
+    pub fn items_declared_by(&self, id: &IssueId) -> Result<ItemListResult> {
+        let captured = self.capture()?;
+        let issue = self.exec.storage.load_issue(id)?;
+        Ok(ItemListResult::new(Self::issue_items(
+            &captured.declarations,
+            &issue,
+        )?))
+    }
+
     /// Search addressable items whose self-id or text contains `query`
     /// (case-insensitive), optionally narrowed to one kind.
     ///
@@ -814,6 +824,42 @@ mod tests {
             .map(|i| i.qualified_id.as_str())
             .collect();
         assert!(qids.iter().filter(|q| q.ends_with("/REQ-01")).count() == 2);
+    }
+
+    #[test]
+    fn test_items_declared_by_lists_what_the_repository_list_attributes_to_that_issue() {
+        let a = issue_with_criteria(
+            "A",
+            "## Success Criteria\n\n- [hard] REQ-01: a one\n- [hard] REQ-02: a two\n",
+        );
+        let b = issue_with_criteria("B", "## Success Criteria\n\n- [hard] REQ-01: b one\n");
+        let a_id = a.id.clone();
+        let storage = InMemoryStorage::new();
+        seed_issue(&storage, a);
+        seed_issue(&storage, b);
+        let config = crate::test_utils::shipped_item_kind_tables(&["requirement"]);
+        let exec = crate::commands::test_helpers::memory_executor_declaring(
+            storage,
+            MemoryDeclarations {
+                config: Some(&config),
+                ..MemoryDeclarations::default()
+            },
+        );
+
+        let scope = a_id.short_id().to_string();
+        let expected: Vec<_> = exec
+            .items()
+            .list_items(None)
+            .unwrap()
+            .items
+            .into_iter()
+            .filter(|item| item.scope == scope)
+            .collect();
+        assert!(!expected.is_empty());
+        assert_eq!(
+            exec.items().items_declared_by(&a_id).unwrap().items,
+            expected
+        );
     }
 
     #[test]

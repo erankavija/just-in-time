@@ -72,7 +72,10 @@ impl TestTaxonomy {
         &self,
         issues: &'a [crate::domain::Issue],
     ) -> Result<
-        crate::graph::hierarchy::HierarchyResolution<'a, crate::domain::Issue>,
+        crate::graph::hierarchy::HierarchyResolution<
+            crate::domain::Issue,
+            &'a crate::domain::Issue,
+        >,
         crate::graph::GraphError<crate::domain::identity::IssueId>,
     > {
         crate::graph::hierarchy::resolve_hierarchy(

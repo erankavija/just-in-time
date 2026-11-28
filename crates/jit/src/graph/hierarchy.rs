@@ -9,6 +9,7 @@ use crate::domain::type_taxonomy::HierarchyConfig;
 use crate::graph::{breadth_first_walk, DependencyGraph, GraphError, GraphNode};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
 
@@ -59,29 +60,57 @@ impl<Id> Default for NodeHierarchy<Id> {
     }
 }
 
+/// The resolved hierarchy for a whole set of nodes, holding the nodes it was
+/// resolved over as `S`: a reference for a one-off resolution, or the owned
+/// node for one a cache keeps.
+///
+/// Every input node has an entry (roots and orphans included). Look facts up by
+/// id through the accessors; the map is keyed by node id. Each node's in-set
+/// dependents are indexed, so a lookup by id never scans the input.
 #[derive(Debug, Clone)]
-pub struct HierarchyResolution<'a, T: HierarchyNode> {
+pub struct HierarchyResolution<T: HierarchyNode, S: Borrow<T> = T> {
     nodes: HashMap<T::Id, NodeHierarchy<T::Id>>,
-    source_nodes: HashMap<&'a T::Id, &'a T>,
+    source_nodes: HashMap<T::Id, S>,
+    dependents: HashMap<T::Id, Vec<T::Id>>,
 }
 
-impl<T: HierarchyNode> Default for HierarchyResolution<'_, T> {
+impl<T: HierarchyNode, S: Borrow<T>> Default for HierarchyResolution<T, S> {
     fn default() -> Self {
         Self {
             nodes: HashMap::new(),
             source_nodes: HashMap::new(),
+            dependents: HashMap::new(),
         }
     }
 }
 
-impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
+impl<T: HierarchyNode, S: Borrow<T>> HierarchyResolution<T, S> {
     /// A resolution rebuilt from facts an earlier [`resolve_hierarchy`] over
     /// the same `nodes` produced, so a cache of those facts need not resolve
     /// again.
-    pub fn from_resolved(nodes: &[&'a T], facts: HashMap<T::Id, NodeHierarchy<T::Id>>) -> Self {
+    pub fn from_resolved(
+        nodes: impl IntoIterator<Item = S>,
+        facts: HashMap<T::Id, NodeHierarchy<T::Id>>,
+    ) -> Self {
+        let source_nodes: HashMap<T::Id, S> = nodes
+            .into_iter()
+            .map(|node| (node.borrow().id().clone(), node))
+            .collect();
+        let mut dependents: HashMap<T::Id, Vec<T::Id>> = HashMap::new();
+        for node in source_nodes.values().map(Borrow::borrow) {
+            for dep in node.dependencies() {
+                if source_nodes.contains_key(dep) {
+                    dependents
+                        .entry(dep.clone())
+                        .or_default()
+                        .push(node.id().clone());
+                }
+            }
+        }
         Self {
             nodes: facts,
-            source_nodes: nodes.iter().map(|node| (node.id(), *node)).collect(),
+            source_nodes,
+            dependents,
         }
     }
 
@@ -91,13 +120,22 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
     }
 
     /// The input node `id` names, if it was in the input.
-    pub fn node(&self, id: &T::Id) -> Option<&'a T> {
-        self.source_nodes.get(id).copied()
+    pub fn node(&self, id: &T::Id) -> Option<&T> {
+        self.source_nodes.get(id).map(Borrow::borrow)
     }
 
     /// Every input node, in no particular order.
-    pub fn input_nodes(&self) -> impl Iterator<Item = &'a T> + '_ {
-        self.source_nodes.values().copied()
+    pub fn input_nodes(&self) -> impl Iterator<Item = &T> + '_ {
+        self.source_nodes.values().map(Borrow::borrow)
+    }
+
+    /// The input nodes that depend on `id`, in no particular order.
+    pub fn dependents(&self, id: &T::Id) -> impl Iterator<Item = &T> + '_ {
+        self.dependents
+            .get(id)
+            .into_iter()
+            .flatten()
+            .filter_map(|dependent| self.node(dependent))
     }
 
     /// The nearest dominating container's id for `id`, or `None` when the node
@@ -145,19 +183,19 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
     /// follows the resolved parent/child relation, so a dependency that points
     /// into another container's subtree is *not* pulled in (that edge crosses
     /// the membership boundary). An unknown `root` yields an empty vector.
-    pub fn membership_closure(&self, root: &T::Id) -> Vec<&'a T> {
-        let Some((&root, &node)) = self.source_nodes.get_key_value(root) else {
+    pub fn membership_closure(&self, root: &T::Id) -> Vec<&T> {
+        let Some((root, node)) = self.source_nodes.get_key_value(root) else {
             return Vec::new();
         };
         let mut included = HashSet::from([root]);
-        let mut members = vec![node];
+        let mut members = vec![node.borrow()];
 
         let mut queue = VecDeque::from([root]);
         while let Some(current) = queue.pop_front() {
             for child in self.children(current) {
                 if included.insert(child) {
                     if let Some(node) = self.source_nodes.get(child) {
-                        members.push(*node);
+                        members.push(node.borrow());
                         queue.push_back(child);
                     }
                 }
@@ -323,7 +361,7 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
 pub fn resolve_hierarchy<'a, T: HierarchyNode>(
     nodes: &[&'a T],
     config: &HierarchyConfig,
-) -> Result<HierarchyResolution<'a, T>, GraphError<T::Id>> {
+) -> Result<HierarchyResolution<T, &'a T>, GraphError<T::Id>> {
     let by_id: HashMap<&T::Id, &T> = nodes.iter().map(|n| (n.id(), *n)).collect();
     let graph = DependencyGraph::new(nodes);
     let ranks = graph.dependency_ranks()?;
@@ -411,10 +449,10 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
         );
     }
 
-    Ok(HierarchyResolution {
-        nodes: resolved,
-        source_nodes: by_id,
-    })
+    Ok(HierarchyResolution::from_resolved(
+        nodes.iter().copied(),
+        resolved,
+    ))
 }
 
 fn transitively_reduced_edges<'a, T: HierarchyNode>(
