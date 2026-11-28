@@ -1188,9 +1188,6 @@ impl<S: IssueStore> GateOps<'_, S> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// Capture the resolved issue and the inputs `gate_key` evaluates, with
-    /// the configuration, issue, gate registry and gate the capture resolved.
-    ///
     /// The declarations come from the image's own declaration files; an
     /// unloadable rules source is left for a checker that reads rules to judge.
     fn capture_gate_evaluation_image(
@@ -1298,8 +1295,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GateOps<'_, S> {
-    /// Check a single gate for an issue
-    ///
     /// Runs the configured native or `exec` checker for an automated gate,
     /// updates the issue status, and returns the run result. When an `exec`
     /// checker has `pass_context: true`, builds structured context (issue data,
