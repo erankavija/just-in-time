@@ -1,5 +1,4 @@
 //! Command schema export for AI agent introspection.
-//!
 //! This module provides automatic JSON schema generation from CLI definitions
 //! using clap's introspection API. The schema enables AI agents to discover
 //! available commands, arguments, and types.
@@ -12,11 +11,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// Complete command schema for the JIT CLI
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CommandSchema {
+    /// CLI version
     pub version: String,
+    /// Global options available on all commands
     pub global_options: Vec<Flag>,
+    /// Available commands mapped by name
     pub commands: BTreeMap<String, Command>,
+    /// Type definitions (Issue, State, Priority, etc.)
     pub types: BTreeMap<String, Value>,
     pub exit_codes: Vec<ExitCodeDoc>,
     /// Per-command-family exit-code mappings, including exceptions to the global
@@ -72,7 +76,9 @@ pub struct OutputSchema {
     /// Success output JSON Schema (full schema, not just a reference)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub success_schema: Option<Value>,
+    /// Success output type name (for documentation)
     pub success: String,
+    /// Error output type reference
     pub error: String,
 }
 
@@ -884,7 +890,6 @@ mod tests {
         assert_eq!(state.values, expected);
     }
 
-    /// The schema's `State` enum equals `State::ALL`.
     #[test]
     fn test_schema_state_enum_covers_every_state() {
         use crate::domain::State;
@@ -972,7 +977,6 @@ mod tests {
         }
     }
 
-    /// A clap-hidden argument is not advertised in the schema.
     #[test]
     fn test_schema_omits_a_clap_hidden_argument() {
         let command = clap::Command::new("validate")
@@ -999,9 +1003,6 @@ mod tests {
         assert!(!flags.contains(&"concealed"), "{flags:?}");
     }
 
-    /// REQ-02/REQ-03: every global flag accepted at the top level — `quiet`,
-    /// `schema`, `help`, `version` — must be documented in `global_options`.
-    /// Dropping any one fails this test.
     #[test]
     fn test_schema_exposes_global_flags() {
         let schema = CommandSchema::generate();
@@ -1125,7 +1126,6 @@ mod tests {
             "graph deps schema should reference its emitted response type"
         );
 
-        // The envelope and occurrence schema describe the serialized response.
         let schema_val = output
             .success_schema
             .as_ref()
@@ -1326,10 +1326,6 @@ mod tests {
         names
     }
 
-    /// REQ-01/REQ-02/REQ-04: every projected issue view (`issue show`, its
-    /// `--summary`, and `issue status`) declares the gate list under the unified
-    /// `gates` field and never the raw storage names. A rename of the response
-    /// struct's field changes the derived schema and fails this test.
     #[test]
     fn test_schema_projected_issue_views_declare_unified_gates_field() {
         // `issue create` returns the `issue show` projection, so it joins the
@@ -1349,11 +1345,7 @@ mod tests {
         }
     }
 
-    /// REQ-02/REQ-04: EVERY surface that hands back a stored issue record
-    /// declares the storage gate fields. Two families: the `--full` list dumps
-    /// (`issue list`, `query available`, `issue search`) and lifecycle record
-    /// echoes (`reject`, `claim`, `claim-next`, and `apply`'s created-issues
-    /// map). Deriving the arms from the `Issue` struct keeps the declared names
+    /// Deriving the arms from the `Issue` struct keeps the declared names
     /// in lockstep with the serialized record.
     #[test]
     fn test_schema_record_dumps_declare_storage_gate_fields() {
@@ -1408,7 +1400,6 @@ mod tests {
             );
         }
 
-        // (documented member spelling, schema command path, family)
         enum Family {
             RecordDump,
             Projected,
