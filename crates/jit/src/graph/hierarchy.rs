@@ -1,7 +1,8 @@
 //! Canonical hierarchy resolution over the dependency DAG. Each node's `parent` is its
 //! nearest dominating container, `children` is the inverse of `parent`, `cluster` is the
-//! topmost container of its parent chain, and `rank` is its longest dependency path to a
-//! sink. [`resolve_hierarchy`] states the full rules and edge cases.
+//! topmost container of its parent chain (a root container is its own), and `rank` is its
+//! longest dependency path to a sink. [`resolve_hierarchy`] states the full rules and edge
+//! cases.
 
 use crate::domain::identity::IssueId;
 use crate::domain::type_taxonomy::HierarchyConfig;
@@ -11,8 +12,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
 
-/// A [`GraphNode`] with a *type name*, the value of its `type:` label, which
-/// the [`HierarchyConfig`] maps to a level.
 pub trait HierarchyNode: GraphNode {
     /// The value of this node's `type:` label (e.g. `"epic"`), or `None` when it
     /// carries no type label.
@@ -60,10 +59,6 @@ impl<Id> Default for NodeHierarchy<Id> {
     }
 }
 
-/// The resolved hierarchy for a whole set of nodes.
-///
-/// Every input node has an entry (roots and orphans included). Look facts up by
-/// id through the accessors; the map is keyed by node id.
 #[derive(Debug, Clone)]
 pub struct HierarchyResolution<'a, T: HierarchyNode> {
     nodes: HashMap<T::Id, NodeHierarchy<T::Id>>,
@@ -321,11 +316,6 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
             .and_then(|n| n.type_name())
             .and_then(|t| config.get_level(t))
     };
-    // The container level of `id`, i.e. `Some(level)` only when the node is a
-    // container (its level is strictly above a leaf). Returning the level and the
-    // container-ness together lets the loop below extract the level with no
-    // fallible re-lookup — the "container has a level" fact is proven by the
-    // `Some` rather than asserted with a panic.
     let container_level = |id: &T::Id| -> Option<u8> {
         match (level_of(id), leaf_level) {
             (Some(l), Some(max)) if l < max => Some(l),
@@ -407,11 +397,6 @@ pub fn resolve_hierarchy<'a, T: HierarchyNode>(
     })
 }
 
-/// The transitive reduction of the in-set dependency edges, keyed by node id.
-///
-/// Computed once per resolution, so the parent search reads this map rather
-/// than recomputing a reduction per node. Edges to ids absent from `nodes` are
-/// dropped: the reduction is taken over the subgraph the caller supplied.
 fn transitively_reduced_edges<'a, T: HierarchyNode>(
     graph: &DependencyGraph<'a, T>,
     nodes: &[&'a T],
@@ -430,37 +415,20 @@ fn transitively_reduced_edges<'a, T: HierarchyNode>(
         .collect()
 }
 
-/// Whether parent candidate `a` beats `b`, both drawn from the reduced graph.
-///
-/// A **direct** edge (distance 1) there is an irreducible containment claim: the
-/// container reaches the node by no other route. It outranks a container that
-/// reaches the node through intermediate nodes, whatever their levels. Among
-/// equally-direct candidates: deeper level, then fewer hops, then smaller id.
 fn is_better_parent<Id: Ord>(a: (u8, u32, &Id), b: (u8, u32, &Id)) -> bool {
     use std::cmp::Reverse;
     (a.1 == 1, a.0, Reverse(a.1), Reverse(a.2)) > (b.1 == 1, b.0, Reverse(b.1), Reverse(b.2))
 }
 
-/// A membership label whose claim the dependency DAG does not back.
-///
-/// Produced by [`detect_membership_divergences`]. The issue carries a membership
-/// label `namespace:value`, and a container that owns that label exists, but the
-/// issue is **not** in that container's dependency closure — so the label says
-/// "member" while the authoritative DAG says "not a member".
+/// Produced by [`detect_membership_divergences`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MembershipDivergence {
-    /// The id of the issue carrying the unsupported membership label.
     pub issue_id: IssueId,
-    /// The full `namespace:value` label (e.g. `"epic:auth"`).
     pub label: String,
-    /// The label namespace (e.g. `"epic"`).
     pub namespace: String,
-    /// The label value (e.g. `"auth"`).
     pub value: String,
 }
 
-/// Report membership labels that disagree with DAG-resolved containment.
-///
 /// For each configured membership namespace (from
 /// [`label_associations`](crate::domain::type_taxonomy::HierarchyConfig::membership_namespaces)),
 /// the *anchor* of a label `ns:val` is the container issue whose type maps to
@@ -468,7 +436,7 @@ pub struct MembershipDivergence {
 /// `epic:auth`). An issue that carries `ns:val` but does not sit in any such
 /// anchor's dependency closure is reported as a divergence.
 ///
-/// Only the label-claims-membership-but-DAG-disagrees direction is flagged. The
+/// The
 /// reverse (a DAG descendant that does not repeat its container's label) is
 /// **not** a divergence: labels are advisory, and children normally rely on the
 /// DAG rather than re-declaring the label. A label with no anchor at all is left
@@ -556,8 +524,6 @@ pub fn detect_membership_divergences(
 mod tests {
     use super::*;
 
-    /// A minimal [`HierarchyNode`] double so resolution can be tested without
-    /// building full issues.
     struct TestNode {
         id: String,
         deps: Vec<String>,
@@ -698,9 +664,6 @@ mod tests {
 
     #[test]
     fn test_membership_closure_stops_at_container_boundary() {
-        // Two initiatives; the shared action resolves to exactly one container (the
-        // smaller id wins the tie), so it is a member of `e1` only. The other
-        // initiative's closure must not reach across the boundary into it.
         let e1 = TestNode::typed("e1", 2, &["t"]);
         let e2 = TestNode::typed("e2", 2, &["t"]);
         let t = TestNode::typed("t", 4, &[]);
@@ -747,9 +710,6 @@ mod tests {
 
     #[test]
     fn test_redundant_container_edge_does_not_capture_parent() {
-        // The initiative reaches `t1` twice: directly, and through its deliverable
-        // (fe → fs → t2 → t1). The direct edge is transitively redundant, so
-        // resolution ignores it and the deliverable keeps `t1`.
         let fe = TestNode::typed("fe", 2, &["fs", "t1"]);
         let fs = TestNode::typed("fs", 3, &["t2"]);
         let t2 = TestNode::typed("t2", 4, &["t1"]);
@@ -835,7 +795,6 @@ mod tests {
 
     #[test]
     fn test_rejected_container_still_resolves_structurally() {
-        // Resolution operates on Issues, so build them here.
         let mut initiative = typed_issue("Initiative", 2);
         initiative.state = crate::domain::State::Rejected;
         let action = typed_issue("Action", 4);
@@ -931,7 +890,6 @@ mod proptests {
     use proptest::prelude::*;
     use std::collections::{HashMap, HashSet};
 
-    /// A minimal [`HierarchyNode`] for generated graphs.
     struct PropNode {
         id: String,
         deps: Vec<String>,
@@ -970,7 +928,6 @@ mod proptests {
             .collect()
     }
 
-    /// Ids `start` transitively depends on (excluding `start`).
     fn dependency_closure(start: &str, graph: &DependencyGraph<'_, PropNode>) -> HashSet<String> {
         graph
             .get_transitive_dependencies(&start.to_string())
@@ -994,10 +951,6 @@ mod proptests {
             }
         }
 
-        /// Resolution never panics on arbitrary acyclic input, and each resolved
-        /// fact satisfies its definition: every parent is a container that
-        /// transitively depends on the node; children invert parent; and rank
-        /// is the graph's dependency rank.
         #[test]
         fn prop_resolution_invariants(spec in arbitrary_dag()) {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
@@ -1048,10 +1001,6 @@ mod proptests {
             }
         }
 
-        /// Resolution is invariant under transitively-redundant edges: adding any
-        /// subset of the closure edges leaves the reachability relation untouched,
-        /// so every resolved fact is unchanged. This is the canonicalization
-        /// property — resolution is defined on the transitive reduction.
         #[test]
         fn prop_resolution_ignores_redundant_edges(spec in arbitrary_dag(), mask in any::<u64>()) {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();
@@ -1059,6 +1008,8 @@ mod proptests {
             let base_refs: Vec<&PropNode> = base.iter().collect();
             let baseline = resolve_hierarchy(&base_refs, &config).unwrap();
 
+            // Every closure edge that is not already declared is transitively
+            // redundant: adding it preserves both acyclicity and reachability.
             let graph = DependencyGraph::new(&base_refs);
             let mut bit = 0u32;
             let redundant: Vec<PropNode> = base
@@ -1098,9 +1049,6 @@ mod proptests {
             }
         }
 
-        /// Resolution is invariant under input reordering: the tie-break is by
-        /// node id, not vector position, so a reversed input yields identical
-        /// facts for every node.
         #[test]
         fn prop_resolution_is_order_invariant(spec in arbitrary_dag()) {
             let config = crate::test_taxonomy::test_taxonomy().hierarchy_config();

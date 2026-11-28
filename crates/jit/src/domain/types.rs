@@ -1,6 +1,4 @@
 //! Core domain types for the issue tracker.
-//! This module defines the fundamental data structures used throughout the system:
-//! issues, gates, events, and their associated states and priorities.
 
 use crate::declarations::GateStage;
 use crate::domain::gate_findings::GateFindings;
@@ -13,7 +11,6 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::str::FromStr;
 
-/// Length of short issue ID (git-style short hash)
 pub const SHORT_ID_LENGTH: usize = 8;
 
 wire_vocabulary! {
@@ -44,10 +41,6 @@ wire_vocabulary! {
 }
 
 impl State {
-    /// Check if this state is terminal (Done or Rejected)
-    ///
-    /// Terminal states represent closure - either successful completion (Done)
-    /// or decision not to implement (Rejected). Both unblock dependent issues.
     pub fn is_terminal(self) -> bool {
         matches!(self, State::Done | State::Rejected)
     }
@@ -76,24 +69,11 @@ pub fn effective_terminal_state(state: State, archived_from: Option<State>) -> O
     }
 }
 
-/// Whether an issue in `state` (archived from `archived_from`) is terminal for
-/// dependency and readiness purposes.
-///
-/// The single archived-aware terminality predicate: true exactly when
-/// [`effective_terminal_state`] resolves to a terminal state. Prefer the
-/// convenience methods [`Issue::is_effectively_terminal`] /
-/// [`MinimalIssue::is_effectively_terminal`] when a whole record is in hand.
 pub fn is_effectively_terminal(state: State, archived_from: Option<State>) -> bool {
     effective_terminal_state(state, archived_from).is_some()
 }
 
-/// Whether a dependency whose target sits in `state` (archived from
-/// `archived_from`) is met.
-///
-/// This is the single definition of dependency satisfaction: a dependency is met
-/// exactly when its target reached an *effective* terminal state
-/// ([`is_effectively_terminal`] — `Done`, `Rejected`, or `Archived` from one of
-/// those). Every surface that asks whether a dependency still holds work back
+/// Every surface that asks whether a dependency still holds work back
 /// routes through here: [`Issue::is_blocked`], the blocked-reason enumeration,
 /// the transition blockers, and unmet-dependency rendering.
 ///
@@ -139,7 +119,6 @@ wire_vocabulary! {
 }
 
 impl ContentFormat {
-    /// Format applied when neither the issue nor `[validation]` declares one.
     /// It must be a format that is always compiled in.
     pub const DEFAULT: Self = Self::Markdown;
 }
@@ -164,19 +143,6 @@ wire_vocabulary! {
 }
 
 /// A parsed assignee in the documented `{kind}:{identifier}` form.
-///
-/// Issues and gate states identify the responsible agent or person with a
-/// `kind:identifier` string (e.g. `agent:copilot`, `human:alice`,
-/// `ci:github-actions`). This newtype is the single place that format is parsed
-/// and validated: every value stored in [`Issue::assignee`] or
-/// [`GateState::updated_by`] is built through [`Assignee::from_str`] (directly or
-/// via deserialization), so a raw, unvalidated string can never reach storage.
-///
-/// The fields are private; construct an `Assignee` by parsing (`str::parse` /
-/// [`FromStr`]) or take an engine-owned actor from its associated constant, and
-/// read the parts via [`Assignee::kind`] / [`Assignee::identifier`]. It
-/// serializes transparently as the `kind:identifier` string (through
-/// [`std::fmt::Display`] / [`FromStr`]), so on-disk issue JSON is unchanged.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Assignee {
     kind: Cow<'static, str>,
@@ -194,10 +160,7 @@ impl Assignee {
     /// resolves.
     pub const SYSTEM_LEASE_CHECK: Self = Self::engine_actor("system", "lease-check");
     /// Actor stamped on the `by` field of a gate run recorded by the automated
-    /// executor (as opposed to a human or agent attestation). A recorded pass
-    /// whose `updated_by` equals this value is an auto-era pass with no human
-    /// attestation behind it, which matters when a gate is later redefined to
-    /// manual mode.
+    /// executor (as opposed to a human or agent attestation).
     pub const AUTO_EXECUTOR: Self = Self::engine_actor("auto", "executor");
 
     /// Builds an engine-owned actor without parsing. Private so that only the
@@ -210,19 +173,15 @@ impl Assignee {
         }
     }
 
-    /// The kind segment before the first colon (e.g. `agent` in `agent:copilot`).
     pub fn kind(&self) -> &str {
         &self.kind
     }
 
-    /// The identifier segment after the first colon (e.g. `copilot`).
     pub fn identifier(&self) -> &str {
         &self.identifier
     }
 }
 
-/// Error returned when a string cannot be parsed as an [`Assignee`].
-///
 /// Distinguishes the failure modes so callers (e.g. agent-identity validation)
 /// can map them to their own user-facing messages while reusing the one parse
 /// path.
@@ -269,7 +228,6 @@ impl FromStr for Assignee {
 }
 
 impl std::fmt::Display for Assignee {
-    /// Render as the canonical `kind:identifier` string.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}:{}", self.kind, self.identifier)
     }
@@ -407,8 +365,6 @@ pub struct Issue {
     pub archived_from: Option<State>,
 }
 
-/// Decode-boundary mirror of [`Issue`]; [`TryFrom`] enforces that an `Archived`
-/// record carries `archived_from`.
 #[derive(Deserialize)]
 struct IssueWire {
     id: IssueId,
@@ -475,13 +431,6 @@ impl TryFrom<IssueWire> for Issue {
     }
 }
 
-/// The readiness change the dependency graph demands for a stored issue.
-///
-/// Readiness is stored on the issue and is also derivable from the graph, so the
-/// two views must agree. [`Issue::derive_readiness_correction`] names the change
-/// that restores agreement for one issue;
-/// [`derive_readiness_corrections`](crate::domain::queries::derive_readiness_corrections)
-/// collects them for the issues a mutation can affect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadinessCorrection {
     /// A [`State::Backlog`] issue nothing blocks belongs in [`State::Ready`].
@@ -492,8 +441,6 @@ pub enum ReadinessCorrection {
 }
 
 impl Issue {
-    /// Draft issue `id` carrying no authoritative lifecycle timestamps.
-    ///
     /// The lifecycle timestamps hold a sentinel epoch; the repository
     /// finalizer stamps `created_at`, `updated_at`, and `first_ready_at`, so time
     /// authority stays solely in the finalizer. A created issue's `id` is the one
@@ -524,9 +471,6 @@ impl Issue {
         }
     }
 
-    /// Get short ID (first 8 characters of UUID)
-    ///
-    /// Returns a git-style short hash for human-readable output.
     /// Minimum length is 8 characters for reasonable collision resistance.
     pub fn short_id(&self) -> String {
         self.id.short_id().to_string()
@@ -542,15 +486,12 @@ impl Issue {
 
     /// Returns true if any dependency is unmet by [`is_dependency_met`], including
     /// a dependency whose id resolves to no issue.
-    /// Note: Gates do not block work from starting, only from completing.
     pub fn is_blocked(&self, resolved_issues: &HashMap<IssueId, &Issue>) -> bool {
         self.dependencies.iter().any(|dep_id| {
             !matches!(resolved_issues.get(dep_id), Some(issue) if is_dependency_met(issue.state, issue.archived_from))
         })
     }
 
-    /// Returns true if any required gate hasn't passed.
-    /// Used to determine if issue can transition to Done.
     pub fn has_unpassed_gates(&self) -> bool {
         self.gates_required
             .iter()
@@ -580,8 +521,7 @@ impl Issue {
     /// issue, or `None` when the stored state already agrees with the graph.
     ///
     /// This is the single derivation of readiness from the graph, so no two
-    /// paths can drift (`@/invariant/derived-state-coherence`). The
-    /// whole-repository check reports any correction as a violation.
+    /// paths can drift (`@/invariant/derived-state-coherence`).
     ///
     /// Only [`State::Backlog`] and [`State::Ready`] are graph-derived. Every
     /// other state is owned by an explicit transition — an issue already claimed,
@@ -604,24 +544,14 @@ impl Issue {
         matches!(self.state, State::InProgress | State::Gated) && !self.has_unpassed_gates()
     }
 
-    /// Stamp [`first_ready_at`](Self::first_ready_at) at the FIRST Ready
-    /// transition; a later cycle back through Ready is a no-op.
-    ///
-    /// Uses [`Option::get_or_insert`], so it records `at` only when the field is
-    /// still absent — the "first occurrence" semantics the lifecycle timestamps
-    /// require. Call at every path that lands [`State::Ready`].
     pub fn mark_first_ready(&mut self, at: DateTime<Utc>) {
         self.first_ready_at.get_or_insert(at);
     }
 
-    /// Stamp [`claimed_at`](Self::claimed_at) at the FIRST claim/assignment; a
-    /// later re-assignment is a no-op.
     pub fn mark_claimed(&mut self, at: DateTime<Utc>) {
         self.claimed_at.get_or_insert(at);
     }
 
-    /// Stamp [`done_at`](Self::done_at) at the FIRST Done transition; re-opening
-    /// and re-completing does NOT overwrite it.
     pub fn mark_done(&mut self, at: DateTime<Utc>) {
         self.done_at.get_or_insert(at);
     }
@@ -793,20 +723,16 @@ pub struct DocumentReference {
     pub format: Option<String>,
 }
 
-/// Structured context passed to gate checker processes
-///
 /// When `pass_context` is enabled on a gate checker, this context is serialized
 /// to a JSON file and made available via the `JIT_CONTEXT_FILE` env var.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GateContext {
-    /// Schema version for forward compatibility
     pub schema_version: u32,
     /// Resolved prompt (from inline `prompt` or `prompt_file`)
     pub prompt: Option<String>,
     /// Full issue data as JSON, excluding the current gate's stale pre-run
     /// projection; the current gate is identified by [`Self::gate`].
     pub issue: serde_json::Value,
-    /// Gate definition as JSON value
     pub gate: serde_json::Value,
     /// Latest run for this gate+issue pair, or an empty vector when none exists.
     /// Structured runs retain findings and metadata but omit stdout and stderr;
@@ -908,11 +834,7 @@ pub struct GateVerdictRecord {
 }
 
 impl GateRunResult {
-    /// Whether an evaluation of `gate_key` over inputs digesting to `digest`
-    /// may carry this run's verdict.
-    ///
-    /// Three things must hold together. The digests must match, which is what
-    /// makes the two evaluations questions about identical content. The run
+    /// The run
     /// must have executed its own checker, so the record a reuse names is
     /// always the execution behind the verdict rather than another reference
     /// to it. And the run must have reached a verdict, passing or failing; an
@@ -929,16 +851,12 @@ impl GateRunResult {
             && matches!(self.status, GateRunStatus::Passed | GateRunStatus::Failed)
     }
 
-    /// The inputs digest under which this run is a reuse source
-    /// ([`is_reusable_for`](Self::is_reusable_for) its own gate), or `None`.
     pub fn reusable_digest(&self) -> Option<&crate::domain::repository_inputs::InputsDigest> {
         self.inputs_digest
             .as_ref()
             .filter(|digest| self.is_reusable_for(&self.gate_key, digest))
     }
 
-    /// The draft record of a manual gate's attestation of `status` by `by`.
-    ///
     /// No checker ran, so the record carries no command, exit code, report
     /// text, or inputs digest, and its [`GateVerdictOrigin::Attested`] origin
     /// keeps it out of verdict reuse.
@@ -1043,8 +961,6 @@ impl std::fmt::Display for GateRunTermination {
 }
 
 impl GateVerdictOrigin {
-    /// The earlier run this verdict was taken from, or `None` when the verdict
-    /// is this run's own.
     pub fn source_run(&self) -> Option<&GateRunId> {
         match self {
             Self::Executed | Self::Attested => None,
@@ -1052,7 +968,6 @@ impl GateVerdictOrigin {
         }
     }
 
-    /// Whether this run executed the checker that produced its verdict.
     pub fn is_executed(&self) -> bool {
         matches!(self, Self::Executed)
     }
@@ -1128,13 +1043,10 @@ pub enum LinkedCheckoutWriteStance {
     Allow,
 }
 
-/// Failure to parse a linked-checkout write stance token.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LinkedCheckoutWriteStanceError {
-    /// The value is not one of `"refuse"` or `"allow"`.
     #[error("invalid linked-checkout write stance '{value}'; expected 'refuse' or 'allow'")]
     Invalid {
-        /// The unrecognised value.
         value: String,
     },
 }
@@ -1172,8 +1084,6 @@ impl LinkedCheckoutWriteStance {
     /// hurts.
     pub const DEFAULT: LinkedCheckoutWriteStance = LinkedCheckoutWriteStance::Refuse;
 
-    /// Resolve the effective stance for one invocation.
-    ///
     /// `invocation_override`, when present, always takes precedence over
     /// `declared` — an explicit per-invocation choice overrides whatever the
     /// repository declares. This is the ONE place this precedence is
@@ -1408,7 +1318,6 @@ pub struct Event {
 }
 
 impl Event {
-    /// Stamp `body` with the identity the mutation finalizer assigns.
     pub(crate) fn new(id: String, timestamp: DateTime<Utc>, body: EventBody) -> Self {
         Self {
             id,
@@ -1429,12 +1338,10 @@ impl Event {
         self.timestamp
     }
 
-    /// The issue this event names; see [`EventBody::issue_id`].
     pub fn issue_id(&self) -> Option<&crate::domain::identity::IssueId> {
         self.body.issue_id()
     }
 
-    /// This event's `type` tag; see [`EventBody::get_type`].
     pub fn get_type(&self) -> &str {
         self.body.get_type()
     }
@@ -1449,9 +1356,6 @@ impl EventBody {
         }
     }
 
-    /// Takes a typed [`Assignee`] so a malformed actor can never be logged; the
-    /// caller parses (and thereby validates) the actor before constructing the
-    /// event.
     pub fn draft_issue_claimed(issue_id: IssueId, assignee: Assignee) -> Self {
         EventBody::IssueClaimed { issue_id, assignee }
     }
@@ -1460,8 +1364,6 @@ impl EventBody {
         EventBody::IssueStateChanged { issue_id, from, to }
     }
 
-    /// `updated_by` is a typed [`Assignee`] (the actor who passed the gate), so
-    /// no malformed actor can be logged.
     pub fn draft_gate_passed(
         issue_id: IssueId,
         gate_key: GateKey,
@@ -1474,8 +1376,6 @@ impl EventBody {
         }
     }
 
-    /// `updated_by` is a typed [`Assignee`] (the actor who failed the gate), so
-    /// no malformed actor can be logged.
     pub fn draft_gate_failed(
         issue_id: IssueId,
         gate_key: GateKey,
@@ -1528,15 +1428,10 @@ impl EventBody {
         EventBody::IssueDeleted { issue_id }
     }
 
-    /// Records that a `--force` write deliberately bypassed an `enforce` rule
-    /// whose `error` finding would otherwise have blocked the write (DR §7.6).
     pub fn draft_local_rule_bypassed(issue_id: IssueId, rule: String) -> Self {
         EventBody::LocalRuleBypassed { issue_id, rule }
     }
 
-    /// Records that an enforcing graph rule blocked the issue's transition into
-    /// `target` (CC-2). Appended before the blocking error is returned, one per
-    /// blocking rule.
     pub fn draft_transition_blocked(issue_id: IssueId, target: State, rule: String) -> Self {
         EventBody::TransitionBlocked {
             issue_id,
@@ -1545,9 +1440,6 @@ impl EventBody {
         }
     }
 
-    /// Records that a `--force` transition deliberately bypassed an enforcing
-    /// graph rule whose `error` finding would otherwise have blocked the
-    /// transition into `target` (CC-2).
     pub fn draft_graph_rule_bypassed(issue_id: IssueId, target: State, rule: String) -> Self {
         EventBody::GraphRuleBypassed {
             issue_id,
@@ -1556,7 +1448,6 @@ impl EventBody {
         }
     }
 
-    /// Create the aggregate profile lifecycle audit event.
     pub fn draft_profile_lifecycle(
         operation: ProfileLifecycleOperation,
         profiles: Vec<ProfileLifecycleProfile>,
@@ -1567,10 +1458,6 @@ impl EventBody {
         }
     }
 
-    /// `checkout` is the linked checkout's root as reported by the selected-root
-    /// worktree authority; `declared_stance` is the repository's declaration and
-    /// `invocation_override` the per-invocation stance that outranked it under
-    /// [`LinkedCheckoutWriteStance::resolve`].
     pub fn draft_linked_checkout_write_overridden(
         checkout: std::path::PathBuf,
         declared_stance: LinkedCheckoutWriteStance,
@@ -1583,13 +1470,10 @@ impl EventBody {
         }
     }
 
-    /// Draft the record of an event-less write naming the sorted
-    /// repository-relative `paths` it wrote, made or deleted.
     pub fn draft_files_published(paths: Vec<String>) -> Self {
         EventBody::FilesPublished { paths }
     }
 
-    /// The issue this event names; `None` for repository-scoped events.
     pub fn issue_id(&self) -> Option<&crate::domain::identity::IssueId> {
         match self {
             EventBody::IssueCreated { issue_id, .. } => Some(issue_id),
@@ -1612,10 +1496,6 @@ impl EventBody {
         }
     }
 
-    /// The string is the value serde writes into the record's `type` field, and
-    /// the value of the `type` field of each `.jit/events.jsonl` line. It is supplied
-    /// by [`EventTag::as_str`](crate::domain::event_catalog::EventTag::as_str), the single
-    /// definition of the tag vocabulary, via [`EventBody::tag`].
     pub fn get_type(&self) -> &str {
         self.tag().as_str()
     }
@@ -1947,8 +1827,6 @@ mod tests {
 
     #[test]
     fn test_linked_checkout_write_stance_deserializes_through_its_own_parser() {
-        // The TOML key and the per-invocation override share one parser, so a
-        // token either source accepts is accepted by the other.
         assert_eq!(
             serde_json::from_str::<LinkedCheckoutWriteStance>("\"ALLOW\"").unwrap(),
             "ALLOW".parse::<LinkedCheckoutWriteStance>().unwrap(),
@@ -2562,7 +2440,6 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&issue).unwrap()).unwrap();
         let created = value["created_at"].as_str().unwrap();
 
-        // chrono's default serde emits RFC 3339, parseable back to the same instant.
         let reparsed = DateTime::parse_from_rfc3339(created).unwrap();
         assert_eq!(reparsed.with_timezone(&Utc), issue.created_at);
     }
@@ -2604,10 +2481,6 @@ mod tests {
 
         #[test]
         fn test_event_actor_rejected_before_construction() {
-            // The constructors only accept an already-parsed `Assignee`, so a
-            // malformed actor is rejected at parse time and can never reach an
-            // event. (`"issue-update"` is the kind of non-assignee actor that the
-            // string-typed `IssueUpdated.updated_by` still carries.)
             assert!(Assignee::from_str("issue-update").is_err());
             assert!("nocolon".parse::<Assignee>().is_err());
         }
@@ -2634,7 +2507,6 @@ wire_vocabulary! {
     }
 }
 
-/// A role that does not resolve to exactly one declaring namespace.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NamespaceRoleError {
     #[error(
@@ -2659,13 +2531,11 @@ pub struct LabelNamespace {
     pub description: String,
     /// Whether only one label from this namespace can be applied per issue
     pub unique: bool,
-    /// The role this namespace declares, if any
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<NamespaceRole>,
 }
 
 impl LabelNamespace {
-    /// Create a new namespace with given properties and no role
     pub fn new(description: impl Into<String>, unique: bool) -> Self {
         Self {
             description: description.into(),
@@ -2677,26 +2547,17 @@ impl LabelNamespace {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LabelNamespaces {
-    /// Schema version for future migrations
     pub schema_version: u32,
     pub namespaces: HashMap<String, LabelNamespace>,
-    /// Type hierarchy the repository declared, absent when it declared none
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_hierarchy: Option<HashMap<String, u8>>,
-    /// Label associations for membership namespaces (type_name -> namespace)
-    /// e.g., "epic" -> "epic", "release" -> "milestone"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_associations: Option<HashMap<String, String>>,
-    /// List of type names that are considered strategic (optional)
-    /// e.g., ["milestone", "epic"]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strategic_types: Option<Vec<String>>,
 }
 
 impl LabelNamespaces {
-    /// A registry declaring nothing: no namespace, no type hierarchy, no
-    /// membership association and no strategic type.
-    ///
     /// Equivalent to what
     /// [`namespaces_from_config`](crate::config_manager::namespaces_from_config)
     /// builds for a `config.toml` that declares neither `[namespaces]` nor
@@ -2713,7 +2574,6 @@ impl LabelNamespaces {
     }
 
     /// Ensure namespaces exist for all membership labels in label_associations.
-    /// Dynamically creates namespace entries for custom type names.
     pub fn sync_membership_namespaces(&mut self) {
         if let Some(ref associations) = self.label_associations {
             for (type_name, namespace) in associations {
@@ -2734,10 +2594,6 @@ impl LabelNamespaces {
     /// declared test vocabulary ([`test_taxonomy`](crate::test_taxonomy::test_taxonomy))
     /// added, for the suites whose subject is a rule keyed on a declared
     /// hierarchy.
-    ///
-    /// Derived from that one declaration rather than restating it, and reachable
-    /// only under `cfg(test)` or `feature = "test-support"`, so no adopter build
-    /// compiles the vocabulary and no repository can receive it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn declaring_test_hierarchy(self) -> Self {
         let vocabulary = crate::test_taxonomy::test_taxonomy().hierarchy_config();
@@ -2758,8 +2614,6 @@ impl LabelNamespaces {
         }
     }
 
-    /// The type hierarchy this registry declares, as a type-name to level map.
-    ///
     /// Empty when the repository declared no `[type_hierarchy]`, which is what
     /// keeps the rules keyed on it — the `type:` value enumeration and the two
     /// hierarchy graph warnings — out of such a repository's rule set.
@@ -2775,8 +2629,6 @@ impl LabelNamespaces {
         self.namespaces.get(name)
     }
 
-    /// The one namespace declaring `role`.
-    ///
     /// # Errors
     ///
     /// [`NamespaceRoleError`] when no namespace, or more than one, declares it.

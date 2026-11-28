@@ -26,23 +26,19 @@ pub enum ValidationFix {
     },
 }
 
-/// Validation warnings (soft constraints that don't block operations).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationWarning {
-    /// A strategic type issue (epic, milestone) is missing its identifying label
     MissingStrategicLabel {
         issue_id: IssueId,
         type_name: String,
         expected_namespace: String,
     },
-    /// A leaf-level issue (task) has no parent association labels
     OrphanedLeaf {
         issue_id: IssueId,
         type_name: String,
     },
 }
 
-/// Errors that can occur during configuration validation.
 #[derive(Debug, Error, PartialEq)]
 pub enum ConfigError {
     #[error("Empty type name at level {0}")]
@@ -52,22 +48,15 @@ pub enum ConfigError {
     InvalidLevel(u8),
 }
 
-/// Defines the hierarchy levels and their associated membership label namespaces.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HierarchyConfig {
+    /// Map of type name to its level (1 = highest, higher numbers = lower)
     types: HashMap<String, u8>,
 
-    /// Map of type name to its membership label namespace
     label_associations: HashMap<String, String>,
 }
 
 impl HierarchyConfig {
-    /// A hierarchy with no types and no membership associations, held by a
-    /// repository whose `config.toml` declares no `[type_hierarchy]`.
-    ///
-    /// Every query over it resolves nothing: no type is known, no level is
-    /// deepest, and no type is strategic, so the validations keyed on the
-    /// hierarchy report nothing.
     pub fn empty() -> Self {
         Self {
             types: HashMap::new(),
@@ -122,7 +111,7 @@ impl HierarchyConfig {
         self.label_associations.get(type_name).map(String::as_str)
     }
 
-    /// This provides the reverse mapping: for each membership namespace, which types use it.
+    /// Returns an iterator over all (type_name, namespace) pairs for membership labels.
     pub fn membership_namespaces(&self) -> impl Iterator<Item = (&String, &String)> {
         self.label_associations.iter()
     }
@@ -156,10 +145,10 @@ fn levenshtein_distance(s1: &str, s2: &str) -> usize {
             let cost = if chars1[i] == chars2[j] { 0 } else { 1 };
             matrix[i + 1][j + 1] = std::cmp::min(
                 std::cmp::min(
-                    matrix[i][j + 1] + 1, // deletion
-                    matrix[i + 1][j] + 1, // insertion
+                    matrix[i][j + 1] + 1,
+                    matrix[i + 1][j] + 1,
                 ),
-                matrix[i][j] + cost, // substitution
+                matrix[i][j] + cost,
             );
         }
     }
@@ -215,33 +204,18 @@ pub fn detect_validation_issues(
 }
 
 /// Validates that strategic types have their identifying labels.
-///
-/// Strategic types (epic, milestone) should have matching labels for identification.
-/// For example, an issue with `type:epic` should have an `epic:*` label.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue` - The issue to validate
-///
-/// # Returns
-///
-/// A vector of warnings if strategic labels are missing
 pub fn validate_strategic_labels(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
 ) -> Vec<ValidationWarning> {
     let mut warnings = Vec::new();
 
-    // Find type label
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
-        None => return warnings, // No type label, handled by other validation
+        None => return warnings,
     };
 
-    // Check if this type has a membership namespace (strategic types do)
     if let Some(expected_namespace) = config.get_membership_namespace(type_name) {
-        // Check if issue has a label in that namespace
         let has_label = issue
             .labels
             .iter()
@@ -263,40 +237,27 @@ pub fn validate_strategic_labels(
 ///
 /// Leaf-level issues (like tasks) should belong to higher-level organizational units
 /// (epics, milestones) for better tracking and strategic visibility.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue` - The issue to validate
-///
-/// # Returns
-///
-/// A vector of warnings if the issue is an orphaned leaf
 pub fn validate_orphans(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
 ) -> Vec<ValidationWarning> {
     let mut warnings = Vec::new();
 
-    // Find type label
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
-        None => return warnings, // No type label, handled by other validation
+        None => return warnings,
     };
 
-    // Check if this is a leaf-level type
     let type_level = match config.get_level(type_name) {
         Some(level) => level,
         None => return warnings, // Unknown type, handled by other validation
     };
 
-    // Find the maximum level (lowest in hierarchy)
     let max_level = config.types.values().max().copied().unwrap_or(0);
     if type_level != max_level {
-        return warnings; // Not a leaf type
+        return warnings;
     }
 
-    // Check if it has any parent association labels
     let has_parent_label = config.membership_namespaces().any(|(_, namespace)| {
         issue
             .labels
@@ -314,6 +275,7 @@ pub fn validate_orphans(
     warnings
 }
 
+/// Currently only generates fixes for unknown type labels with suggested replacements.
 pub fn generate_fixes(issues: &[ValidationIssue]) -> Vec<ValidationFix> {
     issues
         .iter()
@@ -418,7 +380,7 @@ mod tests {
         let deliverable = test_type(3);
         let objective = test_type(1);
         assert_eq!(levenshtein_distance(&action, &action), 0);
-        assert_eq!(levenshtein_distance(&action, "actoin"), 2); // swap is 2 operations
+        assert_eq!(levenshtein_distance(&action, "actoin"), 2);
         assert_eq!(levenshtein_distance(&initiative, "initative"), 1);
         assert_eq!(levenshtein_distance(&deliverable, "delivrable"), 1);
         assert_eq!(levenshtein_distance(&objective, "objectiv"), 1);

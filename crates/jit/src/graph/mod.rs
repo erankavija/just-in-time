@@ -1,5 +1,4 @@
 //! Dependency graph operations and validation.
-//!
 
 use std::collections::{hash_map::Entry, HashMap, HashSet, VecDeque};
 use std::convert::Infallible;
@@ -12,7 +11,6 @@ pub mod keyed;
 
 pub use keyed::keyed_topological_order;
 
-/// Which way a traversal follows dependency edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
     /// Outgoing edges: the nodes a node depends on.
@@ -31,7 +29,6 @@ pub struct Expansion<'a, T> {
     pub node: &'a T,
     /// Distance from the expansion root, counting from 1.
     pub level: u32,
-    /// Whether this occurrence refers to the node's unfolded occurrence elsewhere.
     pub reference: bool,
     /// Occurrences of this node's own neighbours, empty for a reference and at
     /// the depth bound.
@@ -49,11 +46,8 @@ pub trait GraphNode {
 
 #[derive(Debug, Error, PartialEq)]
 pub enum GraphError<Id> {
-    /// The dependency graph has a cycle. `path` is closed: consecutive ids
-    /// are edges and the first id repeats as the last.
     #[error("Dependency cycle: {}", render_path(path))]
     CycleDetected { path: Vec<Id> },
-    /// Identity of a reference to an absent node.
     #[error("Node not found: {id}")]
     NodeNotFound { id: Id },
 }
@@ -163,7 +157,6 @@ impl<'a, Id: Eq + Hash> WalkBeyond<'a, Id> {
         self.via.contains_key(target) || self.walk.predecessors.contains_key(target)
     }
 
-    /// The walk's path from `source` to `target`, when the walk reached it.
     fn path(&self, source: &'a Id, target: &'a Id) -> Option<Vec<Id>>
     where
         Id: Clone,
@@ -311,7 +304,6 @@ where
     .map_err(cycle_error)
 }
 
-/// Provides DAG enforcement and graph operations for any type implementing `GraphNode`.
 /// All methods are pure functions that do not modify the graph structure.
 pub struct DependencyGraph<'a, T: GraphNode> {
     nodes: HashMap<T::Id, &'a T>,
@@ -379,8 +371,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     }
 
     /// Walk in breadth-first order, excluding `start` and absent nodes.
-    /// `max_depth` bounds shortest-path distance: 1 yields immediate neighbours,
-    /// and 0 is unlimited.
     pub fn traverse(&self, start: &T::Id, direction: Direction, max_depth: u32) -> Vec<&'a T> {
         self.walk_from(start, direction, max_depth)
             .reached
@@ -408,9 +398,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         .unwrap_or_else(|never| match never {})
     }
 
-    /// Unfold the graph from `start` in `direction` into a tree, stopping at
-    /// `max_depth`.
-    ///
     /// Returns the occurrences of `start`'s neighbours; `start` itself is not in
     /// the result. A node reached by several paths occurs once per incoming
     /// edge, unfolded only under its breadth-first parent (ties follow
@@ -426,8 +413,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         self.expand_from(start, 1, max_depth, direction, &parents)
     }
 
-    /// Each node within `max_depth` of `start`, mapped to the neighbour it is
-    /// first reached from breadth-first, which puts it on a shortest path.
     fn breadth_first_parents(
         &self,
         start: &T::Id,
@@ -440,8 +425,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         self.walk_from(root, direction, max_depth).predecessors
     }
 
-    /// Unfold the neighbours of `id` at `level`, descending only along
-    /// `parents` edges until `max_depth`.
     fn expand_from(
         &self,
         id: &T::Id,
@@ -502,8 +485,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         forest
     }
 
-    /// Check that the edge `from_id → to_id` would close no cycle.
-    ///
     /// Searches only what `to_id` reaches once the edge is in place, and
     /// reports the cycle through the new edge when the graph is acyclic
     /// without it.
@@ -523,8 +504,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         dependency_add_order(from, to, |id| self.present_dependencies(id)).map(drop)
     }
 
-    /// The dependencies of `id` that are nodes of the graph, in declaration
-    /// order.
     pub(crate) fn present_dependencies(&self, id: &T::Id) -> impl Iterator<Item = &'a T::Id> + '_ {
         self.nodes
             .get(id)
@@ -533,9 +512,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             .filter(|dependency| self.nodes.contains_key(*dependency))
     }
 
-    /// Every node after all of its dependencies, seeded in the order the nodes
-    /// were given to [`new`](Self::new), so the order and a reported cycle are
-    /// a function of the input.
     fn topological_order(&self) -> Result<Vec<&'a T::Id>, GraphError<T::Id>> {
         cycle::topological_order(self.input_order.iter().copied(), |id| {
             self.present_dependencies(id)
@@ -570,17 +546,14 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             .collect()
     }
 
-    /// Every node that directly depends on `node_id`, sorted by id.
     pub fn get_dependents(&self, node_id: &T::Id) -> Vec<&'a T> {
         self.dependents_of(node_id).collect()
     }
 
-    /// Every node that transitively depends on `node_id`.
     pub fn get_transitive_dependents(&self, node_id: &T::Id) -> Vec<&'a T> {
         self.traverse(node_id, Direction::Dependents, 0)
     }
 
-    /// Every dependency reachable from `node_id`, excluding the node itself.
     pub fn get_transitive_dependencies(&self, node_id: &T::Id) -> Vec<&'a T> {
         self.traverse(node_id, Direction::Dependencies, 0)
     }
@@ -601,7 +574,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
         self.topological_order().map(|_| ())
     }
 
-    /// Direct dependencies reachable by a path of at least two edges.
     fn redundant_dependencies(
         &self,
         node_id: &T::Id,
@@ -646,11 +618,7 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
             .collect()
     }
 
-    /// Find shortest path between two nodes (excluding direct edge).
-    ///
     /// Returns the shortest path that doesn't use the direct edge from `from` to `to`.
-    /// Useful for reporting alternative paths when detecting redundant dependencies.
-    ///
     /// Returns nodes along the path, or an empty vector if no path exists.
     /// References to absent nodes are skipped.
     pub fn find_shortest_path(&self, from: &T::Id, to: &T::Id) -> Vec<&'a T> {
@@ -700,7 +668,6 @@ impl<'a, T: GraphNode> DependencyGraph<'a, T> {
     }
 }
 
-/// The error for a closed path of borrowed ids.
 fn cycle_error<Id: Clone>(path: Vec<&Id>) -> GraphError<Id> {
     GraphError::CycleDetected {
         path: path.into_iter().cloned().collect(),
@@ -708,10 +675,6 @@ fn cycle_error<Id: Clone>(path: Vec<&Id>) -> GraphError<Id> {
 }
 
 impl<'a, T: GraphNode> Expansion<'a, T> {
-    /// How many occurrences each node id has across `forest`.
-    ///
-    /// A count above 1 marks a node shared between paths, the diamonds a
-    /// dependency tree flags.
     pub fn occurrences(forest: &[Self]) -> HashMap<&'a T::Id, usize> {
         let mut counts: HashMap<&'a T::Id, usize> = HashMap::new();
         let mut stack: Vec<&Self> = forest.iter().collect();
@@ -722,11 +685,7 @@ impl<'a, T: GraphNode> Expansion<'a, T> {
         counts
     }
 
-    /// Rebuild this occurrence bottom-up in the caller's shape.
-    ///
-    /// `build` receives the occurrence and its already-built children. It lets
-    /// a command project an expansion into a view type without walking the
-    /// tree itself.
+    /// `build` receives the occurrence and its already-built children.
     pub fn fold<N>(&self, build: &impl Fn(&Self, Vec<N>) -> N) -> N {
         let mut pending = vec![(self, None)];
         let mut built = Vec::new();
@@ -891,8 +850,6 @@ mod tests {
         ids
     }
 
-    /// A → B → C → D chain plus a shortcut A → C, exercising depth bounds and
-    /// the shared node C.
     fn chain_with_shortcut() -> (TestNode, TestNode, TestNode, TestNode) {
         (
             TestNode::new("A", vec!["B", "C"]),
@@ -935,8 +892,6 @@ mod tests {
             vec!["B", "C"]
         );
         assert!(forest.iter().all(|e| e.level == 1));
-        // C is unfolded at its shortest occurrence, directly under A; under B
-        // it is a reference, so D occurs once.
         let (b, c) = (&forest[0], &forest[1]);
         assert!(!c.reference && c.children.len() == 1);
         assert!(b.children[0].reference && b.children[0].children.is_empty());
@@ -1130,8 +1085,6 @@ mod tests {
                     let source = 1 + source % (masks.len() - 1);
                     (masks, source, targets)
                 });
-            // Two targets share a sink, one reaches a third target, and a
-            // grandparent of the source also points to shared and private sinks.
             let overlapping = (prop::collection::vec(any::<u32>(), 1..8), any::<bool>()).prop_map(
                 |(mut masks, single)| {
                     let offset = masks.len();
@@ -1294,8 +1247,6 @@ mod tests {
         fn reduction_dags() -> impl Strategy<Value = Vec<TestNode>> {
             let with_shortcut = (prop::collection::vec(any::<u32>(), 5..16), any::<usize>())
                 .prop_map(|(mut masks, shortcut)| {
-                    // A chain with random chords, two equal-rank branches at its head,
-                    // and a common parent with a shortcut into the lower half.
                     for (i, mask) in masks.iter_mut().enumerate().skip(1) {
                         *mask |= 1 << (i - 1);
                     }

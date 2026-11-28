@@ -1,6 +1,4 @@
-//! This module provides domain-level query functions that operate on slices of issues
-//! without requiring storage access. These are pure functions that can be used
-//! independently of the CLI orchestration layer.
+//! Pure query operations on issue collections.
 use crate::domain::identity::GateKey;
 use crate::domain::identity::IssueId;
 use crate::domain::identity::IssueIdPrefix;
@@ -11,7 +9,6 @@ use crate::graph::{DependencyGraph, Direction};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-/// Optional restrictions on all issues; every supplied filter must match.
 #[derive(Debug, Default, Clone)]
 pub struct AllFilter<'a> {
     pub include_archived: bool,
@@ -54,7 +51,6 @@ pub fn query_listing(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
         .collect()
 }
 
-/// Optional restrictions on available work; label patterns are AND-combined.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AvailableFilter<'a> {
     pub priority: Option<Priority>,
@@ -78,10 +74,7 @@ pub fn build_issue_map(issues: &[Issue]) -> HashMap<IssueId, &Issue> {
 
 /// The dependencies of `issue` that [`is_dependency_met`] rejects, resolved
 /// against `resolved_issues`.
-///
-/// This is the population [`Issue::is_blocked`] answers over, so every surface
-/// that explains a blocked issue names the same dependencies the predicate
-/// counts. A dependency id that resolves to no issue blocks the issue too, but
+/// A dependency id that resolves to no issue blocks the issue too, but
 /// carries no record to return; whole-repository validation reports such a
 /// dangling id as its own defect.
 pub fn unmet_dependencies<'a>(
@@ -187,7 +180,6 @@ impl IndexedIssues {
         self.ids.get(&self.records, id)
     }
 
-    /// The records `prefix` names, in id order.
     pub fn named(&self, prefix: &IssueIdPrefix) -> Vec<&Issue> {
         self.ids.named(&self.records, prefix)
     }
@@ -248,7 +240,6 @@ impl<'a> IssueIndex<'a> {
         })))
     }
 
-    /// An index whose changes layer over `base` and leave it untouched.
     pub fn over(base: IssueView<'a>) -> Self {
         Self::with_base(IssueBase::Layered(base))
     }
@@ -287,7 +278,6 @@ impl<'a> IssueIndex<'a> {
         self.replaced.get(id).or_else(|| self.base_record(id))
     }
 
-    /// `id`'s record beneath this index's changes.
     fn base_record(&self, id: &IssueId) -> Option<&'a Issue> {
         match &self.base {
             IssueBase::Captured(base) => base.graph.get(id),
@@ -341,7 +331,6 @@ impl<'a> IssueIndex<'a> {
         }
     }
 
-    /// Remove the record with `id`, which no read then returns.
     pub fn remove(&mut self, id: &IssueId) {
         self.unlink_replacement(id);
         self.removed.insert(id.clone());
@@ -441,7 +430,6 @@ impl<'a> IssueIndex<'a> {
     }
 }
 
-/// A shared read handle on an [`IssueIndex`].
 #[derive(Clone, Copy)]
 pub struct IssueView<'a> {
     index: &'a IssueIndex<'a>,
@@ -452,18 +440,15 @@ impl<'a> IssueView<'a> {
         self.index.get(id)
     }
 
-    /// Every issue: the capture's in its order, then the added ones.
     pub fn issues(&self) -> impl Iterator<Item = &'a Issue> + 'a {
         self.index.issues()
     }
 
-    /// The ids of the issues whose dependency list names `id`.
     pub fn dependents(&self, id: &IssueId) -> BTreeSet<&'a IssueId> {
         note_index_lookup();
         self.index.dependent_ids(id).into_iter().collect()
     }
 
-    /// Dependencies in declaration order with missing records excluded.
     pub(crate) fn present_dependencies(
         &self,
         id: &IssueId,
@@ -505,7 +490,6 @@ impl<'a> IssueView<'a> {
         })
     }
 
-    /// The issues `prefix` names, in id order.
     pub fn resolve_prefix(&self, prefix: &IssueIdPrefix) -> Vec<&'a Issue> {
         self.index
             .candidate_named(prefix)
@@ -612,6 +596,7 @@ thread_local! {
     };
 }
 
+/// `run`'s result and the repository reads it made on this thread.
 #[cfg(test)]
 pub(crate) fn count_repository_reads<T>(run: impl FnOnce() -> T) -> (T, RepositoryReads) {
     let before = REPOSITORY_READS.with(std::cell::Cell::get);
@@ -641,14 +626,9 @@ pub(crate) fn note_repository_pass(records: usize) {
     let _ = records;
 }
 
-/// The issues [`derive_readiness_corrections`] re-derives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadinessScope {
-    /// Issues a mutation can affect: new issues, issues whose dependency list
-    /// changed, and direct dependents of an issue whose effective terminal state
-    /// changed or which was removed.
     Affected,
-    /// Every issue after the mutation.
     All,
 }
 
@@ -743,24 +723,18 @@ fn correct_readiness(
         .collect()
 }
 
-/// A typed reason explaining why an issue is blocked.
-///
 /// Produced by [`query_blocked`]: the CLI matches on these variants to build its
 /// presentation form without re-parsing text. The [`Display`](std::fmt::Display)
 /// implementation renders the human reason string (`dependency:<id>
 /// (<title>:<state>)` and `gate:<key> (<status>)`) with wire tokens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BlockingReason {
-    /// An unmet dependency: the issue waits on `id` (titled `title`), which is in
-    /// `state`, a state that [`is_dependency_met`] rejects (anything short of an
-    /// effective terminal state — `Done`, `Rejected`, or `Archived` retired from
-    /// one of those).
     Dependency {
         id: IssueId,
         title: String,
         state: State,
     },
-    /// A required gate that is not yet `Passed`. `status` is the gate's current
+    /// `status` is the gate's current
     /// status, defaulting to [`GateStatus::Pending`] when it has never been
     /// evaluated.
     Gate {
@@ -782,8 +756,6 @@ impl std::fmt::Display for BlockingReason {
     }
 }
 
-/// Query blocked issues with typed reasons for being blocked.
-///
 /// Returns the issues [`Issue::is_blocked`] holds back, each with the list of
 /// [`BlockingReason`]s explaining it: every unmet dependency (by
 /// [`is_dependency_met`]) plus every required gate that has not passed.
@@ -845,7 +817,6 @@ pub fn query_by_priority(issues: &[Issue], priority: Priority) -> Vec<Issue> {
         .collect()
 }
 
-/// Pattern format: `namespace:value` or `namespace:*` for wildcard matching.
 pub fn query_by_label(issues: &[Issue], pattern: &str) -> Vec<Issue> {
     use crate::labels;
 
@@ -857,10 +828,7 @@ pub fn query_by_label(issues: &[Issue], pattern: &str) -> Vec<Issue> {
 }
 
 /// Query issues matching every given label pattern (AND-combined).
-///
-/// Each pattern uses the same `namespace:value` / `namespace:*` wildcard
-/// syntax as [`query_by_label`]; an issue is kept only when it matches every
-/// pattern in `patterns`. An empty `patterns` slice matches every issue.
+/// An empty `patterns` slice matches every issue.
 pub fn query_by_labels(issues: &[Issue], patterns: &[String]) -> Vec<Issue> {
     use crate::labels;
 
@@ -876,8 +844,6 @@ pub fn query_by_labels(issues: &[Issue], patterns: &[String]) -> Vec<Issue> {
 }
 
 /// Query strategic issues (those with strategic type labels).
-///
-/// Strategic types are defined in configuration (e.g., milestone, epic).
 pub fn query_strategic(issues: &[Issue], strategic_types: &[String]) -> Vec<Issue> {
     use crate::labels;
 
@@ -896,8 +862,6 @@ pub fn query_strategic(issues: &[Issue], strategic_types: &[String]) -> Vec<Issu
         .collect()
 }
 
-/// Query closed issues (effectively terminal: `Done`, `Rejected`, or `Archived`
-/// retired from one of those — [`Issue::is_effectively_terminal`]).
 pub fn query_closed(issues: &[Issue]) -> Vec<Issue> {
     issues
         .iter()
@@ -906,8 +870,6 @@ pub fn query_closed(issues: &[Issue]) -> Vec<Issue> {
         .collect()
 }
 
-/// Count issues by state, enumerating **every** [`State`] variant.
-///
 /// The result carries one `(state, count)` pair per variant in
 /// [`State::ALL`] order, so a state with no issues is present with count `0`
 /// (never omitted). This keeps the aggregation shape stable and complete
@@ -930,8 +892,7 @@ pub fn count_by_state(issues: &[Issue]) -> Vec<(State, usize)> {
 /// the node carrying `type:<breakdown_type>`, where `breakdown_type` is the
 /// caller's configured breakdown-node type (e.g. `"breakdown"`, or any custom
 /// name) — derived by the caller from the applicable graph template's breakdown
-/// node. The label string is built at runtime from that name, so the engine stays
-/// domain-agnostic.
+/// node.
 ///
 /// When `breakdown_type` is `None` — i.e. no applicable graph template, so the
 /// container is not bracketed — there is no breakdown boundary: the walk is the
@@ -2218,9 +2179,6 @@ mod tests {
                 .filter(|issue| prior.get(&issue.id) != Some(issue))
                 .cloned()
                 .collect::<Vec<_>>();
-            // Each replaced id first takes a stale record, depending on every
-            // other issue and carrying another label, that its final record
-            // supersedes.
             let history = replaced
                 .iter()
                 .flat_map(|issue| {

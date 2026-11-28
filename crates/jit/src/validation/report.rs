@@ -39,7 +39,6 @@ wire_vocabulary! {
 pub enum FindingOrigin {
     Local,
     Graph {
-        /// Whether the rule needs the whole repository at transition time.
         repo_wide_at_transition: bool,
     },
     BuiltIn(BuiltInPass),
@@ -49,11 +48,8 @@ pub enum FindingOrigin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportFinding {
     pub origin: FindingOrigin,
-    /// The issue whose rule application fired the finding.
     pub subject: Option<IssueId>,
-    /// Whether the finding reports unusable configuration.
     pub is_config_error: bool,
-    /// The wire form; its `issue_id` is the attribution.
     pub reported: ReportedFinding,
 }
 
@@ -126,8 +122,6 @@ impl ReportedFinding {
         }
     }
 
-    /// Whether this finding is error-severity (the threshold that fails
-    /// `jit validate`).
     pub fn is_error(&self) -> bool {
         self.severity == Severity::Error
     }
@@ -207,7 +201,6 @@ pub struct ExplainReport {
 }
 
 impl ExplainReport {
-    /// Whether any matched rule failed for the issue.
     pub fn has_failures(&self) -> bool {
         self.outcomes.iter().any(|o| !o.passed)
     }
@@ -221,10 +214,8 @@ impl ExplainReport {
     }
 }
 
-/// A validation view, computed by [`ValidationReport::select`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Selection {
-    /// Every finding, and the structural failure as [`StructuralFailure`].
     Whole,
     /// The findings concerning one issue, reported as that issue's.
     Issue(IssueIdPrefix),
@@ -272,13 +263,12 @@ pub(crate) fn scope_issue_ids<'a>(
     crate::domain::queries::bracket_scope_ids(&container.id, resolve, breakdown_type)
 }
 
-/// What selections other than [`Selection::Whole`] read besides the findings.
 #[derive(Debug)]
 pub(crate) struct Selectable {
     pub(crate) records: crate::domain::queries::IndexedIssues,
-    /// The rule set, or the `rules-file` message when it did not load.
     pub(crate) rules: std::result::Result<RuleSet, String>,
     pub(crate) templates: TemplateRegistry,
+    /// The report's findings by the issues they concern, built on first use.
     pub(crate) finding_index: std::sync::OnceLock<FindingIndex>,
 }
 
@@ -373,8 +363,6 @@ impl Selectable {
     }
 }
 
-/// A whole-repository selection from a report computed without the history
-/// verdicts.
 #[derive(Debug, thiserror::Error)]
 #[error("whole-repository validation needs a report carrying the history verdicts")]
 pub struct MissingHistoryError;
@@ -388,15 +376,11 @@ pub struct StructuralFailure {
     pub findings: RuleReport,
 }
 
-/// A configured rule that cannot be evaluated against the selected issue.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct RuleSelectionFault {
-    /// The selected issue.
     pub issue_id: IssueId,
-    /// The requested rule.
     pub rule: String,
-    /// Why the rule cannot be selected.
     pub message: String,
 }
 
@@ -431,7 +415,6 @@ enum Membership<'a> {
 }
 
 impl Membership<'_> {
-    /// The wire form of `finding` when the selection admits it.
     fn admit(&self, finding: &ReportFinding) -> Option<ReportedFinding> {
         use BuiltInPass::{EnforcementDrift, ReviewPlaceholder, RulesFile};
         use FindingOrigin::{BuiltIn, Graph};
@@ -552,7 +535,6 @@ impl ValidationReport {
         })
     }
 
-    ///
     /// # Errors
     ///
     /// The structural failure of a report without parsed records, or
@@ -565,8 +547,6 @@ impl ValidationReport {
             .ok_or_else(|| crate::storage::IssueNotFoundError::new(id.clone()).into())
     }
 
-    /// The findings `membership` can admit: every finding for the whole
-    /// report, else those its issues' index entries name.
     fn candidates<'a>(
         &'a self,
         membership: &Membership<'_>,
@@ -673,9 +653,6 @@ mod tests {
     use crate::declarations::rules::{RuleScope, Severity};
     use crate::validation::engine::Finding;
 
-    /// Serialized `severity` MUST be the snake_case token, not the enum variant
-    /// name. This test locks the JSON output so the refactoring cannot silently
-    /// change the wire format.
     #[test]
     fn test_reported_finding_json_severity_is_snake_case_token() {
         let cases: &[(Severity, &str)] = &[
@@ -842,9 +819,6 @@ name = "uniq"
 assert = { label-uniqueness = { namespace = "req", scope = "all" } }
 "#;
 
-    /// Container `c` depends on `a`; `x` is a coverage child of `c` outside
-    /// its dependency closure and shares the prefix `c000` with it; `o` is
-    /// unrelated.
     struct Fixture {
         c: IssueId,
         a: IssueId,
@@ -878,7 +852,6 @@ assert = { label-uniqueness = { namespace = "req", scope = "all" } }
             ])
         }
 
-        /// Each finding's message names it.
         fn findings(&self) -> Vec<ReportFinding> {
             let graph = FindingOrigin::Graph {
                 repo_wide_at_transition: false,
