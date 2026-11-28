@@ -303,7 +303,42 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .map_err(|error| self.with_repair_hint(&captured, qualified, error))
     }
 
+    /// The item `qualified` addresses in the captured image.
+    /// The item `qualified` names, as [`resolve_item_address`] decides over a
+    /// lookup backed by storage and `captured`; when it names none, the
+    /// failure [`explain_unresolved`](Self::explain_unresolved) reports.
     fn resolve_item(&self, captured: &ItemCapture, qualified: &str) -> Result<ItemShowResult> {
+        let declarations = &captured.declarations;
+        let lookup = StoredItems {
+            ops: self,
+            captured,
+            items: Default::default(),
+        };
+        let local = crate::config_manager::project_name_from_config(declarations.config());
+        if let Ok(Some(address)) = crate::domain::item::resolve_item_address(
+            qualified,
+            &Self::item_kinds(declarations)?,
+            local,
+            &lookup,
+        ) {
+            return lookup.show(&address);
+        }
+        match self.explain_unresolved(captured, qualified) {
+            Err(error) => Err(error),
+            Ok(_) => {
+                Err(ItemNotFoundError::new(format!("'{qualified}' names no single item")).into())
+            }
+        }
+    }
+
+    /// Why `qualified` names no item: a malformed address, an unresolvable
+    /// issue scope, no item of that kind and self-id, or a self-id several
+    /// kinds share. Reporting only; [`resolve_item`](Self::resolve_item) decides.
+    fn explain_unresolved(
+        &self,
+        captured: &ItemCapture,
+        qualified: &str,
+    ) -> Result<ItemShowResult> {
         let declarations = &captured.declarations;
         match Self::resolve_item_address(declarations, qualified)? {
             ResolvedItemAddress::Project { kind, self_id } => {
@@ -595,6 +630,88 @@ fn repair_target<'a>(kinds: &'a [ItemKind], address: &'a str) -> Option<RepairTa
                 kind: kind.name(),
                 self_id,
             }),
+    }
+}
+
+/// The repository-relative source a project kind reads its items from: the
+/// markdown `source` of a markdown-first kind, the `.toml` registry of a
+/// registry-first kind; `None` for an issue-scope kind. Kind resolution rejects
+/// a project kind without the source its `source-of-truth` needs.
+/// One scope's items and the issue owning them, `None` for the project scope.
+type ScopeItems = (Option<Issue>, Vec<AddressableItem>);
+
+/// The items an address names, read through storage: an issue scope's
+/// items from that issue's description, a project kind's from the capture.
+struct StoredItems<'o, 'e, S: IssueStore> {
+    ops: &'o ItemOps<'e, S>,
+    captured: &'o ItemCapture,
+    /// Items per scope key (an issue id, or `@` for the project scope), with
+    /// the owning issue, read once.
+    items: std::cell::RefCell<std::collections::HashMap<String, ScopeItems>>,
+}
+
+impl<S: IssueStore + crate::storage::RepositoryStateStore> StoredItems<'_, '_, S> {
+    /// The items under the scope `address` names, and the issue owning them.
+    fn under(&self, address: &str) -> Option<ScopeItems> {
+        let parsed = crate::domain::item::parse_kind_segmented_address(address).ok()?;
+        let key = match &parsed.scope {
+            crate::domain::item::AddressScope::Issue(prefix) => self
+                .ops
+                .exec
+                .storage
+                .resolve_issue_id(prefix)
+                .ok()?
+                .to_string(),
+            _ => PROJECT_SCOPE_SENTINEL.to_string(),
+        };
+        if !self.items.borrow().contains_key(&key) {
+            let read = match parsed.scope {
+                crate::domain::item::AddressScope::Issue(_) => {
+                    let issue = self.ops.exec.storage.load_issue(&key.parse().ok()?).ok()?;
+                    let items =
+                        ItemOps::<S>::issue_items(&self.captured.declarations, &issue).ok()?;
+                    (Some(issue), items)
+                }
+                _ => (None, self.ops.project_items(self.captured).ok()?),
+            };
+            self.items.borrow_mut().insert(key.clone(), read);
+        }
+        self.items.borrow().get(&key).cloned()
+    }
+
+    /// The item at canonical `address`, with its owning issue.
+    fn show(&self, address: &str) -> Result<ItemShowResult> {
+        let (issue, items) = self.under(address).unwrap_or_default();
+        let item = items
+            .into_iter()
+            .find(|item| item.qualified_id == address)
+            .ok_or_else(|| ItemNotFoundError::new(format!("no item at '{address}'")))?;
+        Ok(ItemShowResult {
+            item,
+            issue_full_id: issue.as_ref().map(|issue| issue.id.clone()),
+            issue_title: issue.map(|issue| issue.title),
+        })
+    }
+}
+
+impl<S: IssueStore + crate::storage::RepositoryStateStore> crate::domain::item::ItemLookup
+    for StoredItems<'_, '_, S>
+{
+    fn issue_scope(&self, prefix: &IssueIdPrefix) -> std::result::Result<IssueIdPrefix, ItemError> {
+        self.ops
+            .exec
+            .storage
+            .resolve_issue_id(prefix)
+            .ok()
+            .and_then(|id| id.short_id().parse().ok())
+            .ok_or_else(|| ItemError::IssueScopeNotFound {
+                prefix: prefix.clone(),
+            })
+    }
+
+    fn names_item(&self, address: &str) -> bool {
+        self.under(address)
+            .is_some_and(|(_, items)| items.iter().any(|item| item.qualified_id == address))
     }
 }
 
