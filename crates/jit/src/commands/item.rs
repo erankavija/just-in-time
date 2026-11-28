@@ -324,7 +324,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .map_err(|error| self.with_repair_hint(&captured, qualified, error))
     }
 
-    /// The item `qualified` names, as [`resolve_item_address`] decides over a
+    /// The item `qualified` names, as [`resolve_item_address`](crate::domain::item::resolve_item_address) decides over a
     /// lookup backed by storage and `captured`; when it names none, the
     /// failure [`explain_unresolved`](Self::explain_unresolved) reports.
     fn resolve_item(&self, captured: &ItemCapture, qualified: &str) -> Result<ItemShowResult> {

@@ -151,7 +151,7 @@ impl InMemoryStorage {
     #[cfg(feature = "test-support")]
     pub(crate) fn consume_repository_state_apply_conflict(&self) -> bool {
         self.repository_state_apply_conflicts
-            .fetch_update(
+            .try_update(
                 std::sync::atomic::Ordering::Relaxed,
                 std::sync::atomic::Ordering::Relaxed,
                 |remaining| remaining.checked_sub(1),

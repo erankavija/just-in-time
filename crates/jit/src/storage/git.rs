@@ -863,17 +863,18 @@ fn parse_file_history(output: &[u8]) -> Option<Vec<FileHistoryCommit>> {
     }
     let stdout = std::str::from_utf8(output).ok()?.strip_suffix('\0')?;
     let fields: Vec<_> = stdout.split('\0').collect();
-    let records = fields.chunks_exact(4);
-    if !records.remainder().is_empty() {
+    let (records, remainder) = fields.as_chunks::<4>();
+    if !remainder.is_empty() {
         return None;
     }
     records
-        .map(|record| {
+        .iter()
+        .map(|[commit, author, commit_time, message]| {
             Some(FileHistoryCommit {
-                commit: CanonicalCommitOid::parse(record[0]).ok()?,
-                author: record[1].to_owned(),
-                commit_time: record[2].parse().ok()?,
-                message: record[3].to_owned(),
+                commit: CanonicalCommitOid::parse(*commit).ok()?,
+                author: (*author).to_owned(),
+                commit_time: commit_time.parse().ok()?,
+                message: (*message).to_owned(),
             })
         })
         .collect()

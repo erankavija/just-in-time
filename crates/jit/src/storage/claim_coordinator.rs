@@ -242,7 +242,7 @@ pub struct ClaimCoordinator {
     agent_id: Assignee,
     /// How lease records, `claims.seq` and the history log reach the device:
     /// fully durable in production. Tests that exercise pure lease logic (not
-    /// crash recovery) skip every sync via [`ClaimCoordinator::with_fsync`]:
+    /// crash recovery) skip every sync via `ClaimCoordinator::with_fsync`:
     /// an fsync costs milliseconds and property tests do thousands.
     durability: Durability,
     clock: Arc<dyn Clock>,

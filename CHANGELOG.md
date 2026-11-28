@@ -106,6 +106,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Raised the minimum supported Rust version from 1.97 to 1.100
+  (`rust-version` in `Cargo.toml`), keeping it within one minor release of
+  current stable.
+
 - **Dependency output is a flat occurrence list.** `jit graph deps --json`
   replaces nested `children` with preorder entries carrying `parent` indices,
   `level`, `reference` and `shared` flags; `count` counts all occurrences.
