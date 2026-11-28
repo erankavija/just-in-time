@@ -1,0 +1,59 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "593256614c634abc45d055b1c0bf32f6bffe79f6",
+  "completed_at": "2026-11-28T16:32:42.507387968Z",
+  "duration_ms": 429093,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "web/src/feed-view.js",
+        "id": "F1",
+        "line": 83,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "A non-overlapping Feed head reset truncates the log to 100 events without resuming pagination to the requested depth."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/timeline.js",
+        "id": "F2",
+        "line": 93,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Timeline produces neither cards nor groups when open cards overflow and no container level is declared."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/src/main.js",
+        "id": "F3",
+        "line": 72,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-01"
+        ],
+        "severity": "low",
+        "summary": "The unused render-sequence counter remains from deleted PoC measurement scripts, contrary to REQ-01."
+      }
+    ],
+    "summary": "Both prior blockers are addressed; Feed depth restoration, Timeline fallback rows, and unused PoC instrumentation remain unresolved.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a3ed84a4-ca0e-47d9-89d3-8b5ea8940ba6",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T16:25:33.413836235Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 17349 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a222f9-ece2-7460-9f18-0b8ec7dec956\n--------\nuser\n--- 17336 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 59 reachable commits tagged `jit:1fd8b9a4`, from `6f99359d0` through `593256614`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`\nResolved items: `@/inv/history-independent-cost`, `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/domain-agnostic`, `@/inv/architecture-dependency-direction`, `@/inv/convention-convergence`, `@/inv/canonical-cutover`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/semantic-types`, `@/inv/single-source-prose` → `.jit/invariants.toml`; `@/charter/D-13`, `@/charter/D-19`, `@/charter/D-20`, `@/charter/D-35` → `dev/vision/9db27a3a-charter.md`; `@/gate/jit-validate` → `.jit/gates.toml`; `@/issue/1fd8b9a4/requirement/REQ-01` → issue description.\nGate evidence: cargo-ci passed/0, npm-ci passed/0, docs-mechanical passed/0, jit-validate passed/0 cover all attributable commits; doc-review passed/0 covers through `ac5977628`; security-review passed/null has unavailable ancestry. Passing gates were not rerun; both prior blocking findings are addressed.\nTruncation recovery: Narrower policy, commit-statistics, per-path patch, and current-file reads recovered relevant truncated evidence.\n\n1. **F1 — medium, blocking, issue-impact:** Feed resets do not refill the requested depth. At [feed-view.js:83](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/feed-view.js:83), a non-overlapping head page replaces the loaded log with 100 events. The paging effect has already exited and its dependencies remain unchanged, so it never resumes. A read-only reproduction loaded 200 events, delivered a burst exceeding 100, and retained only 100 with an older-page cursor and no continuation request. Restart pagination after resetting the head.\n\n2. **F2 — medium, blocking, issue-impact:** Timeline hides all Now rows when cards overflow without a container level. At [timeline.js:93](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/timeline.js:93), `fits === false` empties `cards`, while `level === null` also empties `groups`. A read-only reproduction with ten open issues, no hierarchy, and a 1200×600 viewport returned count 10 with zero cards and zero groups. Retain a visible fallback when grouping is unavailable.\n\n3. **F3 — low, blocking, issue-impact:** PoC measurement scaffolding remains. [main.js:72](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/main.js:72) increments `document.body.dataset.renderSeq` after every render. Its consumers were the deleted PoC browser and timing scripts; no retained test uses it. Remove the unused effect to satisfy `@/issue/1fd8b9a4/requirement/REQ-01`.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Both prior blockers are addressed; Feed depth restoration, Timeline fallback rows, and unused PoC instrumentation remain unresolved.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"A non-overlapping Feed head reset truncates the log to 100 events without resuming pagination to the requested depth.\",\"file\":\"web/src/feed-view.js\",\"line\":83,\"references\":[]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Timeline produces neither cards nor groups when open cards overflow and no container level is declared.\",\"file\":\"web/shared/timeline.js\",\"line\":93,\"references\":[]},{\"id\":\"F3\",\"severity\":\"low\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"The unused render-sequence counter remains from deleted PoC measurement scripts, contrary to REQ-01.\",\"file\":\"web/src/main.js\",\"line\":72,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-01\"]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
