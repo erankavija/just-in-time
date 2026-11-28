@@ -2280,7 +2280,6 @@ mod tests {
             },
         ));
         let response = server.get("/search").await;
-        // Should fail without query parameter
         assert!(response.status_code() != StatusCode::OK);
     }
 

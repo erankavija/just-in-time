@@ -1,7 +1,4 @@
-//! JIT REST API Server
-//!
-//! Provides a web API for the Just-In-Time issue tracker, enabling web UI
-//! and external integrations to query and visualize issues.
+//! JIT REST API server process for the issue tracker and web UI.
 
 use anyhow::{Context, Result};
 use axum::Router;
@@ -50,7 +47,6 @@ struct Args {
 async fn main() -> Result<()> {
     let args = Args::parse();
 
-    // Initialize tracing
     tracing_subscriber::fmt()
         .with_target(false)
         .compact()
@@ -83,12 +79,10 @@ async fn main() -> Result<()> {
     drop(write_override_annotation);
     drop(retained_session);
 
-    // Start file watcher for live updates
     let (tracker, _watcher) = watcher::start_watching(&data_root)?;
     let tracker = Arc::new(tracker);
     info!("Watching {} for changes", data_root.display());
 
-    // The display name follows the already-discovered repository boundary.
     let project_name = worktree_paths
         .worktree_root
         .file_name()
@@ -108,13 +102,11 @@ async fn main() -> Result<()> {
         shutdown: shutdown.clone(),
     };
 
-    // Build CORS layer for local development
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
         .allow_headers(Any);
 
-    // Build router — API always at /api, optional web UI static files at /
     let mut app = Router::new()
         .nest("/api", routes::create_routes(state))
         .layer(cors)
@@ -144,9 +136,6 @@ async fn main() -> Result<()> {
         }
     }
 
-    // Start server. Prefer a socket inherited from the launching `jit`
-    // process (listenfd); only bind `--bind` when none was handed down. This
-    // keeps the port bound continuously across the jit→jit-server handoff.
     let (std_listener, source) = resolve_listener(&args.bind)?;
     let local_addr = std_listener.local_addr()?;
     match source {
