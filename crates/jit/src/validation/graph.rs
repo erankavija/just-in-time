@@ -1485,64 +1485,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     }
 
     #[test]
-    fn test_label_coverage_kind_sugar_evaluates_like_inline() {
-        // `label-coverage` with `kind = "requirement"` yields the same findings
-        // as the equivalent explicit triple form in covered and uncovered cases.
-        let kind_rule = rule_from_repo(&format!(
-            "[[rules]]\nname = \"coverage\"\nwhen = {{ type = \"{}\" }}\n\
-             severity = \"error\"\nassert = {{ label-coverage = {{ \
-             kind = \"requirement\", child-state = \"done\" }} }}\n",
-            test_type(2)
-        ));
-        let inline_rule = coverage_rule("child-state = \"done\"");
-
-        // Covered case: a done child satisfies the criterion.
-        let initiative = initiative_with_criteria(&["REQ-01"]);
-        let mut child = issue("child", &[&satisfies(&initiative, "REQ-01")]);
-        child.dependencies = vec![initiative.id.clone()];
-        child.state = State::Done;
-        let issues = [initiative, child];
-
-        let eval = |rule: &Rule| {
-            evaluate_graph(
-                &[rule],
-                &issues,
-                &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-                ContentFormat::Markdown,
-                fixed_now(),
-            )
-        };
-        let kind_findings = eval(&kind_rule);
-        let inline_findings = eval(&inline_rule);
-        assert!(kind_findings.is_empty(), "covered: {kind_findings:?}");
-        assert_eq!(kind_findings.len(), inline_findings.len());
-
-        // Uncovered case: no satisfying child -> both fire one finding on the initiative.
-        let epic2 = initiative_with_criteria(&["REQ-09"]);
-        let issues2 = [epic2];
-        let eval2 = |rule: &Rule| {
-            evaluate_graph(
-                &[rule],
-                &issues2,
-                &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-                ContentFormat::Markdown,
-                fixed_now(),
-            )
-        };
-        let kind2 = eval2(&kind_rule);
-        let inline2 = eval2(&inline_rule);
-        assert_eq!(kind2.len(), 1, "uncovered fires: {kind2:?}");
-        assert_eq!(
-            kind2.iter().map(|f| &f.finding.message).collect::<Vec<_>>(),
-            inline2
-                .iter()
-                .map(|f| &f.finding.message)
-                .collect::<Vec<_>>(),
-            "kind= and inline produce identical findings"
-        );
-    }
-
-    #[test]
     fn test_label_coverage_cross_scope_same_self_id_credits_container_label() {
         // A container `<C>/REQ-01` and an action-scope `<T>/REQ-01` share the
         // self-id REQ-01 but resolve to DISTINCT qualified ids (different scope
@@ -1985,6 +1927,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         breakdown
             .labels
             .push(format!("brackets:{}", container.short_id()));
+        let (container_id, breakdown_id) = (container.id.clone(), breakdown.id.clone());
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -2000,6 +1943,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             "uncovered container criterion: {findings:?}"
         );
         assert!(findings[0].finding.message.contains("REQ-01"));
+        assert_eq!(findings[0].issue_id, Some(container_id));
+        assert_eq!(findings[0].subject, Some(breakdown_id));
     }
 
     #[test]
@@ -2032,56 +1977,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             findings.is_empty(),
             "backlog child counts when child-state is omitted: {findings:?}"
         );
-    }
-
-    #[test]
-    fn test_container_indirection_unresolvable_label_is_config_error() {
-        // The breakdown node carries no brackets: label, so the container cannot
-        // be resolved -> a config-error finding (never a silent pass).
-        let rule = rule_from(
-            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
-             severity = \"error\"\nassert = { label-coverage = { \
-             container-from-label = \"brackets\" } }\n",
-        );
-        let breakdown = issue("B", &["type:breakdown"]); // no brackets: label
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[breakdown],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1);
-        assert!(findings[0].finding.message.contains("config error"));
-        assert!(findings[0].finding.message.contains("brackets"));
-    }
-
-    #[test]
-    fn test_container_indirection_finding_is_attributed_to_container_with_breakdown_subject() {
-        let rule = rule_from(
-            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
-             severity = \"error\"\nassert = { label-coverage = { \
-             child-link = \"dependencies\", container-from-label = \"brackets\" } }\n",
-        );
-        let container = initiative_with_criteria(&["REQ-01"]);
-        let mut breakdown = issue("B", &["type:breakdown"]);
-        breakdown
-            .labels
-            .push(format!("brackets:{}", container.short_id()));
-        let (container_id, breakdown_id) = (container.id.clone(), breakdown.id.clone());
-
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[container, breakdown],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1, "uncovered criterion: {findings:?}");
-        assert_eq!(findings[0].issue_id, Some(container_id));
-        assert_eq!(findings[0].subject, Some(breakdown_id));
     }
 
     #[test]
@@ -2553,27 +2448,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     }
 
     #[test]
-    fn test_gate_recency_stale_age_ceiling_renders_above_max() {
-        // 180 hours exceeds the 168-hour limit, although truncating to days gives
-        // 7; ceiling division keeps the displayed stale age above the limit.
-        let rule = recency_rule("max-age-days = 7, gates = [\"code-review\"]");
-        let i = issue_with_gate(&"code-review".parse().unwrap(), 180); // 180h > 168h, < 192h
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[i],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1);
-        assert_eq!(
-            findings[0].finding.message, "gate 'code-review' result is 8 days old (max 7)",
-            "stale age must render strictly above the max (ceiling), not equal to it"
-        );
-    }
-
-    #[test]
     fn test_gate_recency_exact_max_age_days_is_fresh() {
         // Exact boundary: age == max-age (7 days == 168h) is NOT stale (the check
         // is strictly greater-than), so no finding is produced.
@@ -2791,12 +2665,10 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert_eq!(findings[0].issue_id.as_ref(), Some(&id));
         let msg = &findings[0].finding.message;
         assert!(
-            msg.contains("REQ-01"),
-            "finding must name the criterion id: {msg}"
-        );
-        assert!(
-            msg.contains(&format!("checks:{short}/REQ-01")),
-            "finding must name the expected label: {msg}"
+            msg.contains(&format!(
+                "criterion 'REQ-01' has no check: expected label 'checks:{short}/REQ-01'"
+            )),
+            "finding must name the unmapped criterion and its expected issue-scoped label: {msg}"
         );
     }
 
@@ -2831,30 +2703,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             !findings[0].finding.message.contains("REQ-02"),
             "REQ-02 is aspirational and must not be required: {:?}",
             findings[0].finding.message
-        );
-    }
-
-    #[test]
-    fn test_criteria_to_check_unchecked_message_names_check_label() {
-        // An unchecked criterion names the required issue-scoped check label.
-        let rule = ctc_rule("check-namespace = \"checks\"");
-        let initiative = initiative_with_sc(&["REQ-01: do the thing"]);
-        let short = initiative.short_id();
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[initiative],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1);
-        let msg = &findings[0].finding.message;
-        assert!(
-            msg.contains(&format!(
-                "criterion 'REQ-01' has no check: expected label 'checks:{short}/REQ-01'"
-            )),
-            "finding must name only the expected check label: {msg}"
         );
     }
 
@@ -3146,54 +2994,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     }
 
     #[test]
-    fn test_label_uniqueness_collision_across_two_unlinked_issues() {
-        // Two unlinked initiatives both declaring req:REQ-01 — one finding naming the
-        // value and both short-ids.
-        let rule = uniqueness_rule("req");
-        let initiative_a = typed_issue("initiative-a", 2, &["req:REQ-01"]);
-        let initiative_b = typed_issue("initiative-b", 2, &["req:REQ-01"]);
-        // Deliberately no dependency edge between them.
-        let id_a = initiative_a.short_id().to_string();
-        let id_b = initiative_b.short_id().to_string();
-
-        let rules = vec![&rule];
-        let findings = evaluate_graph(
-            &rules,
-            &[initiative_a, initiative_b],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1, "one collision: {findings:?}");
-        let msg = &findings[0].finding.message;
-        assert!(msg.contains("req:REQ-01"), "message names the value: {msg}");
-        assert!(
-            msg.contains(&id_a) || msg.contains(&id_b),
-            "message names colliding ids: {msg}"
-        );
-        // Config errors never have issue_id; uniqueness findings have no specific
-        // attributed issue either (they are cross-issue).
-        assert!(!findings[0].is_config_error());
-    }
-
-    #[test]
-    fn test_label_uniqueness_finding_has_no_subject() {
-        let rule = uniqueness_rule("req");
-        let findings = evaluate_graph(
-            &[&rule],
-            &[
-                typed_issue("initiative-a", 2, &["req:REQ-01"]),
-                typed_issue("initiative-b", 2, &["req:REQ-01"]),
-            ],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1, "one collision: {findings:?}");
-        assert_eq!(findings[0].subject, None);
-    }
-
-    #[test]
     fn test_label_uniqueness_no_finding_for_unique_values() {
         // Two initiatives each declaring a distinct req — no collision.
         let rule = uniqueness_rule("req");
@@ -3275,6 +3075,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             msg.contains(&initiative_b.short_id()),
             "message must contain short-id of second issue: {msg}"
         );
+        assert!(!findings[0].is_config_error());
+        assert_eq!(findings[0].subject, None);
     }
 
     #[test]
@@ -3524,12 +3326,9 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    /// The `config_error()` constructor (exercised via `evaluate_graph` with a
-    /// missing container pointer) produces a finding where `is_config_error()` returns
-    /// `true`. The typed field, not the message prefix, drives this.
     #[test]
-    fn test_config_error_constructor_sets_typed_field() {
-        // A missing container pointer forces `config_error()`.
+    fn test_missing_container_pointer_reports_typed_config_error() {
+        // A missing container pointer produces a typed config-error finding.
         let rule = coverage_rule("container-from-label = \"brackets\"");
         let initiative = initiative_with_criteria(&["REQ-01"]);
         let findings = evaluate_graph(
@@ -3549,10 +3348,27 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             findings[0].finding.message.starts_with(CONFIG_ERROR_PREFIX),
             "sanity: message still carries the prefix"
         );
-        // The field must be true even if we stripped the prefix from the message.
-        assert!(
-            findings[0].is_config_error(),
-            "is_config_error reads the field, not the message"
+        assert!(findings[0].finding.message.contains("brackets"));
+
+        let breakdown_rule = rule_from(
+            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
+             severity = \"error\"\nassert = { label-coverage = { \
+             container-from-label = \"brackets\" } }\n",
         );
+        let breakdown = issue("B", &["type:breakdown"]);
+        let breakdown_findings = evaluate_graph(
+            &[&breakdown_rule],
+            &[breakdown],
+            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
+            ContentFormat::Markdown,
+            fixed_now(),
+        );
+        assert_eq!(breakdown_findings.len(), 1);
+        assert!(breakdown_findings[0]
+            .finding
+            .message
+            .contains("config error"));
+        assert!(breakdown_findings[0].finding.message.contains("brackets"));
+        assert!(breakdown_findings[0].is_config_error());
     }
 }

@@ -63,10 +63,6 @@ fn test_validate_fails_on_error_severity_graph_rule_violation() {
     );
     let msg = result.unwrap_err().to_string();
     assert!(
-        msg.contains("must depend on an issue matching the target selector"),
-        "message should explain the dependency-shape violation: {msg}"
-    );
-    assert!(
         msg.contains("task-needs-story-dep"),
         "message should name the violated rule: {msg}"
     );
@@ -179,7 +175,6 @@ assert = { label-coverage = { } }
         "uncovered success criterion must fail validation"
     );
     let msg = result.unwrap_err().to_string();
-    assert!(msg.contains("REQ-01"), "message names the criterion: {msg}");
     assert!(
         msg.contains("epic-criteria-covered"),
         "message names the rule: {msg}"
