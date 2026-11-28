@@ -256,6 +256,10 @@ fi
 # Fail before creating gate scratch state or running any step unless the exact
 # version provisioned by CI and committed in .config/nextest.toml is active.
 readonly PINNED_NEXTEST_VERSION="0.9.152"
+
+# The reporter reads cargo's and nextest's text, so every step runs uncoloured
+# whatever the caller requested: escape codes split the numbers it parses.
+export CARGO_TERM_COLOR=never
 ensure_pinned_nextest() {
   local probe expected
   probe=$(cargo nextest --version 2>&1 || true)

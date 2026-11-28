@@ -855,6 +855,8 @@ stale_expect_worker() { signature_worker "$1"; }
 # fixture builds into its own throwaway target rather than into a target
 # directory this run inherited. These fixtures compile for real, so they
 # opt out of sccache: the host daemon's health is no part of their verdict.
+# The caller's colour request is forced on, as GitHub CI sets it: the reporter
+# parses cargo's and nextest's text, so the gate must not depend on it.
 # No inherited NEXTEST_* setting applies, and every fixture's tests run at once:
 # nextest's default fail-fast stops scheduling at the first failure, so a fixture
 # whose tests outnumbered the slots would report only some of its results.
@@ -865,7 +867,7 @@ run_gate_script() { # run_gate_script <script> <repo> <output-file> [VAR=value .
   (
     cd "$repo" || exit 3
     unset CARGO_TARGET_DIR "${!NEXTEST_@}"
-    env CARGO_CI_NO_SCCACHE=1 NEXTEST_TEST_THREADS="$FIXTURE_TEST_THREADS" "$@" "$script" ${SELFTEST_GATE_MODE:+"$SELFTEST_GATE_MODE"}
+    env CARGO_CI_NO_SCCACHE=1 CARGO_TERM_COLOR=always NEXTEST_TEST_THREADS="$FIXTURE_TEST_THREADS" "$@" "$script" ${SELFTEST_GATE_MODE:+"$SELFTEST_GATE_MODE"}
   ) >"$out" 2>&1
 }
 
