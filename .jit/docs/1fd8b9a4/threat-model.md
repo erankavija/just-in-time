@@ -32,7 +32,7 @@ The trust boundary: `jit-server` serves one repository to a browser on the same 
 ## 5. Dependency risk
 
 - Runtime dependencies: `preact`, `htm` and `katex` today, plus `mermaid` (on demand). All are exact-pinned in `package-lock.json` and installed with `npm ci`.
-- Mermaid brings a large transitive tree (d3, dagre, dompurify). It is loaded only on a page with a diagram, never in the main bundle. The owner set its budget per page: what one page downloads stays within 400 KB gzip, and the build leaves out ELK layouts and architecture diagrams to keep it there.
+- Mermaid brings a large transitive tree (d3, dagre, dompurify). It is loaded only on a page with a diagram, never in the main bundle. The owner set its budget: each renderer's eager part plus its largest diagram chunk stays within 400 KB gzip, and the build leaves out ELK layouts and architecture diagrams to keep it there. A page that mixes several diagram types can exceed 400 KB in total.
 - `npm audit` runs in the security-audit workflow over `web/`, as it does for the old UI. The removed React tree takes its advisories with it.
 - Build-only tools (esbuild, Biome, TypeScript, preact-render-to-string) are dev dependencies. `playwright-core` is removed.
 
