@@ -1,9 +1,4 @@
 //! JSON file-based storage implementation.
-//!
-//! Issues, the index, and events are read from a `.jit/` directory.
-//! Repository-owned changes are published as redo records through
-//! [`RepositoryStateStore`]. The directory location can be overridden with the
-//! `JIT_DATA_DIR` environment variable.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;

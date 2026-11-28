@@ -1,7 +1,4 @@
 //! In-memory storage implementation for testing.
-//!
-//! This backend stores all data in RAM using HashMaps, providing 10-100x faster
-//! test execution compared to JSON file I/O. Thread-safe for concurrent access.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;
@@ -22,11 +19,6 @@ use anyhow::{anyhow, Context, Result};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// In-memory storage backend using HashMaps.
-///
-/// All data is stored in memory and lost when the instance is dropped.
-/// Uses `Arc<Mutex<>>` for thread-safe shared interior mutability.
-///
 /// Every repository-owned typed record — issues, the gate registry, the audit
 /// log, and gate-run results — is held solely as its canonical bytes in the
 /// aggregate `MemoryRepositoryState` image, the single store a
@@ -405,10 +397,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// Enumerate the captured `Data(...)` file entries whose relative path lies
-    /// directly under `dir` (one segment deep) and ends with `suffix`, returning
-    /// `(leaf, bytes)` for each. Backs the issue scan without a parallel typed
-    /// index.
     fn data_files_in<'a>(
         state: &'a MemoryRepositoryState,
         dir: &'a str,
