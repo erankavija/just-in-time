@@ -206,19 +206,11 @@ struct CaptureIndex {
 }
 
 impl CaptureIndex {
-    /// The graph node `id` names, counted as one indexed lookup in tests.
-    fn graph_node(&self, id: &IssueId) -> Option<&GraphNode> {
-        self.node_in(&self.graph.nodes, id)
-    }
-
-    /// The graph node `id` names without its children, counted likewise.
+    /// The graph node `id` names without its children, counted as one indexed
+    /// lookup in tests.
     fn bare_node(&self, id: &IssueId) -> Option<&GraphNode> {
-        self.node_in(&self.bare, id)
-    }
-
-    fn node_in<'n>(&self, nodes: &'n [GraphNode], id: &IssueId) -> Option<&'n GraphNode> {
         self.note(1);
-        self.position.get(id).map(|&position| &nodes[position])
+        self.position.get(id).map(|&position| &self.bare[position])
     }
 
     /// Count `n` looked-up or examined entries, in tests.
@@ -1636,7 +1628,8 @@ async fn show_item<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>
     let linked_from = linking
         .into_iter()
         .filter_map(|(id, via)| {
-            index.graph_node(&id).map(|node| LinkingIssue {
+            // Without its children: a linking container's members are not part of the page.
+            index.bare_node(&id).map(|node| LinkingIssue {
                 node: node.clone(),
                 via,
             })
