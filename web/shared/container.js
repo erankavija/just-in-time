@@ -16,8 +16,26 @@ const MIN_PLOT = 600;
 export const MIN_BAR = 6;
 /** Bars at least this wide carry their label inside. */
 const LABEL_INSIDE = 280;
-/** Width, in px, an end mark takes after a bar. */
+/** Width, in px, an end mark takes beside or inside a bar. */
 const CUE_ROOM = 16;
+
+/**
+ * Where a bar's end mark goes so the plot never clips it: after the bar when
+ * there is room; inside its visible end when the bar reaches the plot's edge
+ * and enough of it shows; before its visible start when only a sliver shows;
+ * nowhere when no part of it is in the plotted range. `cueAt` is the anchor,
+ * in px from the bar's left edge.
+ * @param {number} left @param {number} width @param {number} plotWidth
+ * @returns {{cue: 'after'|'inside'|'before'|'none', cueAt: number}}
+ */
+export function cuePlace(left, width, plotWidth) {
+  const start = Math.max(left, 0);
+  const end = Math.min(left + width, plotWidth);
+  if (end <= start) return { cue: 'none', cueAt: 0 };
+  if (left + width + CUE_ROOM <= plotWidth) return { cue: 'after', cueAt: width };
+  if (end - start >= CUE_ROOM) return { cue: 'inside', cueAt: end - left };
+  return { cue: 'before', cueAt: start - left };
+}
 
 /**
  * The node `id` names: a full id, or an id a read named, by the full id the
@@ -60,9 +78,7 @@ export function prepareContainer(snapshot, params, available) {
       left,
       width,
       inside: width >= LABEL_INSIDE,
-      // Room left for the end mark after the bar inside the plot; none puts the mark inside the bar's visible end.
-      cueInside: left + width + CUE_ROOM > plot.width,
-      visibleEnd: Math.min(width, plot.width - left),
+      ...cuePlace(left, width, plot.width),
       labelLeft: left + width < plot.width * 0.6,
       gateXs: r.gates.map((g) => ({ key: g.key, x: x(g.at) })),
     };

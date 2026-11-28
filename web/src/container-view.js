@@ -85,8 +85,8 @@ export function ContainerView({ view, update, params, snapshot }) {
             </svg>
             ${view.bars.map(
               (b) => html`<div class="barrow" key=${b.rec.id} style=${{ top: `${b.y}px` }}>
-              <div class=${`${b.unready ? 'unready' : 'bar-i'} ${styleClass(b.style)}${b.inferred ? ' inferred' : ''}${b.cueInside ? ' cue-inside' : ''}${b.rec.id === sel ? ' sel' : ''}`}
-                style=${b.unready ? { left: `${b.left - 5}px` } : { left: `${b.left}px`, width: `${b.width}px`, '--visible-end': `${b.visibleEnd}px` }}
+              <div class=${`${b.unready ? 'unready' : 'bar-i'} ${styleClass(b.style)}${b.inferred ? ' inferred' : ''}${b.cue === 'after' ? '' : ` cue-${b.cue}`}${b.rec.id === sel ? ' sel' : ''}`}
+                style=${b.unready ? { left: `${b.left - 5}px` } : { left: `${b.left}px`, width: `${b.width}px`, '--cue-at': `${b.cueAt}px` }}
                 title=${`${b.rec.title} · ${STATE_LABEL[b.style]}${b.unready ? ', never ready' : ''}`}
                 onPointerDown=${(/** @type {Event} */ e) => e.stopPropagation()} onClick=${() => update({ sel: b.rec.id })}>
                 ${b.inside && !b.unready && html`<span class="lbl">${b.rec.short_id}  ${b.rec.title}</span>`}

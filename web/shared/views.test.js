@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { brushRange, zoomOut } from './brush.js';
-import { defaultTab, MIN_BAR, prepareContainer } from './container.js';
+import { cuePlace, defaultTab, MIN_BAR, prepareContainer } from './container.js';
 import { completionDays, fullId, makeSnapshot } from './fixture.js';
 import { readParams } from './params.js';
 import { NOW_CARD, prepareTimeline } from './timeline.js';
@@ -56,18 +56,18 @@ test('test_prepareContainer_legend_lists_only_the_states_of_bars_inside_the_plot
   assert.deepEqual(new Set(zoomed?.styles), new Set(['in_progress']));
 });
 
-test('test_prepareContainer_puts_the_end_mark_inside_a_bar_that_runs_past_the_plotted_range', () => {
-  const s = makeSnapshot([
-    { id: 'box', type: 'inner' },
-    { id: 'wip', parent: 'box', state: 'in_progress', claimed: 100 },
-    { id: 'old', parent: 'box', state: 'done', claimed: 100, done: 90 },
-  ]);
-  const at = (/** @type {number} */ h) => s.loadedAt - h * 3_600_000;
-  const view = prepareContainer(s, { ...readParams(''), id: 'box', from: at(100), to: at(50) }, { width: 1400, height: 800 });
-  const bar = (/** @type {string} */ id) => view?.bars.find((b) => b.rec.short_id.startsWith(id));
-  assert.equal(bar('wip')?.cueInside, true);
-  assert.ok((bar('wip')?.visibleEnd ?? Infinity) <= (view?.plotWidth ?? 0) - (bar('wip')?.left ?? 0));
-  assert.equal(bar('old')?.cueInside, false);
+test('test_cuePlace_keeps_a_bars_end_mark_on_its_fill_or_beside_it_inside_the_plot', () => {
+  // Room after the bar.
+  assert.deepEqual(cuePlace(100, 200, 980), { cue: 'after', cueAt: 200 });
+  // Past the edge with enough showing: inside the visible end, on the fill.
+  assert.deepEqual(cuePlace(900, 400, 980), { cue: 'inside', cueAt: 80 });
+  // Only a sliver shows: before its visible start, where the plot has room.
+  assert.deepEqual(cuePlace(978, 400, 980), { cue: 'before', cueAt: 0 });
+  // Starting left of the plot and ending just inside it: after the bar, still in the plot.
+  assert.deepEqual(cuePlace(-500, 510, 980), { cue: 'after', cueAt: 510 });
+  // Entirely outside the plotted range: no mark.
+  assert.equal(cuePlace(1000, 50, 980).cue, 'none');
+  assert.equal(cuePlace(-300, 100, 980).cue, 'none');
 });
 
 test('test_prepareTimeline_puts_each_open_issue_in_the_now_section_of_its_state_style', () => {
