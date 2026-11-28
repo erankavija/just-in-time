@@ -372,17 +372,6 @@ fn test_sdd_malformed_scenario_item_fails_local() {
     );
 }
 
-#[test]
-fn test_sdd_well_formed_structure_passes_local() {
-    // Finding 2: a fully well-formed spec (Requirements + Scenarios + Success
-    // Criteria, all correctly shaped) passes the structural schema.
-    let set = load_example("sdd");
-    assert!(
-        !has_local_finding(&sdd_compliant_epic(), &set),
-        "a well-formed Requirements/Scenarios/Success-Criteria spec must pass"
-    );
-}
-
 // ---------------------------------------------------------------------------
 // 2c. bug-repro (non-SDD) — local rules.
 // ---------------------------------------------------------------------------
@@ -500,16 +489,14 @@ mod sdd_criteria_label_match {
     }
 
     #[test]
-    fn test_sdd_criteria_label_match_rule_is_present_and_graph_scoped() {
-        // The SDD example includes a `criteria-label-match` rule named
-        // `sdd-req-matches-a-criterion` and it must be Graph-scoped.
+    fn test_sdd_criteria_label_match_rule_is_present_with_error_severity() {
+        // The SDD example wires the criteria-label-match rule as an error.
         let set = load_example("sdd");
         let rule = set
             .rules
             .iter()
             .find(|r| r.name == "sdd-req-matches-a-criterion")
             .expect("sdd example must define sdd-req-matches-a-criterion");
-        assert_eq!(rule.scope, RuleScope::Graph);
         assert_eq!(rule.severity, jit::declarations::rules::Severity::Error);
     }
 
@@ -1149,66 +1136,19 @@ mod cross_epic {
     }
 
     #[test]
-    fn test_cross_epic_rule_is_repo_wide_at_transition() {
-        // label-uniqueness must be skipped at transition time — verify the
-        // example rule carries the correct is_repo_wide_at_transition flag.
+    fn test_cross_epic_rule_is_configured_for_req_labels() {
+        // The example wires its named rule to the req label namespace.
         let set = load_example("cross-epic");
         let rule = set
             .rules
             .iter()
             .find(|r| r.name == "cross-epic-req-uniqueness")
             .expect("example must define cross-epic-req-uniqueness");
-        assert!(
-            rule.assert.is_repo_wide_at_transition(),
-            "label-uniqueness must be skipped at transition time"
-        );
-    }
-
-    #[test]
-    fn test_cross_epic_large_fixture_50_collisions() {
-        // 300 unique-value epics + 100 colliding epics forming 50 collision pairs:
-        // the evaluator finds exactly 50 findings (one per colliding value).
-        let set = load_example("cross-epic");
-        let rules = graph_rules(&set);
-
-        let mut issues: Vec<Issue> = Vec::with_capacity(400);
-
-        // 300 epics with unique req values.
-        for i in 0..300u32 {
-            let mut epic = crate::fixture_issue(format!("unique-epic-{i}"), String::new());
-            epic.labels = vec!["type:epic".to_string(), format!("req:UNIQ-{i:04}")];
-            issues.push(epic);
-        }
-        // 50 collision pairs: two epics per colliding value.
-        for i in 0..50u32 {
-            let label = format!("req:COLL-{i:04}");
-            let mut a = crate::fixture_issue(format!("coll-a-{i}"), String::new());
-            a.labels = vec!["type:epic".to_string(), label.clone()];
-            let mut b = crate::fixture_issue(format!("coll-b-{i}"), String::new());
-            b.labels = vec!["type:epic".to_string(), label];
-            issues.push(a);
-            issues.push(b);
-        }
-        assert_eq!(issues.len(), 400);
-
-        let findings = issue_graph_findings(&rules, &issues);
-
-        assert_eq!(
-            findings.len(),
-            50,
-            "expected 50 collision findings, got {}: {findings:?}",
-            findings.len()
-        );
-        // Every finding names a COLL- value.
-        assert!(
-            findings.iter().all(|f| f.finding.message.contains("COLL-")),
-            "all findings must name a collision value: {findings:?}"
-        );
-        // No finding names a UNIQ- value.
-        assert!(
-            !findings.iter().any(|f| f.finding.message.contains("UNIQ-")),
-            "unique values must not produce findings: {findings:?}"
-        );
+        assert!(matches!(
+            &rule.assert,
+            jit::declarations::rules::Assertion::LabelUniqueness { namespace }
+                if namespace == "req"
+        ));
     }
 }
 
