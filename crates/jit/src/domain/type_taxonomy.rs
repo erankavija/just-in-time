@@ -48,16 +48,12 @@ pub enum ConfigError {
     InvalidLevel(u8),
 }
 
-/// Configuration for issue type hierarchy.
-///
 /// Defines the hierarchy levels and their associated membership label namespaces.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HierarchyConfig {
     types: HashMap<String, u8>,
 
     /// Map of type name to its membership label namespace
-    /// e.g., "epic" -> "epic" means type:epic uses epic:* labels
-    /// e.g., "release" -> "milestone" means type:release uses milestone:* labels
     label_associations: HashMap<String, String>,
 }
 
@@ -75,7 +71,6 @@ impl HierarchyConfig {
         }
     }
 
-    /// Builds a hierarchy from the repository's type and membership declarations.
     pub fn from_declarations(declarations: &LabelNamespaces) -> Result<Self, ConfigError> {
         Self::new(
             declarations.declared_type_hierarchy(),
@@ -83,13 +78,6 @@ impl HierarchyConfig {
         )
     }
 
-    /// Creates a new hierarchy configuration from a map of type names to levels.
-    ///
-    /// # Arguments
-    ///
-    /// * `types` - Map of type names to hierarchy levels
-    /// * `label_associations` - Map of type names to membership label namespaces
-    ///
     /// # Errors
     ///
     /// Returns `ConfigError` if:
@@ -130,8 +118,6 @@ impl HierarchyConfig {
         self.label_associations.get(type_name).map(String::as_str)
     }
 
-    /// Returns an iterator over all (type_name, namespace) pairs for membership labels.
-    ///
     /// This provides the reverse mapping: for each membership namespace, which types use it.
     pub fn membership_namespaces(&self) -> impl Iterator<Item = (&String, &String)> {
         self.label_associations.iter()
@@ -177,8 +163,6 @@ fn levenshtein_distance(s1: &str, s2: &str) -> usize {
     matrix[len1][len2]
 }
 
-/// Finds the closest matching type for an unknown type name.
-///
 /// Returns the best match based on Levenshtein distance, or None if no reasonable match exists.
 /// A match is considered reasonable if the distance is <= 3.
 pub fn suggest_type_fix(config: &HierarchyConfig, unknown_type: &str) -> Option<String> {
@@ -203,23 +187,6 @@ pub fn suggest_type_fix(config: &HierarchyConfig, unknown_type: &str) -> Option<
     best_match.map(|(name, _)| name)
 }
 
-/// Detects all hierarchy validation issues for a given issue.
-///
-/// This function checks:
-/// 1. Whether the issue has a valid type label
-///
-/// Note: Type hierarchy is orthogonal to the dependency DAG. Dependencies can flow in any
-/// direction regardless of type. The hierarchy only validates type labels are known/valid.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue_id` - The ID of the issue to validate
-/// * `labels` - The labels of the issue
-///
-/// # Returns
-///
-/// A vector of validation issues found (empty if no issues)
 pub fn detect_validation_issues(
     config: &HierarchyConfig,
     issue_id: &IssueId,
@@ -243,19 +210,6 @@ pub fn detect_validation_issues(
     issues
 }
 
-/// Validates that strategic types have their identifying labels.
-///
-/// Strategic types (epic, milestone) should have matching labels for identification.
-/// For example, an issue with `type:epic` should have an `epic:*` label.
-///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue` - The issue to validate
-///
-/// # Returns
-///
-/// A vector of warnings if strategic labels are missing
 pub fn validate_strategic_labels(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
@@ -290,14 +244,6 @@ pub fn validate_strategic_labels(
 /// Leaf-level issues (like tasks) should belong to higher-level organizational units
 /// (epics, milestones) for better tracking and strategic visibility.
 ///
-/// # Arguments
-///
-/// * `config` - The hierarchy configuration
-/// * `issue` - The issue to validate
-///
-/// # Returns
-///
-/// A vector of warnings if the issue is an orphaned leaf
 pub fn validate_orphans(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
@@ -337,17 +283,6 @@ pub fn validate_orphans(
     warnings
 }
 
-/// Generates fixes for validation issues.
-///
-/// Currently only generates fixes for unknown type labels with suggested replacements.
-///
-/// # Arguments
-///
-/// * `issues` - The validation issues to fix
-///
-/// # Returns
-///
-/// A vector of fixes to apply (empty if no fixable issues)
 pub fn generate_fixes(issues: &[ValidationIssue]) -> Vec<ValidationFix> {
     issues
         .iter()
