@@ -116,6 +116,22 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ItemOps<'_, S> {
             .collect())
     }
 
+    /// The canonical addresses of every project kind's items, by kind name,
+    /// read from their declared sources: what a cache of link resolution
+    /// compares to see whether a source changed.
+    pub fn project_addresses(&self) -> Result<std::collections::BTreeMap<String, Vec<String>>> {
+        self.kinds()?
+            .iter()
+            .filter(|kind| kind.kind_scope().is_project())
+            .map(|kind| {
+                Ok((
+                    kind.name().to_string(),
+                    self.project_kind_addresses(kind.name())?,
+                ))
+            })
+            .collect()
+    }
+
     /// The declared item kinds, in name order, from one capture of the
     /// declarations. An invalid `[item_kinds]` table is an invalid argument.
     pub fn kinds(&self) -> Result<Vec<ItemKind>> {

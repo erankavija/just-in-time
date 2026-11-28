@@ -23,7 +23,7 @@ import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { failed, forgetLoads, loaded, useLoad } from './load.js';
 import { ProjectView } from './project-view.js';
-import { tokenPx } from './theme-view.js';
+import { tokenPx, useDark } from './theme-view.js';
 import { TimelineView } from './timeline-view.js';
 
 const html = htm.bind(h);
@@ -36,6 +36,8 @@ function App() {
   const [params, setParams] = useState(() => readParams(location.search, location.hash));
   const [, setGeneration] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // A theme change re-renders, so the graph lays out again at the theme's `--text-card`.
+  useDark();
   const canvas = useRef(/** @type {HTMLElement|null} */ (null));
   const api = ORIGIN;
 

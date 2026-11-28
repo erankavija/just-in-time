@@ -1379,6 +1379,22 @@ pub struct LinkFacts {
     /// The link labels naming each existing item, by its canonical address,
     /// each label resolved once per capture.
     backlinks: std::collections::HashMap<String, Vec<String>>,
+    /// The project items the backlinks were resolved against, from
+    /// [`ItemOps::project_addresses`](crate::commands::ItemOps::project_addresses):
+    /// a project source lives outside the tracker, so a cache compares this
+    /// to see whether the facts still hold.
+    projects: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+impl LinkFacts {
+    /// Whether these facts were resolved against `projects`, the project
+    /// items as they stand now.
+    pub fn resolved_against(
+        &self,
+        projects: &std::collections::BTreeMap<String, Vec<String>>,
+    ) -> bool {
+        &self.projects == projects
+    }
 }
 
 /// The repository facts [`crate::document::LinkContext`] reads, over issues a
@@ -1633,6 +1649,7 @@ impl<'e, S: IssueStore> DocumentOps<'e, S> {
             referenced,
             labelled,
             backlinks: Default::default(),
+            projects: self.exec.items().project_addresses()?,
         };
         let backlinks = {
             use crate::document::{resolve_label, LinkDestination};

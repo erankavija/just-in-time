@@ -4,7 +4,7 @@
 
 import htm from 'htm';
 import { h } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 const html = htm.bind(h);
 const KEY = 'jit-theme';
@@ -36,6 +36,29 @@ export function tokenPx(name) {
   const px = probe.getBoundingClientRect().width;
   probe.remove();
   return px;
+}
+
+/** Whether the page shows the dark theme: an explicit choice, else the system's. */
+const dark = () => {
+  const chosen = document.documentElement.getAttribute('data-theme');
+  return chosen ? chosen === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
+/** The page's theme, kept current as the choice or the system preference changes. */
+export function useDark() {
+  const [isDark, setDark] = useState(() => typeof document !== 'undefined' && dark());
+  useEffect(() => {
+    const update = () => setDark(dark());
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', update);
+    return () => {
+      observer.disconnect();
+      media.removeEventListener('change', update);
+    };
+  }, []);
+  return isDark;
 }
 
 export function ThemeToggle() {

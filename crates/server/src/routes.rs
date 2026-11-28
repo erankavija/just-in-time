@@ -182,7 +182,9 @@ pub struct ProjectionCache {
 struct Snapshot {
     issues: Vec<Issue>,
     index: OnceCell<Arc<CaptureIndex>>,
-    links: OnceCell<Arc<jit::commands::LinkFacts>>,
+    /// Link facts, rebuilt when a project item source changed since: those
+    /// sources live outside the tracker, so the capture's version misses them.
+    links: tokio::sync::Mutex<Option<Arc<jit::commands::LinkFacts>>>,
 }
 
 /// What a scoped read looks up, built once per capture so a warm read costs
@@ -239,7 +241,7 @@ async fn capture_snapshot<S: IssueStore + RepositoryStateStore + Send + Sync + '
                 Ok(Snapshot {
                     issues,
                     index: OnceCell::new(),
-                    links: OnceCell::new(),
+                    links: Default::default(),
                 })
             })
             .await
@@ -814,22 +816,26 @@ fn scoped_edges(index: &CaptureIndex, ids: &std::collections::BTreeSet<IssueId>)
         .collect()
 }
 
-/// The capture's [`jit::commands::LinkFacts`], built on first use.
+/// The capture's [`jit::commands::LinkFacts`], built on first use and again
+/// whenever the project items they were resolved against changed. Checking
+/// reads the project kinds' sources, which do not grow with history.
 async fn link_facts<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     state: &AppState<S>,
     snapshot: &Arc<Snapshot>,
 ) -> Result<Arc<jit::commands::LinkFacts>, ApiFailure> {
-    let facts = snapshot
-        .links
-        .get_or_try_init(|| async {
-            let captured = snapshot.clone();
-            execute_blocking(state, move |executor| {
-                Ok(Arc::new(executor.documents().link_facts(&captured.issues)?))
-            })
-            .await
+    let mut kept = snapshot.links.lock().await;
+    let captured = snapshot.clone();
+    let current = kept.clone();
+    let facts = execute_blocking(state, move |executor| {
+        let projects = executor.items().project_addresses()?;
+        Ok(match current {
+            Some(facts) if facts.resolved_against(&projects) => facts,
+            _ => Arc::new(executor.documents().link_facts(&captured.issues)?),
         })
-        .await?;
-    Ok(facts.clone())
+    })
+    .await?;
+    *kept = Some(facts.clone());
+    Ok(facts)
 }
 
 /// The issue a path or query names, by id or unique prefix.
@@ -3239,6 +3245,60 @@ mod tests {
         );
         assert_eq!(page["linked_from"][0]["node"]["id"], linking.as_str());
         assert_eq!(page["gate"], serde_json::Value::Null);
+    }
+
+    /// A project source lives outside the tracker, so the capture's version
+    /// misses its edits: a label naming an item the source defines only after
+    /// the backlinks were first read still lists on the item's page.
+    #[tokio::test]
+    async fn test_show_item_lists_a_link_to_a_project_item_defined_after_the_first_read() {
+        const GLOSSARY: &str = "[item_kinds.glossary]\n\
+            section = \"success_criteria\"\n\
+            id-pattern = \"GLOSS-[0-9]+\"\n\
+            markers = []\n\
+            link-namespaces = [\"defines\"]\n\
+            scope = \"project\"\n\
+            source = \"project-items.md\"\n\
+            source-of-truth = \"markdown-first\"\n";
+        let storage = InMemoryStorage::new();
+        let shared = storage.clone();
+        jit::test_harness::seed_memory_repository_file(
+            &shared,
+            "project-items.md",
+            "## Success Criteria\n\n- GLOSS-01: one\n",
+        );
+        let executor = memory_executor_declaring(
+            storage,
+            MemoryDeclarations {
+                config: Some(GLOSSARY),
+                ..MemoryDeclarations::default()
+            },
+        );
+        let mut linker = Issue::draft(jit::test_utils::issue_id(5), "Linker".into(), String::new());
+        linker.labels = vec!["defines:@/glossary/GLOSS-02".into()];
+        jit::test_harness::seed_memory_issue(executor.storage(), &linker);
+        let server = test_app(executor);
+        let linked = |page: serde_json::Value| page["linked_from"].as_array().map(Vec::len);
+        let first: serde_json::Value = server
+            .get("/items/show")
+            .add_query_param("id", "@/glossary/GLOSS-01")
+            .await
+            .json();
+        assert_eq!(linked(first), Some(0));
+
+        jit::test_harness::seed_memory_repository_file(
+            &shared,
+            "project-items.md",
+            "## Success Criteria\n\n- GLOSS-01: one\n- GLOSS-02: two\n",
+        );
+        let page: serde_json::Value = server
+            .get("/items/show")
+            .add_query_param("id", "@/glossary/GLOSS-02")
+            .await
+            .json();
+
+        assert_eq!(linked(page.clone()), Some(1));
+        assert_eq!(page["linked_from"][0]["node"]["id"], linker.id.as_str());
     }
 
     /// Each reference comes back under the key it was asked by, resolved by

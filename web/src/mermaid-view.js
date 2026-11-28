@@ -7,35 +7,13 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { useDark } from './theme-view.js';
 
 const html = htm.bind(h);
 
 /** @type {Promise<any>|null} */
 let loading = null;
 let drawn = 0;
-
-/** Whether the page shows the dark theme: an explicit choice, else the system's. */
-const dark = () => {
-  const chosen = document.documentElement.getAttribute('data-theme');
-  return chosen ? chosen === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-};
-
-/** The page's theme, kept current as the choice or the system preference changes. */
-function useDark() {
-  const [isDark, setDark] = useState(() => typeof document !== 'undefined' && dark());
-  useEffect(() => {
-    const update = () => setDark(dark());
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    media.addEventListener('change', update);
-    return () => {
-      observer.disconnect();
-      media.removeEventListener('change', update);
-    };
-  }, []);
-  return isDark;
-}
 
 /**
  * The notice above a diagram that did not render. Mermaid reports a type it
