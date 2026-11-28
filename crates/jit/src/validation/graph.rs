@@ -99,45 +99,24 @@ pub fn issue_credit_namespaces<'a>(
     namespaces
 }
 
-/// Prefix every `config-error` finding message carries, so a [`GraphFinding`]
-/// can be recognized as a config error structurally.
+/// Human-readable marker prepended to unusable-context messages.
 const CONFIG_ERROR_PREFIX: &str = "config error: ";
 
-/// A graph-rule [`Finding`] paired with the issue it pertains to.
-///
-/// Graph rules are inherently cross-issue, so per-issue reporting needs to know
-/// *which* issue each finding concerns. Rather than re-deriving that from the
-/// finding's message text (a lossy substring match), [`evaluate_graph`] returns
-/// this struct so attribution is exact and structural:
-///
-/// - `issue_id` is `Some(full_id)` for a violation attributable to one specific
-///   issue (e.g. the source issue whose criterion is uncovered, or whose
-///   dependency shape is wrong).
-/// - `issue_id` is `None` for a `config-error` finding: unusable runtime context
-///   pertains to the rule itself, not a single issue, and must never be silently
-///   dropped from a per-issue view.
-/// - `subject` is the issue whose rule application fired the finding. It
-///   differs from `issue_id` when `container-from-label` attributes a finding to
-///   the resolved container, and when a config error is raised for one firing
-///   issue; it is `None` for repo-wide findings such as `label-uniqueness`.
+/// Container indirection can attribute a finding to a different issue than the one that fired it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphFinding {
-    /// Full id of the issue this finding concerns, or `None` for a config-error
-    /// (which pertains to the rule, not a single issue).
+    /// Attributed issue, or `None` for config errors and repo-wide findings; a
+    /// per-issue view keeps config errors rather than dropping them.
     pub issue_id: Option<IssueId>,
-    /// Full id of the issue whose rule application fired this finding.
+    /// Issue whose rule application fired this finding; absent for repo-wide findings.
     pub subject: Option<IssueId>,
-    /// The underlying engine finding (rule name, severity, message).
     pub finding: Finding,
-    /// Whether this finding represents unusable runtime context. Set only
-    /// by the module-internal `config_error()` constructor; never set by
-    /// `for_issue()` or `unattributed()`. Guards read this field directly rather
-    /// than scanning `finding.message` for a prefix.
+    /// Typed marker read by guards; its value is never inferred from the message.
     is_config_error: bool,
 }
 
 impl GraphFinding {
-    /// A finding attributed to, and fired by, a specific issue id.
+    /// Set attribution and firing subject to the same issue.
     pub fn for_issue(issue_id: IssueId, finding: Finding) -> Self {
         Self {
             subject: Some(issue_id.clone()),
@@ -147,10 +126,7 @@ impl GraphFinding {
         }
     }
 
-    /// A finding not attributable to a single issue (e.g. a repo-wide
-    /// `label-uniqueness` collision). This is NOT a config-error finding;
-    /// config errors are produced by the module-internal `config_error()`
-    /// constructor, which sets the typed `is_config_error` field.
+    /// Does not mark the finding as a config error.
     pub fn unattributed(finding: Finding) -> Self {
         Self {
             issue_id: None,
@@ -160,44 +136,29 @@ impl GraphFinding {
         }
     }
 
-    /// Whether this finding is a `config-error` (unusable runtime context).
-    ///
-    /// Config errors are produced by the module-internal `config_error()`
-    /// constructor, which sets the typed `is_config_error` field. Guards read
-    /// this field directly; the finding's message is never scanned for a prefix.
-    /// Config errors carry no issue id and must never be silently dropped from
-    /// any per-issue view of the rule that applies.
+    /// Whether unusable runtime context caused this finding.
     pub fn is_config_error(&self) -> bool {
         self.is_config_error
     }
 }
 
-/// Evaluate all graph rules over the given issue set, returning one [`Finding`]
-/// per violation (and a `config-error` finding for unusable runtime context).
+/// Build findings for graph rules over a supplied repository issue snapshot.
 ///
 /// Only rules whose [`Rule::scope`] is [`RuleScope::Graph`] are evaluated; any
 /// non-graph rule passed in is ignored (so callers may hand the full rule set).
 /// Rules whose severity is [`Severity::Off`] are skipped entirely. This function
 /// is pure: it reads nothing but the supplied slices.
 ///
-/// The issue set is normally `store.list_issues()`, read by the caller at the
-/// validate / gate-checker boundary.
-///
 /// The repo's [`HierarchyConfig`] is injected here (not stored in the parsed
 /// rule) and passed to any `type-hierarchy` rule during evaluation.
 ///
 /// `repo_default_format` is the repo-level default content format used to parse
 /// a source issue's criteria section (a `label-coverage` rule) when the issue
-/// carries no per-issue `content_format`. The same
-/// [`content_parser_for`] selector the write
-/// path uses is applied here, so HTML/XML sources are parsed consistently. A
-/// selected format whose parser feature is not compiled surfaces as a
-/// config-error finding on the source issue (no silent Markdown fallback).
+/// carries no per-issue `content_format`. The same [`content_parser_for`]
+/// selector used by the write path parses HTML/XML sources consistently.
 ///
-/// `now` is the injected clock instant against which `gate-recency` rules compute
-/// each gate result's age. The engine stays pure and deterministic because the
-/// clock is supplied by the caller. Callers pass `Utc::now()` at the
-/// boundary; tests pass a fixed instant.
+/// `now` is the injected clock instant used by `gate-recency` rules. Callers pass
+/// `Utc::now()` at the boundary; tests pass a fixed instant.
 pub fn evaluate_graph(
     rules: &[&Rule],
     issues: &[Issue],
@@ -228,7 +189,7 @@ pub fn evaluate_graph_with_context(
         .collect()
 }
 
-/// Explain why a selected rule cannot be applied to one issue.
+/// Return a selection error if the rule is disabled, non-graph, or does not match.
 ///
 /// This pure selection boundary is shared by the live CLI and captured gate
 /// checker. Callers turn the returned message into an error-severity finding;
@@ -250,11 +211,10 @@ pub fn graph_rule_selection_error(rule_name: &str, rule: &Rule, issue: &Issue) -
     }
 }
 
-/// Select one configured graph rule for a selected issue.
+/// Return the named enabled graph rule only when it matches the issue.
 ///
-/// This keeps rule lookup and the non-vacuous selection contract identical for
-/// live and captured validation. The caller owns how the returned error becomes
-/// a command- or gate-level finding.
+/// Live and captured validation share this non-vacuous selection contract; the
+/// caller owns how errors become command- or gate-level findings.
 pub fn select_graph_rule<'a>(
     rules: &'a [Rule],
     rule_name: &str,
@@ -271,7 +231,7 @@ pub fn select_graph_rule<'a>(
     }
 }
 
-/// Repository context supplied to pure graph evaluation.
+/// Shared repository inputs for evaluations of selected firing issues.
 #[derive(Clone, Copy)]
 pub struct GraphEvaluationContext<'a> {
     /// Issues available to relationship and declaration-aware assertions,
@@ -285,7 +245,6 @@ pub struct GraphEvaluationContext<'a> {
     pub now: DateTime<Utc>,
 }
 
-/// Evaluate a single graph rule, dispatching on its assertion kind.
 fn evaluate_one(
     rule: &Rule,
     firing_issues: &[Issue],
@@ -343,38 +302,14 @@ fn evaluate_one(
         Assertion::LabelUniqueness { namespace } => {
             evaluate_label_uniqueness(rule, namespace, firing_issues)
         }
-        // Non-graph kinds are never dispatched here (filtered by scope), but be
-        // exhaustive and total rather than panic.
+        // Preserve total dispatch if a non-graph assertion is passed here.
         _ => Vec::new(),
     }
 }
 
-/// Evaluate a `label-uniqueness` rule.
-///
-/// Every value in the configured namespace must appear on at most one matching
-/// issue. If two or more matching issues carry `namespace:<value>`, one finding
-/// is produced per colliding value, naming the value and the short-ids of all
-/// colliding issues.
-///
-/// The evaluation is a single pass: one `HashMap<value, Vec<issue id>>` is
-/// built over the matching issue slice, and groups with length >= 2 are
-/// reported. This is O(n * k) in issues and labels per issue — no N² scan.
-///
-/// # Rule-wide semantics
-///
-/// This kind is always `scope = "all"` (validated at load). It is therefore
-/// repo-wide and must NOT run at transition time (only in `jit validate`).
-/// `Assertion::is_repo_wide_at_transition` returns `true` for this variant so
-/// the transition enforcer skips it automatically.
-///
-/// # Finding format
-///
-/// `"label 'req:REQ-01' is declared by multiple issues: abc1 def2"` — names
-/// the value and the short-ids of all declaring issues (space-separated, in
-/// the order they appear in the issue slice). One finding per colliding value.
+/// Evaluate [`Assertion::LabelUniqueness`]. Grouping is one pass over matching
+/// issues; collisions are sorted for deterministic findings.
 fn evaluate_label_uniqueness(rule: &Rule, namespace: &str, issues: &[Issue]) -> Vec<GraphFinding> {
-    // Single pass: collect the ids of every matching issue that carries each
-    // value in the namespace.
     let mut value_to_ids: HashMap<&str, Vec<&IssueId>> = HashMap::new();
 
     for issue in issues {
@@ -386,8 +321,7 @@ fn evaluate_label_uniqueness(rule: &Rule, namespace: &str, issues: &[Issue]) -> 
         }
     }
 
-    // Report one finding per value owned by 2 or more issues. Sort by value
-    // for deterministic output regardless of HashMap iteration order.
+    // Avoid HashMap iteration order in the finding order.
     let mut collisions: Vec<(&str, Vec<&IssueId>)> = value_to_ids
         .into_iter()
         .filter(|(_, ids)| ids.len() >= 2)
@@ -411,7 +345,6 @@ fn evaluate_label_uniqueness(rule: &Rule, namespace: &str, issues: &[Issue]) -> 
         .collect()
 }
 
-/// Build a [`Finding`] carrying this rule's name and severity.
 fn finding(rule: &Rule, message: String) -> Finding {
     Finding {
         rule: rule.name.clone(),
@@ -420,17 +353,11 @@ fn finding(rule: &Rule, message: String) -> Finding {
     }
 }
 
-/// Build a [`GraphFinding`] attributed to `issue_id` for this rule.
 fn issue_finding(rule: &Rule, issue_id: &IssueId, message: String) -> GraphFinding {
     GraphFinding::for_issue(issue_id.clone(), finding(rule, message))
 }
 
-/// Attribute unusable runtime context, raised while applying the rule to
-/// `subject`, to the rule rather than a single issue.
-///
-/// This is the only constructor that sets `is_config_error: true` on the result;
-/// guards read that typed field rather than scanning `finding.message` for a
-/// prefix.
+/// Attribute unusable runtime context to the rule while retaining its firing issue as `subject`.
 fn config_error(rule: &Rule, subject: &IssueId, message: impl Into<String>) -> GraphFinding {
     GraphFinding {
         issue_id: None,
@@ -440,53 +367,8 @@ fn config_error(rule: &Rule, subject: &IssueId, message: impl Into<String>) -> G
     }
 }
 
-// ---------------------------------------------------------------------------
-// label-coverage
-// ---------------------------------------------------------------------------
-
-/// Evaluate a `label-coverage` rule.
-///
-/// Every canonical criterion id declared in the **container** issue's
-/// success-criteria section must be satisfied by at least one related child
-/// carrying `satisfies:<container-short-id>/<id>` (or the equivalent
-/// `@/issue/…` address), optionally in a required state.
-/// The issues whose criteria are checked are those matching the rule's
-/// [`Rule::when`] selector (the *firing* issues); by default the firing issue is
-/// its own container, but `container-from-label` can redirect the criteria source
-/// to another issue.
-///
-/// Unlike the per-issue `criteria-to-check` / `criteria-label-match` rules, this
-/// rule's child search is **transitive**: it walks the dependency subtree (via
-/// [`children_of`]) so a criterion satisfied by a non-sink issue deep in a
-/// transitively-reduced DAG is still credited.
-///
-/// # Config keys
-///
-/// - `criteria-section` (string, optional, default `"success_criteria"`):
-///   projection slug of the section whose list items hold the criteria.
-/// - `marker` (string, optional): when set, only items whose text begins with
-///   this marker (e.g. `"[hard]"`) are required; others are ignored.
-/// - `id-pattern` (string, optional, default [`crate::declarations::rules::DEFAULT_CRITERION_ID_PATTERN`]):
-///   regex that extracts the criterion id from an item's text.
-/// - `satisfies-namespace` (string, optional, default `"satisfies"`): label
-///   namespace on children whose value names the satisfied criterion (see
-///   [`label_credits_id`]).
-/// - `child-state` (string, optional): when set, a satisfying child must be in
-///   this lifecycle state (a [`State`](crate::domain::State) token).
-///   **Absent means any state**; there is no wildcard token.
-/// - `child-link` (string, optional, default [`ChildLink::Dependents`]): how a
-///   child relates to the container, as a [`ChildLink`] token. For a
-///   directional link the walk is a transitive closure in that direction.
-/// - `child-type-exclude` (array of strings, optional): bare `type:` names that
-///   are dropped from coverage candidates AND act as a traversal boundary (the
-///   walk does not descend through them).
-/// - `container-from-label` (string, optional): label namespace whose value on a
-///   firing issue names the criteria-bearing container, so a rule keyed on one
-///   issue type can evaluate another issue's criteria (container indirection).
-///
-/// One finding is produced per uncovered criterion id per container. An unresolved
-/// `container-from-label` pointer yields a single `config-error` finding.
-/// Malformed assertion configuration is rejected at rule load.
+/// Evaluate [`Assertion::LabelCoverage`]. See [`criterion_ids`] for parsing;
+/// unresolved container pointers produce config-error findings.
 fn evaluate_label_coverage(
     rule: &Rule,
     config: &LabelCoverageConfig,
@@ -521,10 +403,7 @@ fn evaluate_label_coverage(
         .iter()
         .filter(|source| rule.when.matches(source))
         .flat_map(|source| {
-            // The criteria-bearing container is the firing issue itself, unless
-            // container indirection redirects to the issue named by the firing
-            // issue's `<container_ns>:<id>` label. An unresolvable or
-            // ambiguous pointer is a config error (never a silent pass).
+            // An unresolvable or ambiguous container pointer is a config error.
             let container: &Issue = match container_ns {
                 None => source,
                 Some(ns) => match values_in_namespace(source, ns).next() {
@@ -567,9 +446,6 @@ fn evaluate_label_coverage(
                 },
             };
 
-            // Select the parser per container issue (content_format -> repo
-            // default -> ContentFormat::DEFAULT). A feature-not-compiled selection surfaces as a
-            // single config-error finding rather than parsing wrongly.
             let criteria = match criterion_ids(
                 container,
                 section_slug,
@@ -614,7 +490,6 @@ fn evaluate_label_coverage(
         .collect()
 }
 
-/// Human-readable description of a child link for a finding message.
 fn describe_link(link: ChildLink) -> &'static str {
     match link {
         ChildLink::Dependents => "dependent",
@@ -635,8 +510,8 @@ fn describe_link(link: ChildLink) -> &'static str {
 /// [`ContentParser`](crate::document::ContentParser) selected by [`content_parser_for`]: the source's own `content_format` → else
 /// `repo_default_format` → else [`ContentFormat::DEFAULT`]. A selected format
 /// whose parser feature is not compiled returns
-/// [`ContentParserError`](crate::document::ContentParserError) rather than a
-/// silent Markdown fallback, so the caller can surface it as a finding.
+/// [`ContentParserError`](crate::document::ContentParserError); graph evaluators
+/// surface it as a config-error finding without falling back to Markdown.
 fn criterion_ids(
     source: &Issue,
     section_slug: &str,
@@ -663,35 +538,19 @@ fn criterion_ids(
         .collect())
 }
 
-/// Whether `issue`'s `type:` label is one of the excluded type names.
-///
-/// `excluded` holds bare type names (e.g. `"breakdown"`); an issue is excluded
-/// when it carries `type:<name>` for any of them.
+/// Whether `issue` carries an excluded bare type name as `type:<name>`.
 fn type_is_excluded(issue: &Issue, excluded: &BTreeSet<String>) -> bool {
     !excluded.is_empty()
         && crate::labels::type_label_values(&issue.labels).any(|t| excluded.contains(t))
 }
 
-/// The candidate child issues for a source under the given link semantics,
-/// walked **transitively** through the dependency DAG.
+/// Build coverage candidates for [`Assertion::LabelCoverage`].
 ///
-/// For the directional links the walk is a transitive closure: from `source`
-/// it follows dependency edges in the link's direction (`Dependents` = issues
-/// that depend on the frontier; `Dependencies` = issues the frontier depends on)
-/// and keeps descending. This lets a `label-coverage` rule credit a satisfying
-/// issue anywhere in the transitive subtree — necessary because the DAG is kept
-/// transitively reduced, so a container links only to its immediate (sink)
-/// children and a criterion satisfied deeper would otherwise read as uncovered.
+/// Directional links traverse transitively because the DAG is transitively
+/// reduced.
 ///
-/// `exclude_types` bounds the walk: a reached issue whose `type:` label is in the
-/// set is **dropped from the candidates** *and* the walk **does not descend
-/// through it** (it is a traversal boundary). In a bracket the boundary is the
-/// `type:breakdown` node, so coverage collects exactly the impl interior between
-/// the container and the breakdown node.
-///
-/// `ChildLink::Any` has no traversal notion: it returns every other issue
-/// carrying a label in `credit_namespace`, the only issues that can credit a
-/// criterion, and still drops excluded types.
+/// `ChildLink::Any` considers other issues carrying `credit_namespace` without
+/// traversing the graph.
 fn children_of<'a>(
     source: &Issue,
     issues: IssueView<'a>,
@@ -711,16 +570,7 @@ fn children_of<'a>(
     }
 }
 
-// ---------------------------------------------------------------------------
-// label-reference
-// ---------------------------------------------------------------------------
-
-/// Evaluate a `label-reference` rule.
-///
-/// Every issue matching the rule's selector and carrying a `from`-namespace
-/// reference label must have each referenced value declared as a `to`-namespace
-/// source within the configured scope. One finding is produced per dangling
-/// reference.
+/// Evaluate [`Assertion::LabelReference`], producing one finding per dangling reference.
 fn evaluate_label_reference(
     rule: &Rule,
     config: &LabelReferenceConfig,
@@ -764,13 +614,9 @@ fn evaluate_label_reference(
         .collect()
 }
 
-/// Outcome of resolving a `container-from-label` value to a container issue.
 enum ContainerMatch<'a> {
-    /// Exactly one issue resolved.
     Unique(&'a Issue),
-    /// More than one issue has the pointer as its short id.
     Ambiguous,
-    /// No issue in the slice matched the pointer.
     None,
 }
 
@@ -786,7 +632,6 @@ fn resolve_container<'a>(value: &str, issues: IssueView<'a>) -> ContainerMatch<'
     }
 }
 
-/// Values of an issue's labels in the given namespace.
 fn values_in_namespace<'a>(issue: &'a Issue, namespace: &'a str) -> impl Iterator<Item = &'a str> {
     let prefix = format!("{namespace}:");
     issue
@@ -808,19 +653,8 @@ fn linked_issues<'a>(issue: &Issue, issues: IssueView<'a>) -> Vec<&'a Issue> {
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// dependency-shape
-// ---------------------------------------------------------------------------
-
-/// Evaluate a `dependency-shape` rule.
-///
-/// Every issue matching the rule's selector must (or, for `mode = "should"`,
-/// ought to) depend — directly or transitively, over the dependency DAG — on at
-/// least one issue matching the `target` selector.
-///
-/// `mode` only shapes the finding message; the finding's blocking weight comes
-/// from the rule's own [`Severity`]. One finding is produced per source issue
-/// lacking a qualifying dependency.
+/// Evaluate [`Assertion::DependencyShape`], emitting one finding per source
+/// without a matching dependency.
 fn evaluate_dependency_shape(
     rule: &Rule,
     config: &DependencyShapeConfig,
@@ -848,8 +682,6 @@ fn evaluate_dependency_shape(
         .collect()
 }
 
-/// Whether `source` depends on an issue `target` matches, directly or (when
-/// `transitive`) through the dependency DAG.
 fn depends_on_target(
     source: &Issue,
     target: &crate::declarations::rules::Selector,
@@ -869,28 +701,8 @@ fn depends_on_target(
     }
 }
 
-// ---------------------------------------------------------------------------
-// gate-recency
-// ---------------------------------------------------------------------------
-
-/// Evaluate a `gate-recency` rule.
-///
-/// Every issue matching the rule's selector must have a recorded result for each
-/// checked gate, no older than `max_age_hours`. Age is `now - GateState.updated_at`
-/// (the injected clock; never wall-clock). When `gates` is empty, the issue's own
-/// `gates_required` set is checked; otherwise only the named gates are.
-///
-/// One finding is produced per stale or missing gate result, attributed to the
-/// issue:
-///
-/// - missing: `gate '<key>' has no recorded result`
-/// - stale: `gate '<key>' result is <N> days old (max <M>)` (rendered in days
-///   when the configured max is a whole number of days, else in hours; the day
-///   age is rounded UP so a stale finding's displayed age always exceeds the
-///   displayed max)
-///
-/// This kind takes no raw config table (its payload is parsed and validated at
-/// load), so it never produces a `config-error` finding.
+/// Evaluate [`Assertion::GateRecency`]. Issue-attributed findings report missing
+/// and stale results; whole-day limits render ages in days, rounded up.
 fn evaluate_gate_recency(
     rule: &Rule,
     max_age_hours: u64,
@@ -898,8 +710,7 @@ fn evaluate_gate_recency(
     issues: &[Issue],
     now: DateTime<Utc>,
 ) -> Vec<GraphFinding> {
-    // Render ages/limits in days when the configured max is a whole number of
-    // days, matching the natural `max-age-days` authoring; otherwise in hours.
+    // Match `max-age-days` authoring when the limit is a whole number of days.
     let in_days = max_age_hours.is_multiple_of(24);
     let unit = if in_days { "days" } else { "hours" };
     let limit = if in_days {
@@ -907,16 +718,10 @@ fn evaluate_gate_recency(
     } else {
         max_age_hours
     };
-    // Render the displayed age in the chosen unit. For days, round UP (ceiling):
-    // a finding is only produced when `age_hours > max_age_hours`, and truncating
-    // (`hours / 24`) could render an age EQUAL to the displayed max (e.g. 180h
-    // vs a 7-day/168h max both show "7 days"), making a BLOCKING finding read as
-    // if it were within limit. Ceiling keeps the displayed age strictly above the
-    // displayed max on every stale finding.
+    // A stale finding must display an age above the displayed max.
     let age_in_unit = |hours: i64| -> i64 {
         if in_days {
-            // Ceiling division. Only called on the stale branch, where
-            // `hours > max_age_hours >= 0`, so `hours` is non-negative.
+            // Called only for stale, non-negative ages.
             (hours + 23) / 24
         } else {
             hours
@@ -927,7 +732,6 @@ fn evaluate_gate_recency(
         .iter()
         .filter(|issue| rule.when.matches(issue))
         .flat_map(|issue| {
-            // Empty `gates` means "all of the issue's gates_required".
             let checked: Vec<&GateKey> = if gates.is_empty() {
                 issue.gates_required.iter().collect()
             } else {
@@ -935,28 +739,25 @@ fn evaluate_gate_recency(
             };
             checked
                 .into_iter()
-                .filter_map(|gate_key| {
-                    match issue.gates_status.get(gate_key) {
-                        None => Some(issue_finding(
-                            rule,
-                            &issue.id,
-                            format!("gate '{gate_key}' has no recorded result"),
-                        )),
-                        Some(state) => {
-                            // Whole hours elapsed since the gate was recorded.
-                            let age_hours = (now - state.updated_at).num_hours();
-                            if age_hours > max_age_hours as i64 {
-                                Some(issue_finding(
-                                    rule,
-                                    &issue.id,
-                                    format!(
-                                        "gate '{gate_key}' result is {} {unit} old (max {limit})",
-                                        age_in_unit(age_hours)
-                                    ),
-                                ))
-                            } else {
-                                None
-                            }
+                .filter_map(|gate_key| match issue.gates_status.get(gate_key) {
+                    None => Some(issue_finding(
+                        rule,
+                        &issue.id,
+                        format!("gate '{gate_key}' has no recorded result"),
+                    )),
+                    Some(state) => {
+                        let age_hours = (now - state.updated_at).num_hours();
+                        if age_hours > max_age_hours as i64 {
+                            Some(issue_finding(
+                                rule,
+                                &issue.id,
+                                format!(
+                                    "gate '{gate_key}' result is {} {unit} old (max {limit})",
+                                    age_in_unit(age_hours)
+                                ),
+                            ))
+                        } else {
+                            None
                         }
                     }
                 })
@@ -965,28 +766,7 @@ fn evaluate_gate_recency(
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// criteria-to-check
-// ---------------------------------------------------------------------------
-
-/// Evaluate a `criteria-to-check` rule.
-///
-/// Every criterion id extracted from the configured section of a matching issue
-/// must map to a check label naming that issue and criterion.
-///
-/// # Config
-///
-/// - `criteria_section` (default `"success_criteria"`): projection slug of the
-///   section whose list items hold the criteria.
-/// - `marker` (optional): when set, only items starting with this marker
-///   contribute criterion ids.
-/// - `id_pattern` (default [`crate::declarations::rules::DEFAULT_CRITERION_ID_PATTERN`]): extracts the
-///   criterion id from an item's text.
-/// - `check_namespace`: required label namespace. A criterion `id` is checked
-///   when the issue carries `"<check_namespace>:<own-short-id>/<id>"`.
-///
-/// One finding per unmapped criterion per matching issue. A malformed config
-/// yields a single `config-error` finding.
+/// Evaluate [`Assertion::CriteriaToCheck`]; see [`criterion_ids`] for parsing.
 #[allow(clippy::too_many_arguments)]
 fn evaluate_criteria_to_check(
     rule: &Rule,
@@ -1027,7 +807,6 @@ fn evaluate_criteria_to_check(
         .collect()
 }
 
-/// Whether criterion `id` has a check label naming its owning issue.
 fn criterion_is_checked(issue: &Issue, id: &str, check_namespace: &str) -> bool {
     issue
         .labels
@@ -1035,19 +814,8 @@ fn criterion_is_checked(issue: &Issue, id: &str, check_namespace: &str) -> bool 
         .any(|label| label_credits_id(label, check_namespace, id, &issue.id))
 }
 
-// ---------------------------------------------------------------------------
-// type-hierarchy (`TypeHierarchyKind` checks)
-// ---------------------------------------------------------------------------
-
-/// Evaluate a declarative `type-hierarchy` rule (a [`TypeHierarchyKind`]
-/// check) by REUSING the existing
-/// [`crate::domain::type_taxonomy`] domain functions over each issue, converting their
-/// [`ValidationWarning`]s into [`GraphFinding`]s attributed to the issue.
-///
-/// This carries no hierarchy logic of its own: `OrphanLeaf` delegates to
-/// [`validate_orphans`] and `StrategicConsistency` to [`validate_strategic_labels`],
-/// preserving the exact warnings (which are warn-only in the workflow profile).
-/// Each warning maps to one finding with the rule's severity.
+/// Evaluate [`Assertion::TypeHierarchy`], converting domain warnings to
+/// issue-attributed findings with the rule's severity.
 fn evaluate_type_hierarchy(
     rule: &Rule,
     kind: TypeHierarchyKind,
@@ -1072,34 +840,7 @@ fn evaluate_type_hierarchy(
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// criteria-label-match
-// ---------------------------------------------------------------------------
-
-/// Evaluate a `criteria-label-match` rule (CC-3).
-///
-/// For each issue matching the rule's selector, extract criterion ids from its
-/// configured section (reusing [`criterion_ids`], the same extractor as
-/// `label-coverage`) and compare the issue's `namespace:<value>` labels against
-/// that set. A `<value>` absent from the extracted id set is a stray or invented
-/// label — one that was not derived from the canonical criteria — and yields one
-/// finding per unmatched value.
-///
-/// This is distinct from the declared-but-unsatisfied finding that
-/// `label-coverage` emits: coverage asks "is criterion X covered by a child?";
-/// this rule asks "does label `req:X` name a real criterion at all?". The two
-/// findings use clearly different wording so an agent can tell them apart.
-///
-/// # Config
-///
-/// Parsed and validated at load into [`Assertion::CriteriaLabelMatch`] fields,
-/// with `id-pattern` compiled; this evaluator receives the resolved values, so
-/// its only `config-error` finding is an unparsable criteria source.
-///
-/// # Finding text
-///
-/// For a stray label `req:REQ-77` on issue `abc123` with section `Success Criteria`:
-/// `"label 'req:REQ-77' on issue abc123 names no criterion in section 'Success Criteria' (stray or invented)"`
+/// Evaluate [`Assertion::CriteriaLabelMatch`]; see [`criterion_ids`] for parsing.
 #[allow(clippy::too_many_arguments)]
 fn evaluate_criteria_label_match(
     rule: &Rule,
@@ -1110,13 +851,6 @@ fn evaluate_criteria_label_match(
     issues: &[Issue],
     repo_default_format: ContentFormat,
 ) -> Vec<GraphFinding> {
-    // The section heading displayed in the finding is the human-readable form of
-    // the slug: convert underscores back to spaces and title-case each word so
-    // `success_criteria` renders as `Success Criteria` in the message. This is
-    // an APPROXIMATION (a custom-cased heading like `QA Sign-Off` renders as
-    // `Qa Sign Off`): unlike the schema engine, graph rules have no
-    // x-jit-section-heading annotation to consult, and the text is cosmetic —
-    // the slug uniquely identifies the section either way.
     let section_heading = slug_to_heading(criteria_section);
 
     issues
@@ -1152,9 +886,7 @@ fn evaluate_criteria_label_match(
         .collect()
 }
 
-/// Convert a section slug back to a human-readable heading for use in finding
-/// messages. Replaces underscores with spaces and title-cases each word.
-/// `success_criteria` -> `Success Criteria`.
+/// Approximate a display heading from a section slug; original capitalization is unavailable.
 fn slug_to_heading(slug: &str) -> String {
     slug.split('_')
         .map(|word| {
@@ -1232,9 +964,6 @@ mod tests {
         Utc.with_ymd_and_hms(2026, 6, 10, 12, 0, 0).unwrap()
     }
 
-    // --- label_credits_id (shared crediting matcher) ------------------------
-
-    /// Test helper: the qualified label crediting `owner`'s criterion `id`.
     fn satisfies(owner: &Issue, id: &str) -> String {
         format!("satisfies:{}/{id}", owner.short_id())
     }
@@ -1247,7 +976,6 @@ mod tests {
             "REQ-01",
             &crate::test_utils::issue_id(0xabc12345)
         ));
-        // Scope mismatch, self-id mismatch, wrong namespace, no namespace.
         for label in [
             "satisfies:deadbeef/REQ-01",
             "satisfies:abc12345/REQ-02",
@@ -1267,8 +995,6 @@ mod tests {
     }
 
     proptest::proptest! {
-        /// An unqualified label names no owner, so it credits no criterion of
-        /// any scope — including the id it spells.
         #[test]
         fn test_label_credits_id_unqualified_label_credits_nothing(
             id in "[A-Z][A-Z0-9]{0,3}-[0-9]{1,3}",
@@ -1281,12 +1007,6 @@ mod tests {
 
     #[test]
     fn test_label_credits_id_at_form_routes_through_parser() {
-        // An `@`-prefixed value uses the parsed (scope, self-id) components for
-        // credit; the kind segment does not affect the decision.
-
-        // Canonical issue form with a MATCHING short-id credits. Two different
-        // kind segments (`requirement`, `rule`) credit the SAME id, proving the
-        // kind is ignored.
         assert!(label_credits_id(
             "satisfies:@/issue/abc12345/requirement/REQ-01",
             "satisfies",
@@ -1300,7 +1020,6 @@ mod tests {
             &crate::test_utils::issue_id(0xabc12345)
         ));
 
-        // A non-matching short-id in the issue form does not credit.
         assert!(!label_credits_id(
             "satisfies:@/issue/deadbeef/requirement/REQ-01",
             "satisfies",
@@ -1308,8 +1027,6 @@ mod tests {
             &crate::test_utils::issue_id(0xabc12345)
         ));
 
-        // The project form `@/<kind>/<self-id>` addresses a project-scoped item,
-        // never an issue criterion, so it never credits.
         assert!(!label_credits_id(
             "satisfies:@/requirement/REQ-01",
             "satisfies",
@@ -1317,7 +1034,6 @@ mod tests {
             &crate::test_utils::issue_id(0xabc12345)
         ));
 
-        // The named-project form `@<name>/<kind>/<self-id>` likewise never credits.
         assert!(!label_credits_id(
             "satisfies:@acme/requirement/REQ-01",
             "satisfies",
@@ -1325,7 +1041,7 @@ mod tests {
             &crate::test_utils::issue_id(0xabc12345)
         ));
 
-        // A malformed `@`-address never credits (and, importantly, never panics).
+        // Malformed parser input must not panic.
         assert!(!label_credits_id(
             "satisfies:@/issue/abc12345/requirement",
             "satisfies",
@@ -1380,8 +1096,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert_eq!(namespaces, expected);
     }
 
-    // --- label-coverage ----------------------------------------------------
-
     fn coverage_rule(extra: &str) -> Rule {
         rule_from(&format!(
             "[[rules]]\nname = \"coverage\"\nwhen = {{ type = \"{}\" }}\n\
@@ -1416,15 +1130,9 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_cross_scope_same_self_id_credits_container_label() {
-        // A container `<C>/REQ-01` and an action-scope `<T>/REQ-01` share the
-        // self-id REQ-01 but resolve to DISTINCT qualified ids (different scope
-        // prefixes); the bracket coverage gate credits the container's criterion
-        // from `satisfies:<C>/REQ-01`, so the same-named action-scope id neither
-        // shadows it nor alters coverage.
+        // Different issue scopes give the shared self-id distinct qualified ids.
         let rule = coverage_rule("child-link = \"dependencies\"");
         let mut container = initiative_with_criteria(&["REQ-01"]);
-        // The impl action ALSO has a REQ-01 in its OWN description (action scope) and
-        // credits the container's criterion.
         let mut impl_node = crate::test_utils::fixture_issue(
             "impl".to_string(),
             "## Success Criteria\n\n- [hard] REQ-01: the action's own criterion\n".to_string(),
@@ -1435,8 +1143,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         ];
         container.dependencies = vec![impl_node.id.clone()];
 
-        // The two qualified ids are distinct by scope even though the self-id is
-        // shared, so neither shadows the other in any index.
         let parser = crate::document::MarkdownContentParser;
         let kinds = vec![crate::domain::item::ItemKind::from_config(
             "requirement",
@@ -1488,9 +1194,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_nested_containers_sharing_id_credit_only_own_scope() {
-        // An epic depends on a nested story; both declare REQ-01 and a task under
-        // the story carries the only satisfies label. The walk from the epic
-        // reaches the task, but the label credits only the container it names.
         let rule_at = |level: u8| {
             rule_from(&format!(
                 "[[rules]]\nname = \"coverage-{level}\"\nwhen = {{ type = \"{}\" }}\n\
@@ -1567,7 +1270,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         let initiative = initiative_with_criteria(&["REQ-01"]);
         let mut child = issue("child", &[&satisfies(&initiative, "REQ-01")]);
         child.dependencies = vec![initiative.id.clone()];
-        child.state = State::InProgress; // not done
+        child.state = State::InProgress;
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -1611,8 +1314,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             - [x] [hard] REQ-02: checked, uncovered\n";
         let mut initiative = typed_issue(&test_type(2), 2, &[]);
         initiative.description = body.to_string();
-        // The initiative has no satisfying children.
-
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -1638,7 +1339,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_label_coverage_any_link_ignores_dependency_edges() {
         let rule = coverage_rule("child-link = \"any\"");
         let initiative = initiative_with_criteria(&["REQ-01"]);
-        // Child has NO dependency edge to the initiative, but child-link=any.
         let child = issue("child", &[&satisfies(&initiative, "REQ-01")]);
 
         let rules = vec![&rule];
@@ -1652,8 +1352,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert!(findings.is_empty(), "any link covers regardless of edges");
     }
 
-    // --- label-coverage: transitive closure (T3) ---------------------------
-
     /// Build a strategic-container issue with `[hard]` criteria but no other labels, so
     /// callers can chain a `dependencies` spine of arbitrary depth beneath it.
     fn initiative_chain_head(ids: &[&str]) -> Issue {
@@ -1662,15 +1360,10 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_credits_non_sink_via_transitive_walk() {
-        // Spine: initiative ──dep→ sink ──dep→ deep. Under transitive reduction the
-        // initiative links only to `sink`; the criterion is satisfied by `deep` (a
-        // non-sink, deeper in the subtree). Direct-adjacency coverage would miss
-        // it; the transitive walk must credit it.
         let rule = coverage_rule("child-link = \"dependencies\"");
         let mut initiative = initiative_chain_head(&["REQ-01"]);
         let mut sink = typed_issue("sink", 4, &[]);
         let deep = typed_issue("deep", 4, &[&satisfies(&initiative, "REQ-01")]);
-        // initiative depends on sink; sink depends on deep.
         initiative.dependencies = vec![sink.id.clone()];
         sink.dependencies = vec![deep.id.clone()];
 
@@ -1693,7 +1386,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         let rule = coverage_rule("child-link = \"dependencies\"");
         let mut initiative = initiative_chain_head(&["REQ-01"]);
         let mut sink = typed_issue("sink", 4, &[]);
-        let deep = typed_issue("deep", 4, &[]); // no satisfies label
+        let deep = typed_issue("deep", 4, &[]);
         initiative.dependencies = vec![sink.id.clone()];
         sink.dependencies = vec![deep.id.clone()];
 
@@ -1715,13 +1408,12 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_coverage_dependents_walk_is_transitive() {
-        // The default dependents link follows both reverse edges.
-        let rule = coverage_rule(""); // default child-link = dependents
+        let rule = coverage_rule(""); // default: dependents
         let initiative = initiative_chain_head(&["REQ-01"]);
         let mut a = typed_issue("a", 4, &[]);
         let mut b = typed_issue("b", 4, &[&satisfies(&initiative, "REQ-01")]);
-        a.dependencies = vec![initiative.id.clone()]; // a depends on initiative
-        b.dependencies = vec![a.id.clone()]; // b depends on a (so transitively on initiative)
+        a.dependencies = vec![initiative.id.clone()];
+        b.dependencies = vec![a.id.clone()];
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -1737,13 +1429,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    // --- label-coverage: child-type-exclude (T3) ---------------------------
-
     #[test]
     fn test_child_type_exclude_drops_candidate_and_halts_walk() {
-        // Bracket spine: initiative ──dep→ impl ──dep→ B(type:breakdown) ──dep→ P.
-        // P (beyond the boundary) satisfies REQ-01, but B is excluded, so the
-        // walk must halt at B and never reach P -> uncovered.
         let rule =
             coverage_rule("child-link = \"dependencies\", child-type-exclude = [\"breakdown\"]");
         let mut initiative = initiative_chain_head(&["REQ-01"]);
@@ -1772,8 +1459,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_child_type_exclude_credits_interior_before_boundary() {
-        // Same spine, but the impl interior node (before B) satisfies REQ-01.
-        // Excluding `breakdown` must NOT drop the impl node -> covered.
         let rule =
             coverage_rule("child-link = \"dependencies\", child-type-exclude = [\"breakdown\"]");
         let mut initiative = initiative_chain_head(&["REQ-01"]);
@@ -1796,13 +1481,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    // --- label-coverage: container indirection via brackets ----------------
-
     #[test]
     fn test_container_indirection_evaluates_container_criteria() {
-        // Preview instance: rule keyed on type:breakdown resolves its container
-        // from `brackets:<C-short-id>` and evaluates C's criteria coverage. C carries
-        // the criteria; B carries no criteria of its own.
         let rule = rule_from(
             "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
              severity = \"error\"\nassert = { label-coverage = { \
@@ -1811,12 +1491,10 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         let mut container = initiative_with_criteria(&["REQ-01"]);
         let mut impl_node = typed_issue("impl", 4, &[&satisfies(&container, "REQ-01")]);
         let mut breakdown = issue("B", &["type:breakdown"]);
-        // Container depends on impl (its subtree); B brackets the container.
         container.dependencies = vec![impl_node.id.clone()];
         breakdown
             .labels
             .push(format!("brackets:{}", container.short_id()));
-        // B sits on the spine after impl, but the walk runs from the container.
         impl_node.dependencies = vec![breakdown.id.clone()];
 
         let rules = vec![&rule];
@@ -1841,7 +1519,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
              child-link = \"dependencies\", container-from-label = \"brackets\" } }\n",
         );
         let mut container = initiative_with_criteria(&["REQ-01"]);
-        let impl_node = typed_issue("impl", 4, &[]); // does NOT satisfy
+        let impl_node = typed_issue("impl", 4, &[]);
         let mut breakdown = issue("B", &["type:breakdown"]);
         container.dependencies = vec![impl_node.id.clone()];
         breakdown
@@ -1876,7 +1554,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
         let mut container = initiative_with_criteria(&["REQ-01"]);
         let mut impl_node = typed_issue("impl", 4, &[&satisfies(&container, "REQ-01")]);
-        impl_node.state = State::Backlog; // drafted, not done
+        impl_node.state = State::Backlog;
         let mut breakdown = issue("B", &["type:breakdown"]);
         container.dependencies = vec![impl_node.id.clone()];
         breakdown
@@ -2030,8 +1708,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    // --- label-reference ---------------------------------------------------
-
     fn reference_rule(extra: &str) -> Rule {
         rule_from(&format!(
             "[[rules]]\nname = \"reference\"\nseverity = \"warn\"\n\
@@ -2059,7 +1735,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_label_reference_dangles() {
         let rule = reference_rule("from = \"implements\", to = \"req\"");
         let source = typed_issue(&test_type(2), 2, &["req:REQ-01"]);
-        let child = issue("child", &["implements:REQ-99"]); // no req:REQ-99 anywhere
+        let child = issue("child", &["implements:REQ-99"]);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2076,9 +1752,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     #[test]
     fn test_label_reference_linked_scope_requires_edge() {
         let rule = reference_rule("from = \"implements\", to = \"req\", scope = \"linked\"");
-        // Declaring issue exists globally but is NOT linked to the child.
         let declarer = typed_issue(&test_type(2), 2, &["req:REQ-01"]);
-        let child = issue("child", &["implements:REQ-01"]); // no dependency edge
+        let child = issue("child", &["implements:REQ-01"]);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2089,7 +1764,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
         assert_eq!(findings.len(), 1, "linked scope: unlinked source dangles");
 
-        // Now add the edge: the reference resolves.
         let declarer = typed_issue(&test_type(2), 2, &["req:REQ-01"]);
         let mut child = issue("child", &["implements:REQ-01"]);
         child.dependencies = vec![declarer.id.clone()];
@@ -2102,8 +1776,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
         assert!(findings.is_empty(), "linked edge resolves: {findings:?}");
     }
-
-    // --- dependency-shape --------------------------------------------------
 
     fn shape_rule(extra: &str) -> Rule {
         rule_from(&format!(
@@ -2137,7 +1809,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_dependency_shape_violated() {
         let rule = shape_rule("target = { type = \"design\" }");
         let design = issue("design", &["type:design"]);
-        let action = typed_issue(&test_type(4), 4, &[]); // no dependency
+        let action = typed_issue(&test_type(4), 4, &[]);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2153,7 +1825,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_dependency_shape_transitive() {
-        // action -> mid -> design; only satisfied when transitive = true.
         let design = issue("design", &["type:design"]);
         let mut mid = issue("mid", &["type:other"]);
         mid.dependencies = vec![design.id.clone()];
@@ -2185,8 +1856,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             "transitive dep satisfies: {findings:?}"
         );
     }
-
-    // --- gate-recency ------------------------------------------------------
 
     use crate::domain::{GateState, GateStatus};
 
@@ -2254,7 +1923,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     #[test]
     fn test_gate_recency_missing_result_reports_missing() {
         let rule = recency_rule("max-age-days = 7, gates = [\"code-review\"]");
-        // Issue requires the gate but has no recorded status.
         let mut i = issue("work", &[]);
         i.state = State::Done;
         i.gates_required = vec!["code-review".parse().unwrap()];
@@ -2276,8 +1944,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     #[test]
     fn test_gate_recency_default_gates_checks_all_required() {
         let rule = recency_rule("max-age-days = 7");
-        let mut i = issue_with_gate(&"code-review".parse().unwrap(), 10 * 24); // stale
-                                                                               // A second required gate has no recorded result.
+        let mut i = issue_with_gate(&"code-review".parse().unwrap(), 10 * 24);
         i.gates_required.push("security".parse().unwrap());
         let rules = vec![&rule];
         let mut findings = evaluate_graph(
@@ -2320,7 +1987,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     #[test]
     fn test_gate_recency_hours_unit_in_message() {
         let rule = recency_rule("max-age-hours = 12, gates = [\"code-review\"]");
-        let i = issue_with_gate(&"code-review".parse().unwrap(), 30); // 30h old > 12h
+        let i = issue_with_gate(&"code-review".parse().unwrap(), 30);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2360,10 +2027,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_gate_recency_exact_max_age_days_is_fresh() {
-        // Exact boundary: age == max-age (7 days == 168h) is NOT stale (the check
-        // is strictly greater-than), so no finding is produced.
         let rule = recency_rule("max-age-days = 7, gates = [\"code-review\"]");
-        let i = issue_with_gate(&"code-review".parse().unwrap(), 7 * 24); // exactly 168h
+        let i = issue_with_gate(&"code-review".parse().unwrap(), 7 * 24);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2380,10 +2045,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_gate_recency_just_over_max_age_days_is_stale_with_age_above_max() {
-        // Just over the boundary: 169h > 168h is stale, and the rendered age (8)
-        // exceeds the rendered max (7).
         let rule = recency_rule("max-age-days = 7, gates = [\"code-review\"]");
-        let i = issue_with_gate(&"code-review".parse().unwrap(), 7 * 24 + 1); // 169h
+        let i = issue_with_gate(&"code-review".parse().unwrap(), 7 * 24 + 1);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2401,9 +2064,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_gate_recency_exact_max_age_hours_is_fresh() {
-        // N3 boundary (hours unit): age == max-age-hours is fresh, no finding.
         let rule = recency_rule("max-age-hours = 12, gates = [\"code-review\"]");
-        let i = issue_with_gate(&"code-review".parse().unwrap(), 12); // exactly 12h
+        let i = issue_with_gate(&"code-review".parse().unwrap(), 12);
         let rules = vec![&rule];
         let findings = evaluate_graph(
             &rules,
@@ -2437,8 +2099,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    // --- dispatch / scope filtering ----------------------------------------
-
     #[test]
     fn test_evaluate_graph_skips_local_and_off_rules() {
         let local = rule_from(
@@ -2459,10 +2119,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert!(findings.is_empty(), "local + off rules produce nothing");
     }
 
-    // --- type-hierarchy (injected HierarchyConfig) -------------------------
-
-    // --- criteria-to-check -------------------------------------------------
-
     fn ctc_rule(extra: &str) -> Rule {
         rule_from(&format!(
             "[[rules]]\nname = \"ctc\"\nwhen = {{ type = \"{}\" }}\n\
@@ -2471,7 +2127,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         ))
     }
 
-    /// Initiative with a Success Criteria section carrying the given criterion lines.
     fn initiative_with_sc(items: &[&str]) -> Issue {
         let body = format!(
             "## Success Criteria\n\n{}\n",
@@ -2608,7 +2263,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_criteria_to_check_stays_per_issue_ignores_children() {
         let rule = ctc_rule("check-namespace = \"checks\"");
         let initiative = initiative_with_sc(&["REQ-01: do the thing"]);
-        // The dependent child carries the parent's would-be check label.
         let mut child = typed_issue("child", 4, &[]);
         child.dependencies = vec![initiative.id.clone()];
         child
@@ -2635,9 +2289,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_type_hierarchy_orphan_leaf_fires_with_injected_config() {
-        // A `type-hierarchy` rule authored in TOML carries only its kind; the
-        // HierarchyConfig is injected by `evaluate_graph`. A leaf action with no
-        // parent association label is flagged as an orphan.
         let rule = rule_from(
             "[[rules]]\nname = \"orphan-leaf-fixture\"\nseverity = \"warn\"\n\
              assert = { type-hierarchy = { kind = \"orphan-leaf\" } }\n",
@@ -2657,8 +2308,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         assert_eq!(findings[0].finding.severity, Severity::Warn);
     }
 
-    // --- criteria-label-match -----------------------------------------------
-
     fn clm_rule(extra: &str) -> Rule {
         rule_from(&format!(
             "[[rules]]\nname = \"clm\"\nwhen = {{ type = \"{}\" }}\n\
@@ -2667,7 +2316,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         ))
     }
 
-    /// An initiative with `## Success Criteria` items shaped `[hard] <id>: text`.
     fn initiative_with_clm_criteria(ids: &[&str]) -> Issue {
         let body = format!(
             "## Success Criteria\n\n{}\n",
@@ -2685,8 +2333,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_criteria_label_match_stray_label_yields_finding() {
         let rule = clm_rule(r#"namespace = "req", marker = "[hard]""#);
         let mut initiative = initiative_with_clm_criteria(&["REQ-01"]);
-        initiative.labels.push("req:REQ-77".to_string()); // stray
-        initiative.labels.push("req:REQ-01".to_string()); // matches criterion
+        initiative.labels.push("req:REQ-77".to_string());
+        initiative.labels.push("req:REQ-01".to_string());
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -2748,11 +2396,9 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_criteria_label_match_id_format_mismatch_is_stray() {
-        // Exact string comparison: criterion text `REQ-03` vs label `req:REQ-3`
-        // are NOT equal, so `req:REQ-3` is a stray (no normalization).
         let rule = clm_rule(r#"namespace = "req", marker = "[hard]""#);
         let mut initiative = initiative_with_clm_criteria(&["REQ-03"]);
-        initiative.labels.push("req:REQ-3".to_string()); // differs by leading zero
+        initiative.labels.push("req:REQ-3".to_string());
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -2772,10 +2418,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_criteria_label_match_marker_filters_ids() {
-        // With marker = "[hard]", an id only on an unmarked item is NOT in the
-        // extracted id set, so a label matching it is a stray.
         let rule = clm_rule(r#"namespace = "req", marker = "[hard]""#);
-        // Body: REQ-01 is [hard]; REQ-99 is [aspirational] (no marker match).
         let body = "## Success Criteria\n\n\
                     - [hard] REQ-01: required\n\
                     - [aspirational] REQ-99: nice-to-have\n";
@@ -2802,7 +2445,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_criteria_label_match_custom_section_name_in_finding() {
         let rule = clm_rule(r#"namespace = "req", criteria-section = "hard_requirements""#);
         let body = "## Hard Requirements\n\n- REQ-01: do it\n";
-        let mut initiative = typed_issue(&test_type(2), 2, &["req:REQ-77"]); // stray
+        let mut initiative = typed_issue(&test_type(2), 2, &["req:REQ-77"]);
         initiative.description = body.to_string();
 
         let rules = vec![&rule];
@@ -2824,7 +2467,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     #[test]
     fn test_criteria_label_match_no_namespace_labels_produces_no_finding() {
         let rule = clm_rule(r#"namespace = "req""#);
-        let initiative = initiative_with_clm_criteria(&["REQ-01"]); // labels: just its type
+        let initiative = initiative_with_clm_criteria(&["REQ-01"]);
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -2844,9 +2487,8 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
     fn test_criteria_label_match_stays_per_issue_ignores_children() {
         let rule = clm_rule(r#"namespace = "req", marker = "[hard]""#);
         let mut initiative = initiative_with_clm_criteria(&["REQ-01"]);
-        initiative.labels.push("req:REQ-77".to_string()); // stray on the initiative
+        initiative.labels.push("req:REQ-77".to_string());
         let initiative_id = initiative.id.clone();
-        // The child carries the same stray value under a dependency edge.
         let mut child = typed_issue("child", 4, &["req:REQ-77"]);
         child.dependencies = vec![initiative.id.clone()];
 
@@ -2896,9 +2538,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_uniqueness_when_selector_filters_issues() {
-        // The rule has a strategic-container selector via `rule_from`.
-        // An action also carrying req:REQ-01 is NOT included because it fails the
-        // `when` selector — only matching issues are checked for uniqueness.
         let rule = rule_from(&format!(
             "[[rules]]\nname = \"uniqueness\"\nwhen = {{ type = \"{}\" }}\n\
              severity = \"error\"\n\
@@ -2906,7 +2545,7 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             test_type(2)
         ));
         let initiative = typed_issue(&test_type(2), 2, &["req:REQ-01"]);
-        let action = typed_issue(&test_type(4), 4, &["req:REQ-01"]); // not matched
+        let action = typed_issue(&test_type(4), 4, &["req:REQ-01"]);
 
         let rules = vec![&rule];
         let findings = evaluate_graph(
@@ -2927,7 +2566,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         let rule = uniqueness_rule("req");
         let mut initiative_a = issue("initiative-a", &["req:REQ-42"]);
         let mut initiative_b = issue("initiative-b", &["req:REQ-42"]);
-        // Use deterministic prefixes so we can assert them in the message.
         initiative_a.id = crate::test_utils::issue_id(0xaaaa_0000);
         initiative_b.id = crate::test_utils::issue_id(0xbbbb_0000);
 
@@ -2968,7 +2606,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_label_uniqueness_large_fixture_correctness() {
-        // Exercise 300 unique values and 50 colliding pairs (400 issues total).
         let rule = uniqueness_rule("req");
 
         let mut issues: Vec<Issue> = Vec::with_capacity(400);
@@ -3007,14 +2644,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
             "unique values must not produce findings: {findings:?}"
         );
     }
-
-    // --- label-coverage kind expansion --------------------------------------
-    //
-    // `label-coverage` with `kind = "requirement"` yields the same findings as
-    // the equivalent explicit triple form in covered and uncovered cases.
-    //
-    // The configured kind expands to the same section, marker, and ID pattern
-    // consumed by typed criteria rules authored with an explicit triple.
 
     #[test]
     fn test_b121fd51_label_coverage_kind_equals_inline_acceptance() {
@@ -3158,8 +2787,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         }
     }
 
-    // --- GraphFinding: typed is_config_error field ---------------------------
-
     #[test]
     fn test_graph_finding_for_issue_is_not_config_error() {
         use crate::validation::engine::Finding;
@@ -3176,7 +2803,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
         );
     }
 
-    /// The message deliberately carries the config-error prefix.
     #[test]
     fn test_graph_finding_unattributed_is_not_config_error() {
         use crate::validation::engine::Finding;
@@ -3194,8 +2820,6 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_missing_container_pointer_reports_typed_config_error() {
-        // A missing container pointer produces a typed config-error finding,
-        // whether the rule targets the container or its breakdown node.
         let cases = [
             (
                 coverage_rule("container-from-label = \"brackets\""),
