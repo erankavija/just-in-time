@@ -1,0 +1,23 @@
+{
+  "assignee": null,
+  "context": {},
+  "created_at": "2026-11-28T01:32:47.686598946Z",
+  "dependencies": [],
+  "description": "Bound the timeline histogram read by a window, so its cost stops growing with the days the project has existed.\n\n## Background\n\n`GET /api/completions` answers first completions per UTC day over the whole history; the web UI's timeline buckets them into weeks for its range chooser. Its response grows with the number of days that saw a completion, so it is the one read of the new web UI that still grows with project history (`@/inv/history-independent-cost`, `@/charter/D-19`). It is recorded as a cited exception in the alignment review of `1fd8b9a4` (`.jit/docs/1fd8b9a4/alignment-review.md`), with this issue as its convergence condition. The growth is slow (one entry per active day, about 4.5 KB after two years of daily use), so the issue waits until the growth is measurable in practice.\n\n## Success Criteria\n\n- [hard] REQ-01: The server buckets completions by week, and a read names a window; the response size is bounded by the window, whatever the history's length.\n- [hard] REQ-02: The timeline's range chooser reads only the windows it draws, and a test shows its read does not grow when completions outside the window are added.\n- [hard] REQ-03: The alignment review's exception for `/api/completions` is removed.\n\n## Notes\n\n- Start when a repository's `/api/completions` response is measurably slow or large; until then the exception stands.\n",
+  "documents": [],
+  "first_ready_at": "2026-11-28T01:32:47.686598946Z",
+  "gates_required": [],
+  "gates_status": {},
+  "id": "b14a4956-ca7f-4112-b206-458e97e01580",
+  "labels": [
+    "milestone:v1.1",
+    "component:server",
+    "component:web",
+    "per:@/charter/D-19",
+    "type:task"
+  ],
+  "priority": "low",
+  "state": "backlog",
+  "title": "Bound the timeline completion histogram by a window",
+  "updated_at": "2026-11-28T01:32:56.485073794Z"
+}

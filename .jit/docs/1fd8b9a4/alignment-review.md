@@ -53,3 +53,10 @@ The architecture fits: pure view models in `web-poc/shared/`, thin Preact views,
 
 - **Keep** `web-poc/measure/budget.test.mjs`. Point it at the single stack and run it from the test script.
 - **Drop** `web-poc/ts/`, `web-poc/screenshots/`, the other measurement scripts and their `playwright-core` dependency, `REPORT.md`, and the `preact/shared` symlink.
+
+## Resolution
+
+Each finding's resolution, with the commits on `poc/webui-2` that carry it.
+
+- **B-1** resolved. The UI reads the open graph once per refresh and, per view, a scoped read: `GET /api/graph?scope=open|around|under`, `GET /api/issues?under=` and `?closed_after=&closed_before=` (brief), and event pages that carry the nodes they name. The scope sets come from one core function (`jit::graph::scope::scope_ids`), and a server test per scope shows its response does not grow with closed history outside it.
+  - **Cited exception:** `GET /api/completions`, the timeline's range chooser, answers first completions per UTC day over the whole history, so it grows with the days that saw a completion (`@/inv/history-independent-cost`). Convergence condition: `b14a4956` (milestone v1.1), a server-side weekly histogram bounded by a window.

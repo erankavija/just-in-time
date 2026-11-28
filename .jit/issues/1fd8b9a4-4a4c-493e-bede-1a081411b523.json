@@ -17,6 +17,12 @@
     "security-review"
   ],
   "gates_status": {
+    "npm-ci": {
+      "run_id": "89510623-07be-4c7e-a286-1977ca3159fa",
+      "status": "passed",
+      "updated_at": "2026-11-28T00:16:47.632691691Z",
+      "updated_by": "auto:executor"
+    },
     "security-review": {
       "run_id": "c85fcb6c-9374-44f1-855d-08cf1d0a1031",
       "status": "passed",
@@ -33,5 +39,5 @@
   "priority": "high",
   "state": "in_progress",
   "title": "Replace the React web UI with the Preact web UI",
-  "updated_at": "2026-11-28T00:08:47.297278579Z"
+  "updated_at": "2026-11-28T00:16:47.632691691Z"
 }
