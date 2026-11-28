@@ -5,6 +5,7 @@
 import { ancestry } from './model.js';
 import { FEED_HIDDEN, FEED_PAGE } from './params.js';
 import { STATE_LABEL, styleClass, styleOf } from './states.js';
+import { ms } from './time.js';
 
 /**
  * @typedef {{id: string, timestamp: string, type: string, issue_id?: string, [field: string]: any}} JitEvent
@@ -41,6 +42,9 @@ export function selectEvents(events, params, byId) {
  */
 const COMPANION = { issue_completed: 'done', issue_claimed: 'in_progress' };
 
+/** The whole UTC second of an RFC 3339 timestamp. @param {string} t */
+const second = (t) => Math.floor(/** @type {number} */ (ms(t)) / 1000);
+
 /** Whether `a` and `b` are one such pair, in either order. @param {JitEvent} a @param {JitEvent} b */
 function companions(a, b) {
   const [lead, change] = a.type === 'issue_state_changed' ? [b, a] : [a, b];
@@ -48,7 +52,7 @@ function companions(a, b) {
     change.type === 'issue_state_changed' &&
     COMPANION[/** @type {keyof typeof COMPANION} */ (lead.type)] === change.to &&
     lead.issue_id === change.issue_id &&
-    lead.timestamp.slice(0, 19) === change.timestamp.slice(0, 19)
+    second(lead.timestamp) === second(change.timestamp)
   );
 }
 

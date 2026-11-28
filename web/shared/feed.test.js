@@ -52,7 +52,7 @@ test('test_foldRows_folds_a_completion_or_claim_with_the_state_change_written_wi
   const done = ev('issue_state_changed', 'a', { from: 'in_progress', to: 'done', ...at('2026-03-02T10:00:00.9Z') });
   const completed = ev('issue_completed', 'a', at('2026-03-02T10:00:00.1Z'));
   const claimed = ev('issue_claimed', 'loose', { assignee: 'agent:x', ...at('2026-03-02T09:00:00Z') });
-  const started = ev('issue_state_changed', 'loose', { from: 'ready', to: 'in_progress', ...at('2026-03-02T09:00:00Z') });
+  const started = ev('issue_state_changed', 'loose', { from: 'ready', to: 'in_progress', ...at('2026-03-02T11:00:00.5+02:00') });
   const later = ev('issue_state_changed', 'a', { from: 'in_progress', to: 'done', ...at('2026-03-02T10:00:05Z') });
   const rows = foldRows([done, completed, started, claimed, later, completed]);
   assert.deepEqual(
