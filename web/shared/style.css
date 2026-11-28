@@ -104,10 +104,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .lane.ungrouped .name { color: var(--muted); font-style: italic; }
 .notstarted > summary { cursor: pointer; padding: 8px 0 4px; }
 .notstarted .sub { margin-left: 0; }
-/* A not-started container: the chart rows' label column, its track empty but for a marker. */
+/* A not-started container: a row as wide as the chart, with no track, its title up to a readable length. */
+.lane.idle { width: auto; grid-template-columns: minmax(0, 1fr); }
 .lane.idle .sid { font-family: ui-monospace, monospace; color: var(--accent); }
-.lane.idle .t { font-weight: var(--weight, 400); }
-.lane.idle .track { display: flex; align-items: center; font-size: 12px; }
+.lane.idle .t { flex: 0 1 auto; max-width: 80ch; font-weight: var(--weight, 400); }
+.lane.idle .name > .muted { flex: none; white-space: nowrap; }
 .now h3 { margin: 10px 0 6px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
 .now .s-in_progress { color: var(--progress); } .now .s-gated { color: var(--gated); }
 .now .s-ready { color: var(--ready); } .now .s-waiting { color: var(--muted); }
@@ -159,9 +160,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .split > aside { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .lanes { flex: none; overflow-y: hidden; }
   .lane.axisrow { position: static; }
-  /* The row fits the screen: its label takes the whole width, the empty track none. */
-  .lane.idle { width: auto; grid-template-columns: minmax(0, 1fr); }
-  .lane.idle .track { display: none; }
   .plot { overflow-y: visible; flex: none; }
   .canvas { padding: 12px; }
   .bar { padding: 6px 12px; }

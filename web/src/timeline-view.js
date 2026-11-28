@@ -70,8 +70,7 @@ export function TimelineView({ view, update }) {
             ${view.notStarted.map((l) => html`<div class=${`lane idle ${view.tones.tone(l.container?.type)}`} key=${l.key}
               onClick=${() => update({ view: 'container', id: l.key, from: null, to: null, sel: null, tab: null })}>
               <div class="name"><span class="sid">${l.container?.short_id}</span><${TypeChip} type=${l.container?.type} tones=${view.tones} />
-                <span class="t" title=${l.container?.label}>${l.container?.label}</span><span class="muted">${l.open}</span></div>
-              <div class="track"><span class="muted">not started</span></div>
+                <span class="t" title=${l.container?.label}>${l.container?.label}</span><span class="muted">${l.open} open · not started</span></div>
             </div>`)}
           </details>`}
         </div>

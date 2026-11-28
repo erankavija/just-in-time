@@ -71,7 +71,7 @@ test('test_TimelineView_renders_one_lane_per_lane_and_the_ungrouped_lane', () =>
   assert.equal(count(html, /class="lane(?: ungrouped)?"/g), view.lanes.length + (view.ungrouped ? 1 : 0));
 });
 
-test('test_TimelineView_lists_not_started_containers_as_label_column_rows_collapsed_past_the_cutoff', () => {
+test('test_TimelineView_lists_not_started_containers_as_rows_collapsed_past_the_cutoff', () => {
   for (const n of [1, NOT_STARTED_OPEN, NOT_STARTED_OPEN + 1]) {
     const names = Array.from({ length: n }, (_, i) => `n${String.fromCharCode(97 + i)}`);
     const s = makeSnapshot(names.flatMap((id) => [{ id, type: 'inner' }, { id: `${id}x`, parent: id, state: 'ready' }]));
