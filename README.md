@@ -1,7 +1,6 @@
 # Just-In-Time Issue Tracker
 
 [![CI](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml/badge.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
-[![Container Image](https://github.com/erankavija/just-in-time/actions/workflows/docker.yml/badge.svg)](https://github.com/erankavija/just-in-time/actions/workflows/docker.yml)
 [![jit coverage](https://raw.githubusercontent.com/erankavija/just-in-time/badges/jit.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
 [![jit-server coverage](https://raw.githubusercontent.com/erankavija/just-in-time/badges/jit-server.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
 [![workspace coverage](https://raw.githubusercontent.com/erankavija/just-in-time/badges/workspace.svg)](https://github.com/erankavija/just-in-time/actions/workflows/ci.yml)
@@ -44,7 +43,7 @@ Linux x64 archive and verifying its checksum, building the binaries from a
 source checkout, and installing the CLI from that checkout.
 
 **Optional components:**
-- `jit-server`: REST API server (http://localhost:3000). It also serves the Web UI when assets were embedded at build time or when you pass a built asset directory with `--web-dir`; [Deployment](docs/how-to/deployment.md) covers serving a repository natively or from the container image, and [Building the web UI](docs/how-to/deployment.md#building-the-web-ui) covers the bundle.
+- `jit-server`: REST API server (http://localhost:3000). It also serves the Web UI when assets were embedded at build time or when you pass a built asset directory with `--web-dir`; [Deployment](docs/how-to/deployment.md) covers serving a repository, and [Building the web UI](docs/how-to/deployment.md#building-the-web-ui) covers the bundle.
 
 ### Basic Usage
 

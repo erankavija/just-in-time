@@ -444,8 +444,8 @@ RELEASE_PUBLICATION_COMMANDS = (
     ("gh api", "/releases"),
 )
 # `docker/build-push-action` is named whatever its `push:` input says: this
-# repository builds its image from a Dockerfile in a test of its own, so the
-# action reappearing at all is the review question.
+# repository builds no image, so the action appearing at all is the review
+# question.
 REGISTRY_PUBLICATION_ACTIONS = (
     "docker/build-push-action",
     "redhat-actions/push-to-registry",

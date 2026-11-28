@@ -2,8 +2,7 @@
 
 How to install JIT from the archive a release publishes, and how to build it
 from a source checkout. An adjacent workflow has its own home:
-[Deployment](docs/how-to/deployment.md) serves the API and web UI from a
-container. JIT supports Linux only (`@/charter/D-33`).
+[Deployment](docs/how-to/deployment.md) serves the API and web UI. JIT supports Linux only (`@/charter/D-33`).
 
 ## Table of Contents
 
@@ -139,10 +138,6 @@ current bundle.
   CI jobs install (`.github/workflows/ci.yml`)
 - **ripgrep**: For the web UI's full-text search (`apt install ripgrep` or
   `yum install ripgrep`)
-- **Docker or Podman**: For the containerized
-  [deployment](docs/how-to/deployment.md#container-deployment)
-  (`apt install docker.io docker-compose-v2`, or
-  `apt install podman podman-compose`)
 
 ---
 
@@ -181,7 +176,7 @@ sudo dnf install ripgrep    # Fedora
 rg --version
 ```
 
-Container startup failures are covered by [deployment
+Server startup failures are covered by [deployment
 troubleshooting](docs/how-to/deployment.md#troubleshooting).
 
 ---
@@ -203,8 +198,6 @@ A user-directory install is removed the same way from `~/.local/bin`.
 # Remove JIT data (careful!)
 rm -rf .jit/
 ```
-
-Removing a [container deployment](docs/how-to/deployment.md#container-deployment) is covered by its guide.
 
 ---
 

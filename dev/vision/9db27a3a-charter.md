@@ -54,6 +54,7 @@ one that adds it (D-18).
 - D-32: Issue documents live at a stable path in the data root; a state change never moves a document
 - D-33: jit supports Linux only; no other platform has a code path or a mention
 - D-34: A pass that clears an issue's last unpassed gate completes it from `in_progress` as well as from `gated`
+- D-35: Retire the Docker image; `jit-server` from the release archive is the one way to serve the API and web UI
 
 ## Decision Details
 
@@ -678,3 +679,20 @@ one that adds it (D-18).
   clears the last gate already meets every gate condition a `done` request
   checks, so requiring that request adds a step without adding a check.
 - **Date:** 2026-11-22
+
+### D-35: Retire the Docker image
+
+- **Chosen:** Remove the Dockerfile, the Compose example, the image workflow
+  and its contract test, the Podman smoke script, and the container sections
+  of the documentation. The `jit-server` binary from the release archive,
+  which embeds the web UI, is the one supported way to serve the API and web
+  UI. This supersedes D-10.
+- **Rejected:** Keeping the image as a build-from-source convenience. No
+  release publishes it, no adopter is known to use it, and it carries its own
+  toolchain pins, CI workflow, contract test, and documentation that must
+  track the native server.
+- **Reasoning:** The image ran the same `jit-server` the archive ships, against
+  a bind-mounted repository, so removing it removes no capability (D-9).
+  Removing its maintenance follows D-18. A demonstrated adopter need can
+  justify a new image; git preserves the old one.
+- **Date:** 2026-11-28

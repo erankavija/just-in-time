@@ -77,43 +77,13 @@ home = "INSTALL.md#optional-dependencies"
   sources = [".github/workflows/ci.yml"]
 
 [[fact]]
-id = "container-deployment"
-home = "docs/how-to/deployment.md#container-deployment"
-
-  [[fact.binding]]
-  # The image the deployment builds and runs.
-  doc = "jit-server:local"
-  sources = ["docker-compose.yml"]
-
-  [[fact.binding]]
-  # The mount path the repository is bound to inside the container.
-  doc = ":/repo"
-  sources = ["docker-compose.yml"]
-
-  [[fact.binding]]
-  # The identity mapping the Compose service reads.
-  doc = "JIT_UID"
-  sources = ["docker-compose.yml"]
-
-  [[fact.binding]]
-  # The health endpoint the image polls and the release smoke test waits on.
-  doc = "/api/health"
-  sources = ["Dockerfile", ".github/workflows/release-artifacts.yml"]
-
-  [[fact.binding]]
-  # The Compose command that starts the deployment, spelled the same way in the
-  # service manifest it drives.
-  doc = "docker compose up -d"
-  sources = ["docker-compose.yml"]
-
-[[fact]]
 id = "web-bundle-build"
 home = "docs/how-to/deployment.md#building-the-web-ui"
 
   [[fact.binding]]
-  # The bundle command the image build and the release build both run.
+  # The bundle command the release build runs.
   doc = "npm run build"
-  sources = ["Dockerfile", ".github/workflows/release-artifacts.yml"]
+  sources = [".github/workflows/release-artifacts.yml"]
 
     [[fact.binding.exempt]]
     path = "AGENTS.md"

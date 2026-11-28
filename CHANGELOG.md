@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- Removed the Docker image, `docker-compose.yml`, and the container deployment
+  guide (`@/charter/D-35`). Serve the API and web UI with the `jit-server`
+  binary from the release archive.
+
 - Removed duplicate command spellings. Replacements:
   `list`, bare `query`, and `query all` → `issue list`;
   `query closed` → `issue list --closed`; `query strategic` → `issue list --strategic`;

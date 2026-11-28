@@ -61,9 +61,7 @@ That is the complete published output. `gh release create` in that workflow is
 the only publishing step the repository allows — `.github/workflow-contract.yml`
 names it and rejects a release or a registry push anywhere else — so there is no
 package-registry version, no container-registry image, and no separate web
-bundle. The web UI is compiled into `jit-server`, and a [container
-deployment](../how-to/deployment.md#container-deployment) builds its image from
-a checkout.
+bundle. The web UI is compiled into `jit-server`.
 
 Every artifact is built and smoked downstream of the validation suites and the
 security audits (`.github/workflows/release-artifacts.yml`), so nothing is
