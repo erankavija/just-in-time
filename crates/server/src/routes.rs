@@ -3,7 +3,7 @@
 use crate::capture_cache::CaptureCache;
 use axum::{
     body::Body,
-    extract::{FromRequestParts, OriginalUri, State},
+    extract::{FromRequestParts, OriginalUri, RawQuery, State},
     http::{request::Parts, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::get,
@@ -228,6 +228,7 @@ pub fn create_routes<S: IssueStore + RepositoryStateStore + Send + Sync + 'stati
         .route("/items", get(list_items))
         .route("/items/search", get(search_items))
         .route("/items/show", get(show_item))
+        .route("/resolve", get(resolve_links))
         .route("/events", get(list_events))
         .route("/events/stream", get(events_stream))
         .method_not_allowed_fallback(refuse_method)
@@ -1377,9 +1378,183 @@ struct ItemAddressQuery {
 async fn show_item<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
     Query(params): Query<ItemAddressQuery>,
     RequestState(state): RequestState<S>,
-) -> Result<Json<jit::commands::ItemShowResult>, ApiFailure> {
+) -> Result<Json<ItemPage>, ApiFailure> {
+    let snapshot = capture_snapshot(&state).await?;
+    let captured = snapshot.clone();
+    let (shown, linking, gate) = execute_blocking(&state, move |executor| {
+        let shown = executor.items().show_item(&params.id)?;
+        let links = executor.documents().link_context(&captured.issues)?;
+        let linking: Vec<(IssueId, Vec<String>)> = links
+            .linking(&shown.item.kind, &shown.item.qualified_id)
+            .into_iter()
+            .map(|(issue, via)| (issue.id.clone(), via))
+            .collect();
+        let gates_registry = jit::repository_state::VirtualPath::GATES.repository_relative();
+        let reads_gates = executor
+            .items()
+            .kinds()?
+            .iter()
+            .find(|kind| kind.name() == shown.item.kind)
+            .and_then(|kind| kind.toml_source())
+            .is_some_and(|source| source.toml == gates_registry);
+        let gate = if reads_gates {
+            executor
+                .gates()
+                .list_gates()?
+                .into_iter()
+                .find(|gate| gate.key.as_str() == shown.item.self_id)
+        } else {
+            None
+        };
+        Ok((shown, linking, gate))
+    })
+    .await?;
+    let graph = cached_graph(&state, &snapshot).await?;
+    let linked_from = linking
+        .into_iter()
+        .filter_map(|(id, via)| {
+            graph
+                .nodes
+                .iter()
+                .find(|node| node.id == id)
+                .map(|node| LinkingIssue {
+                    node: node.clone(),
+                    via,
+                })
+        })
+        .collect();
+    let required_by = gate.as_ref().map(|gate| {
+        snapshot
+            .issues
+            .iter()
+            .filter(|issue| issue.gates_required.contains(&gate.key))
+            .count()
+    });
+    Ok(Json(ItemPage {
+        issue_short_id: shown
+            .issue_full_id
+            .as_ref()
+            .map(|id| id.short_id().to_string()),
+        shown,
+        linked_from,
+        gate,
+        required_by,
+    }))
+}
+
+/// An item with what the item page shows beside it: the issues linking it,
+/// and, for an item of the gate registry, its gate and how many issues
+/// require it.
+#[derive(Debug, Serialize)]
+struct ItemPage {
+    #[serde(flatten)]
+    shown: jit::commands::ItemShowResult,
+    issue_short_id: Option<String>,
+    linked_from: Vec<LinkingIssue>,
+    gate: Option<GateDefinition>,
+    required_by: Option<usize>,
+}
+
+/// An issue linking an item, with the namespaces it links through.
+#[derive(Debug, Serialize)]
+struct LinkingIssue {
+    node: GraphNode,
+    via: Vec<String>,
+}
+
+/// Where a resolution read's references are written, and the references:
+/// markdown link destinations, `@`-tokens of prose, and labels.
+#[derive(Debug, Default)]
+struct ResolveQuery {
+    issue: Option<String>,
+    document: Option<String>,
+    links: Vec<String>,
+    addresses: Vec<String>,
+    labels: Vec<String>,
+}
+
+impl ResolveQuery {
+    /// Repeated `link`, `address`, and `label` keys; one `issue` and `document`.
+    fn parse(raw: Option<&str>) -> Self {
+        form_urlencoded::parse(raw.unwrap_or_default().as_bytes()).fold(
+            Self::default(),
+            |mut query, (key, value)| {
+                let value = value.into_owned();
+                match key.as_ref() {
+                    "issue" => query.issue = Some(value),
+                    "document" => query.document = Some(value),
+                    "link" => query.links.push(value),
+                    "address" => query.addresses.push(value),
+                    "label" => query.labels.push(value),
+                    _ => {}
+                }
+                query
+            },
+        )
+    }
+}
+
+/// An address found at the start of a prose token, and where it leads.
+#[derive(Debug, Serialize)]
+struct ResolvedAddress {
+    address: String,
+    destination: jit::document::LinkDestination,
+}
+
+/// Where each reference leads, keyed as asked; `null` for one that leads nowhere.
+#[derive(Debug, Serialize)]
+struct ResolveResponse {
+    links: std::collections::BTreeMap<String, Option<jit::document::LinkDestination>>,
+    addresses: std::collections::BTreeMap<String, Option<ResolvedAddress>>,
+    labels: std::collections::BTreeMap<String, Option<jit::document::LinkDestination>>,
+}
+
+/// Where references written in an issue description (`issue`) or a document
+/// (`document`, a repository path) lead, resolved by the core over the cached
+/// capture: the reader never parses addresses or resolves paths itself.
+async fn resolve_links<S: IssueStore + RepositoryStateStore + Send + Sync + 'static>(
+    RequestState(state): RequestState<S>,
+    RawQuery(raw): RawQuery,
+) -> Result<Json<ResolveResponse>, ApiFailure> {
+    use jit::document::{resolve_address_token, resolve_destination, resolve_label, LinkOrigin};
+    let query = ResolveQuery::parse(raw.as_deref());
+    let issue = match query.issue.clone() {
+        Some(requested) => Some(resolve_issue(&state, requested).await?),
+        None => None,
+    };
+    let snapshot = capture_snapshot(&state).await?;
     execute_blocking(&state, move |executor| {
-        Ok(Json(executor.items().show_item(&params.id)?))
+        let context = executor.documents().link_context(&snapshot.issues)?;
+        let origin = LinkOrigin {
+            document: query.document.as_deref(),
+            issue: issue.as_ref(),
+        };
+        Ok(Json(ResolveResponse {
+            links: query
+                .links
+                .iter()
+                .map(|link| (link.clone(), resolve_destination(link, origin, &context)))
+                .collect(),
+            addresses: query
+                .addresses
+                .iter()
+                .map(|token| {
+                    let resolved =
+                        resolve_address_token(token, &context).map(|(address, destination)| {
+                            ResolvedAddress {
+                                address,
+                                destination,
+                            }
+                        });
+                    (token.clone(), resolved)
+                })
+                .collect(),
+            labels: query
+                .labels
+                .iter()
+                .map(|label| (label.clone(), resolve_label(label, &context)))
+                .collect(),
+        }))
     })
     .await
 }
@@ -2763,8 +2938,100 @@ mod tests {
             .await;
 
         found.assert_status_ok();
-        assert_eq!(found.json::<serde_json::Value>(), expected);
+        let page = found.json::<serde_json::Value>();
+        expected
+            .as_object()
+            .unwrap()
+            .iter()
+            .for_each(|(key, value)| assert_eq!(&page[key], value, "{key}"));
         missing.assert_status(StatusCode::NOT_FOUND);
+    }
+
+    /// The first requirement-kind item of [`item_harness`], and one link
+    /// namespace of its kind.
+    fn linkable_item(harness: &jit::test_harness::TestHarness) -> (String, String) {
+        let item = harness.executor.items().list_items(None).unwrap().items[0].clone();
+        let namespace = harness
+            .executor
+            .items()
+            .kinds()
+            .unwrap()
+            .into_iter()
+            .find(|kind| kind.name() == item.kind)
+            .and_then(|kind| kind.link_namespaces().first().cloned())
+            .expect("the item's kind links through a namespace");
+        (item.qualified_id, namespace)
+    }
+
+    #[tokio::test]
+    async fn test_show_item_lists_the_issues_linking_it_through_its_kinds_namespaces() {
+        let harness = item_harness();
+        let (address, namespace) = linkable_item(&harness);
+        let seed = |n: u128, label: String| {
+            let mut issue = Issue::draft(
+                jit::test_utils::issue_id(n),
+                format!("Issue {n}"),
+                String::new(),
+            );
+            issue.labels = vec![label];
+            jit::test_harness::seed_memory_issue(harness.executor.storage(), &issue);
+            issue.id
+        };
+        let linking = seed(77, format!("{namespace}:{address}"));
+        seed(78, format!("unlinked:{address}"));
+        let server = test_app(harness.executor);
+
+        let page: serde_json::Value = server
+            .get("/items/show")
+            .add_query_param("id", &address)
+            .await
+            .json();
+
+        assert_eq!(
+            page["linked_from"],
+            serde_json::json!([{"node": page["linked_from"][0]["node"], "via": [namespace]}])
+        );
+        assert_eq!(page["linked_from"][0]["node"]["id"], linking.as_str());
+        assert_eq!(page["gate"], serde_json::Value::Null);
+    }
+
+    /// Each reference comes back under the key it was asked by, resolved by
+    /// the core: a link destination, the address that starts a prose token,
+    /// and a link label; one that leads nowhere is null.
+    #[tokio::test]
+    async fn test_resolve_links_answers_each_reference_under_its_own_key() {
+        let harness = item_harness();
+        let (address, namespace) = linkable_item(&harness);
+        let server = test_app(harness.executor);
+        let label = format!("{namespace}:{address}");
+        let token = format!("{address}).");
+
+        let body: serde_json::Value = server
+            .get("/resolve")
+            .add_query_param("link", "https://example.org/a")
+            .add_query_param("link", "#top")
+            .add_query_param("link", "mailto:a@example.org")
+            .add_query_param("address", &token)
+            .add_query_param("address", "@/no-such-kind/X")
+            .add_query_param("label", &label)
+            .await
+            .json();
+
+        assert_eq!(body["links"]["https://example.org/a"]["kind"], "external");
+        assert_eq!(body["links"]["#top"]["kind"], "anchor");
+        assert_eq!(
+            body["links"]["mailto:a@example.org"],
+            serde_json::Value::Null
+        );
+        assert_eq!(body["addresses"][&token]["address"], address.as_str());
+        assert_eq!(
+            body["addresses"]["@/no-such-kind/X"],
+            serde_json::Value::Null
+        );
+        assert_eq!(
+            body["labels"][&label],
+            serde_json::json!({"kind": "item", "address": address})
+        );
     }
 
     /// A container with an open and a closed member, a dependent of the open
