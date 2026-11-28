@@ -28094,3 +28094,9 @@
 {"gate_key":"cargo-ci","id":"d30539d9-b2a1-4ffd-b199-2111223fc08c","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T15:49:49.290064079Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"cedc196d-0fa8-4939-a574-002e9e74e9fb","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T15:57:36.062336632Z","type":"gate_failed","updated_by":"auto:executor"}
 {"gate_key":"doc-review","id":"fe467871-d6bf-4740-a368-27058523adbe","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:00:04.812550052Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"jit-validate","id":"5ca47ebf-2e50-490c-82c6-366f5c5a9f00","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:05:03.327957987Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"d95612b2-6c07-45ec-bde8-afbf53a55db5","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:05:04.715509069Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"08246f62-932e-4c8e-a0fc-f9cceb75dbb8","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:05:09.583373824Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"a3bb025f-f773-4cc2-89eb-86805df78dc0","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:06:41.927974965Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"34d02c6a-c6f9-4f48-b5bb-dfd806c688bb","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:13:10.591235801Z","type":"gate_failed","updated_by":"auto:executor"}
+{"gate_key":"doc-review","id":"2b20f764-39ba-455f-b330-7cc87600a293","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T16:14:46.959883354Z","type":"gate_passed","updated_by":"auto:executor"}

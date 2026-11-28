@@ -1,0 +1,28 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "ac59776285d44307d0fc0343e3d49f3a0414150e",
+  "completed_at": "2026-11-28T16:14:46.952780155Z",
+  "duration_ms": 96302,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "findings": {
+    "findings": [],
+    "summary": "The prior blocker is resolved; the current documentation adequately covers the issue's user-visible effects.",
+    "verdict": "pass"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "b122e66f-4edf-4e7d-b580-e7e8dbc791e6",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T16:13:10.650648714Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "Reviewed this issue as a leaf: `enhancement` is at the maximum configured level, and the resolved hierarchy has no children. Attribution uses the 55 reachable `jit:1fd8b9a4` commits inspected individually with rename detection; uncommitted changes were excluded.\n\nThe affected documentation covers the new views, theme configuration and tokens, Mermaid limitations, and build prerequisites accurately and discoverably. The prior grouping blocker is resolved at [docs/how-to/web-ui.md:20](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/how-to/web-ui.md:20). Focused theme, grouping, and document tests pass.\n\nNo findings.\n\nTotal findings: 0\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"pass\",\"summary\":\"The prior blocker is resolved; the current documentation adequately covers the issue's user-visible effects.\",\"findings\":[]}\nJIT-FINDINGS-JSON>>>\nVERDICT: PASS\n---\nGate result: PASSED\n"
+}

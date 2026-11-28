@@ -1,0 +1,59 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "ac59776285d44307d0fc0343e3d49f3a0414150e",
+  "completed_at": "2026-11-28T16:13:10.583876370Z",
+  "duration_ms": 388515,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "web/src/feed-view.js",
+        "id": "F1",
+        "line": 77,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Overlapping Feed head requests can replace newer cached events with an older response."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/theme.test.js",
+        "id": "F2",
+        "line": 120,
+        "origin": "issue-impact",
+        "references": [
+          "@/issue/1fd8b9a4/requirement/REQ-03"
+        ],
+        "severity": "medium",
+        "summary": "Token enforcement still accepts numeric inline font sizes and spacing, and literal font-size keywords."
+      },
+      {
+        "disposition": "blocking",
+        "file": "web/shared/time.js",
+        "id": "F3",
+        "line": 70,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "UTC-day completion aggregates are assigned to the previous local week for viewers west of UTC."
+      }
+    ],
+    "summary": "Three blocking issue-impact findings remain: Feed head-response ordering, incomplete token enforcement, and incorrect weekly completion buckets.",
+    "verdict": "fail"
+  },
+  "gate_key": "code-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "ab7de44b-fdf4-4b90-84f5-9f9b5b4adbc8",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T16:06:42.068094881Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 43793 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a222e8-a973-7821-9fcf-dd943f0601b7\n--------\nuser\n--- 43780 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "Attribution: 55 reachable commits tagged `jit:1fd8b9a4`, including migration `2fec66af8` and fixes `4fb4818a5`; uncommitted tracker changes excluded.\nPolicy sources: `AGENTS.md`; no subtree AGENTS.md found.\nResolved items: Issue requirements REQ-01 through REQ-08 at `@/issue/1fd8b9a4/requirement/` (issue description); `@/inv/canonical-cutover`, `@/inv/architecture-dependency-direction`, `@/inv/history-independent-cost`, `@/inv/one-computation`, `@/inv/orthogonal-tests`, `@/inv/essential-code-prose`, `@/inv/shared-test-contracts`, `@/inv/semantic-test-assertions`, `@/inv/semantic-types`, `@/inv/domain-agnostic` (`.jit/invariants.toml`); `@/charter/D-19` (`dev/vision/9db27a3a-charter.md`); `@/gate/jit-validate` (`.jit/gates.toml`).\nGate evidence: cargo-ci passed/0, npm-ci passed/0, docs-mechanical passed/0, jit-validate passed/0—all cover every tagged commit; doc-review failed/1; security-review passed/null, ancestry unavailable. Passing gates were not rerun.\nTruncation recovery: Narrower commit, path and line reads recovered relevant evidence; deleted implementation internals and historical record bodies excluded.\n\n1. **F1 — medium, blocking, issue-impact:** [feed-view.js](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/src/feed-view.js:77) still permits overlapping head requests to overwrite newer events. A read-only replay produced `[newest, new, old, older]`, then `[new, old]` when the older request finished. Both requests share the same live effect and generation, so the new guards admit both. Sequence or serialize head reads before replacing the cache.\n\n2. **F2 — medium, blocking, issue-impact:** [theme.test.js](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/theme.test.js:120) still accepts literal styling prohibited by REQ-03. The actual predicates accept inline `fontSize: 37` and `padding: 18`, plus stylesheet `font-size: xx-large`. Numeric inline values bypass the quote-dependent matcher. Prior finding F5 remains partially unresolved; enforce these valid literal forms too.\n\n3. **F3 — medium, blocking, issue-impact:** [time.js](/mnt/nvme/jit/agents/worktrees/poc-webui-2/web/shared/time.js:70) converts UTC-day aggregates to timestamps and then buckets them using local weeks. In `America/Los_Angeles`, counts for Monday January 5 and Monday January 12 appear in the weeks starting December 29 and January 5, leaving January 12 empty. This follows the aggregate-input change in `1a2496ba0`. Use a consistent calendar basis for aggregation, bucket boundaries and labels.\n\nTotal findings: 3\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"Three blocking issue-impact findings remain: Feed head-response ordering, incomplete token enforcement, and incorrect weekly completion buckets.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Overlapping Feed head requests can replace newer cached events with an older response.\",\"file\":\"web/src/feed-view.js\",\"line\":77,\"references\":[]},{\"id\":\"F2\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Token enforcement still accepts numeric inline font sizes and spacing, and literal font-size keywords.\",\"file\":\"web/shared/theme.test.js\",\"line\":120,\"references\":[\"@/issue/1fd8b9a4/requirement/REQ-03\"]},{\"id\":\"F3\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"UTC-day completion aggregates are assigned to the previous local week for viewers west of UTC.\",\"file\":\"web/shared/time.js\",\"line\":70,\"references\":[]}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}

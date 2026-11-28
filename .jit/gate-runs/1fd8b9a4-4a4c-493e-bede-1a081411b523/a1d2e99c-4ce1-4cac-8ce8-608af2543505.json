@@ -1,0 +1,24 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./scripts/docs-mechanical.sh",
+  "commit": "ac59776285d44307d0fc0343e3d49f3a0414150e",
+  "completed_at": "2026-11-28T16:05:04.709317955Z",
+  "duration_ms": 1000,
+  "evaluation_stability": "stable",
+  "exit_code": 0,
+  "gate_key": "docs-mechanical",
+  "inputs_digest": "ab389549ecb05946fd8a956b6c6838ca59a683443c3e463ccaac77fd9b647dde",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "a1d2e99c-4ce1-4cac-8ce8-608af2543505",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T16:05:03.708526431Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": "== M2 links & anchors ==\nOK: all links and anchors resolve\n\n== M3 citations ==\nOK: all cited paths and @/ items resolve\n\n== M5 projections ==\nOK: projections fresh\n\n== M6 canonical homes ==\nOK: canonical homes resolve, and each fact is live and unique\n\n== M8 package content ==\nOK: packaged citations resolve and no package carries prohibited content\n\n== M9 policy phrases ==\nOK: declared policy phrases hold\n\n"
+}
