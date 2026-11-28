@@ -67,6 +67,7 @@ Each finding's resolution, with the commits on `poc/webui-2` that carry it.
 - **S-2** resolved. `EventLogError` is `{ line, source: EventRecordError }`.
 - **S-3** resolved. One link module (`web/src/go.js`) builds every in-app link's URL with `writeParams` and leaves modified and middle clicks to the browser.
 - **S-4** resolved. `web/shared/model.js` owns the open states, the parent walk (`ancestry`), the declared levels (`hierarchyLevels`) and `groupBy`; label-link parsing moved to the server with B-2.
+- **S-5** resolved. `web/shared/theme.css` declares the font, text-size, spacing and radius tokens beside the colours, and `theme.test.js` fails on a literal of those kinds in any other stylesheet or in a component's inline style; the adopter guide lists every token, and a test keeps the list equal to the stylesheet.
 - **S-6** resolved. The stale comments are rewritten, and no comment describes two stacks.
 - **S-7** resolved. The "Document added" sort and its per-document history reads are removed.
 - **S-8** resolved. Raw `text/html` responses carry the CSP `sandbox allow-scripts allow-popups`.
