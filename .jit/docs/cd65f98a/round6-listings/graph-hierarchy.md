@@ -20,7 +20,7 @@ The `line` column uses the file at dispatch. The `home` column refers to the edi
 | 18 | /// carries no type label. | keep | contract | — |
 | 28 | /// The resolved hierarchy facts for one node. | keep | contract | — |
 | 29 | /// | keep | contract | — |
-| 30 | /// See the [module docs](self) for how each field is derived from the DAG. | keep | contract | — |
+| 30 | /// See the [module docs]\(self) for how each field is derived from the DAG. | keep | contract | — |
 | 31 | /// | keep | contract | — |
 | 32 | /// This type is the **single serialization path** for resolved hierarchy: every | keep | contract | — |
 | 33 | /// surface that publishes a node's parent/children/cluster/rank flattens this | keep | contract | — |
@@ -427,7 +427,7 @@ The `old line` column uses `c99fc88ee`. The homes use final line numbers. The tw
 | 252 | /// Iterate over every resolved node as `(id, facts)`. | restates |
 | 257 | /// Number of resolved nodes. | restates |
 | 262 | /// Whether the resolution is empty (no input nodes). | restates |
-| 302 | /// consulted and the input is left untouched. See the [module docs](self) for t | home hierarchy.rs:154 |
+| 302 | /// consulted and the input is left untouched. See the [module docs]\(self) for t | home hierarchy.rs:154 |
 | 303 | /// resolution rules and edge-case semantics. | home hierarchy.rs:207 |
 | 316 | // Canonical edge set: the transitive reduction, computed once for the whole | home hierarchy.rs:184 |
 | 317 | // input and read by every step below. Reducing here makes every fact a | home hierarchy.rs:184 |

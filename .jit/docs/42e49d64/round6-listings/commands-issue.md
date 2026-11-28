@@ -82,7 +82,7 @@ Line numbers are from `issue.rs` at dispatch. Homes use current line numbers. A 
 | 237 | /// agent reconstructs by hand when it only needs "state, per-gate status, and | keep | excluded | |
 | 238 | /// what is still blocking": `state`, a `{key, status}` entry per required gate | keep | excluded | |
 | 239 | /// (b1586c0d convention), and the `short_id`s of the [unmet | keep | excluded | |
-| 240 | /// dependencies](UnmetDependency). It carries no run history, description, or | keep | excluded | |
+| 240 | /// dependencies]\(UnmetDependency). It carries no run history, description, or | keep | excluded | |
 | 241 | /// enriched dependency metadata. | keep | excluded | |
 | 242 | /// | keep | excluded | |
 | 243 | /// # Examples | keep | excluded | |
