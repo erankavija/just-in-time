@@ -1,0 +1,23 @@
+{
+  "branch": null,
+  "by": "agent:poc-webui-2",
+  "command": "",
+  "commit": null,
+  "completed_at": "2026-11-28T00:08:47.004749181Z",
+  "duration_ms": null,
+  "evaluation_stability": "stable",
+  "exit_code": null,
+  "gate_key": "security-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "attested"
+  },
+  "run_id": "c85fcb6c-9374-44f1-855d-08cf1d0a1031",
+  "schema_version": 1,
+  "stage": "precheck",
+  "started_at": "2026-11-28T00:08:47.004749181Z",
+  "status": "passed",
+  "stderr": "",
+  "stdout": ""
+}

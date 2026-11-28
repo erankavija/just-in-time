@@ -28066,3 +28066,6 @@
 {"fields":["dependencies"],"id":"58a5ca93-ca9d-47c5-b9a1-56d03710565f","issue_id":"4f7ca708-7107-4328-b24f-4f4321634bb5","timestamp":"2026-11-28T18:57:13.812450342Z","type":"issue_updated","updated_by":"dependency-add"}
 {"id":"973dbe9b-fcfd-499a-ac4d-51bd6964b27f","issue_id":"e970e554-5441-4c2c-9ed6-725f75c1c001","new_count":1,"old_count":2,"removed_deps":["aba05691-5734-4d8b-87cb-d7d84fc36800"],"timestamp":"2026-11-28T18:57:13.812450342Z","type":"dependency_reduced"}
 {"id":"7b1055fb-1a23-437c-9cf2-5f27414a683a","paths":["AGENTS.md"],"timestamp":"2026-11-28T19:21:01.228722579Z","type":"files_published"}
+{"gate_key":"security-review","id":"e74b5b23-29a9-4e35-974d-181153a2b66a","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T00:08:47.004749181Z","type":"gate_passed","updated_by":"agent:poc-webui-2"}
+{"from":"ready","id":"423e1289-02f7-4444-8664-7a1543d2903e","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T00:08:47.297278579Z","to":"in_progress","type":"issue_state_changed"}
+{"assignee":"agent:poc-webui-2","id":"43be6310-f10f-4a85-aa96-845189462c96","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T00:08:47.297278579Z","type":"issue_claimed"}
