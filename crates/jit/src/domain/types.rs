@@ -44,6 +44,14 @@ impl State {
     pub fn is_terminal(self) -> bool {
         matches!(self, State::Done | State::Rejected)
     }
+
+    /// Whether this state is open work: neither terminal nor archived.
+    pub fn is_open(self) -> bool {
+        matches!(
+            self,
+            State::Backlog | State::Ready | State::InProgress | State::Gated
+        )
+    }
 }
 
 /// The terminal state an issue counts as for dependency, readiness, and

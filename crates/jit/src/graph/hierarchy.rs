@@ -80,6 +80,16 @@ impl<'a, T: HierarchyNode> HierarchyResolution<'a, T> {
         self.nodes.get(id)
     }
 
+    /// The input node `id` names, if it was in the input.
+    pub fn node(&self, id: &T::Id) -> Option<&'a T> {
+        self.source_nodes.get(id).copied()
+    }
+
+    /// Every input node, in no particular order.
+    pub fn input_nodes(&self) -> impl Iterator<Item = &'a T> + '_ {
+        self.source_nodes.values().copied()
+    }
+
     /// The nearest dominating container's id for `id`, or `None` when the node
     /// is a root (or absent).
     pub fn parent(&self, id: &T::Id) -> Option<&T::Id> {

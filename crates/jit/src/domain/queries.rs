@@ -51,6 +51,31 @@ pub fn query_listing(issues: &[Issue], filter: AllFilter<'_>) -> Vec<Issue> {
         .collect()
 }
 
+/// Issues first completed within `[after, before)`, in input order. Scans every
+/// record: no index orders issues by completion time.
+pub fn closed_within(
+    issues: &[Issue],
+    after: chrono::DateTime<chrono::Utc>,
+    before: chrono::DateTime<chrono::Utc>,
+) -> Vec<&Issue> {
+    issues
+        .iter()
+        .filter(|issue| issue.done_at.is_some_and(|at| after <= at && at < before))
+        .collect()
+}
+
+/// First completions per UTC day, oldest day first.
+pub fn completions_per_day(issues: &[Issue]) -> BTreeMap<chrono::NaiveDate, usize> {
+    issues
+        .iter()
+        .filter_map(|issue| issue.done_at)
+        .fold(BTreeMap::new(), |mut days, at| {
+            *days.entry(at.date_naive()).or_default() += 1;
+            days
+        })
+}
+
+/// Optional restrictions on available work; label patterns are AND-combined.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AvailableFilter<'a> {
     pub priority: Option<Priority>,
@@ -988,6 +1013,7 @@ mod tests {
     use super::*;
     use crate::domain::identity::IssueId;
     use crate::test_utils::issue_id;
+    use chrono::TimeZone;
 
     fn scope_of(
         container: &IssueId,
@@ -1042,6 +1068,51 @@ mod tests {
             ids_of(&query_all(&issues, filter)),
             ids_of(&second(&first(&issues))),
         );
+    }
+
+    #[test]
+    fn test_closed_within_admits_first_completions_from_after_up_to_before() {
+        let at = |h: u32| chrono::Utc.with_ymd_and_hms(2026, 1, 1, h, 0, 0).unwrap();
+        let issues: Vec<Issue> = [None, Some(1), Some(2), Some(3)]
+            .into_iter()
+            .enumerate()
+            .map(|(k, hour)| {
+                let mut issue = state_issue(k, State::Done);
+                issue.done_at = hour.map(at);
+                issue
+            })
+            .collect();
+
+        let closed: Vec<_> = closed_within(&issues, at(1), at(3))
+            .into_iter()
+            .map(|issue| issue.done_at)
+            .collect();
+        assert_eq!(closed, vec![Some(at(1)), Some(at(2))]);
+    }
+
+    #[test]
+    fn test_completions_per_day_counts_first_completions_by_utc_date() {
+        let days = [(1, 23), (2, 0), (2, 12), (5, 1)];
+        let issues: Vec<Issue> = days
+            .iter()
+            .enumerate()
+            .map(|(k, &(day, hour))| {
+                let mut issue = state_issue(k, State::Done);
+                issue.done_at = Some(
+                    chrono::Utc
+                        .with_ymd_and_hms(2026, 1, day, hour, 0, 0)
+                        .unwrap(),
+                );
+                issue
+            })
+            .chain(std::iter::once(state_issue(9, State::Ready)))
+            .collect();
+
+        let counted: Vec<(u32, usize)> = completions_per_day(&issues)
+            .into_iter()
+            .map(|(date, n)| (chrono::Datelike::day(&date), n))
+            .collect();
+        assert_eq!(counted, vec![(1, 1), (2, 2), (5, 1)]);
     }
 
     #[test]

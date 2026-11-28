@@ -8,6 +8,7 @@ use thiserror::Error;
 pub mod cycle;
 pub mod hierarchy;
 pub mod keyed;
+pub mod scope;
 
 pub use keyed::keyed_topological_order;
 
