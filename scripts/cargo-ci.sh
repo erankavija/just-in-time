@@ -26,8 +26,7 @@ set -euo pipefail
 # run starts keeps the caller's TMPDIR (scripts/caller-tmpdir-wrapper.sh).
 #
 # The run takes no host-wide lock: concurrent runs on different worktrees share
-# the host's cargo jobserver pool
-# (dev/benchmarks/cargo-ci-concurrency-fba8d478/README.md). The pool exists only
+# the host's cargo jobserver pool (measured in jit:fba8d478). The pool exists only
 # on this host; a host without it runs concurrent gates at its own risk.
 #
 # Exit codes:

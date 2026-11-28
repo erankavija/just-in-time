@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Cost-slope harness: measures every scenario declared in dev/benchmarks/cost-slope/baseline.json at
+# Cost-slope harness: measures every scenario declared in scripts/cost-slope-baseline.json at
 # N and 10N and judges each ratio c(10N)/c(N) on deterministic counters
-# (@/inv/history-independent-cost). dev/benchmarks/cost-slope/README.md records the method.
+# (@/inv/history-independent-cost). jit:25b58c05 records the method.
 #
 # Usage: benchmark-cost-slope.sh [--binary PATH] [--out FILE] [--write-baseline] [--gate-time]
 #   --binary PATH      measure this jit binary; default: build `cargo build --release --locked -p jit`

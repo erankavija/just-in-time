@@ -34,9 +34,9 @@ set -euo pipefail
 
 # Budgets — declared once here and cited elsewhere, never re-copied into prose
 # (@/inv/single-source-prose). Their justification is a measurement of the tree
-# they are enforced against plus a stated headroom rule, and it lives in
-# dev/benchmarks/rust-build-budgets/README.md, not in this file. Changing a
-# value here without re-deriving it there leaves a limit nothing measured.
+# they are enforced against plus a stated headroom rule (jit:75b46be9,
+# jit:0708d692). Changing a value here without re-measuring leaves a limit
+# nothing measured.
 readonly MAX_INTEGRATION_TARGETS=3
 readonly MAX_EXECUTABLE_BYTES=$((706 * 1024 * 1024)) # MiB; derivation in README
 readonly MAX_MAIN_RS_CODE_LINES=40
@@ -311,7 +311,7 @@ errors=()
 
 main_rs_lines=$(python3 "$SCRIPT_DIR/production-lines.py" --file "$ROOT/crates/jit/src/main.rs") || exit 2
 if [ "$main_rs_lines" -gt "$MAX_MAIN_RS_CODE_LINES" ]; then
-  errors+=("main.rs production lines: observed ${main_rs_lines}, limit ${MAX_MAIN_RS_CODE_LINES}. Corrective area: keep crates/jit/src/main.rs limited to parsing, bootstrap, dispatch, rendering and exit (dev/benchmarks/rust-build-budgets/README.md).")
+  errors+=("main.rs production lines: observed ${main_rs_lines}, limit ${MAX_MAIN_RS_CODE_LINES}. Corrective area: keep crates/jit/src/main.rs limited to parsing, bootstrap, dispatch, rendering and exit.")
 fi
 
 # REQ-01: integration-test target count from `cargo metadata`.
@@ -319,7 +319,7 @@ metadata=$(read_metadata)
 target_count=$(printf '%s' "$metadata" \
   | jq '[.packages[].targets[] | select(.kind[] == "test")] | length')
 if [ "$target_count" -gt "$MAX_INTEGRATION_TARGETS" ]; then
-  errors+=("integration-test targets: observed ${target_count}, limit ${MAX_INTEGRATION_TARGETS}. Corrective area: consolidate top-level crates/jit/tests/*.rs entry points into cohesive suites (dev/benchmarks/rust-build-budgets/README.md).")
+  errors+=("integration-test targets: observed ${target_count}, limit ${MAX_INTEGRATION_TARGETS}. Corrective area: consolidate top-level crates/jit/tests/*.rs entry points into cohesive suites.")
 fi
 
 # REQ-01: inspect the exact ELF DT_NEEDED entries of both shipped executables.
@@ -406,7 +406,7 @@ for exe in "${executables[@]}"; do
   executable_bytes=$((executable_bytes + size))
 done
 if [ "$executable_bytes" -gt "$MAX_EXECUTABLE_BYTES" ]; then
-  errors+=("active test executables: observed ${executable_bytes} bytes across ${#executables[@]} unique executables, limit ${MAX_EXECUTABLE_BYTES} bytes. Corrective area: shrink per-executable debug payload or consolidate suites (dev/benchmarks/rust-build-budgets/README.md).")
+  errors+=("active test executables: observed ${executable_bytes} bytes across ${#executables[@]} unique executables, limit ${MAX_EXECUTABLE_BYTES} bytes. Corrective area: shrink per-executable debug payload or consolidate suites.")
 fi
 
 # REQ-03: build/gate policy assertions against the injected policy sources.

@@ -298,15 +298,15 @@ from `cargo metadata` and `cargo test --workspace --no-run --message-format=json
 a `target/` directory scan, which would include stale per-hash artifacts. The checker also
 caps `crates/jit/src/main.rs` at `MAX_MAIN_RS_CODE_LINES`, using the shared
 `scripts/production-lines.py --file` counter. Budget constants are declared once in the
-checker and derived from a measurement of this tree and a stated headroom rule in
-[dev/benchmarks/rust-build-budgets/README.md](benchmarks/rust-build-budgets/README.md).
+checker and derived from a measurement of this tree and a stated headroom rule
+(jit:75b46be9, jit:0708d692).
 
 ### Per-test limits
 
 [`.config/nextest.toml`](../.config/nextest.toml) declares periods by layer: the unit layer
 is lib and bin targets (inline `#[cfg(test)]` tests), and the integration layer is every
-`crates/*/tests/*` target, selected by nextest's `kind(test)` filter. The periods are derived in
-[dev/benchmarks/per-test-durations-1eb949a5/README.md](benchmarks/per-test-durations-1eb949a5/README.md).
+`crates/*/tests/*` target, selected by nextest's `kind(test)` filter. The periods derive from
+measured per-test durations (jit:1eb949a5).
 
 Ordinary CI (`scripts/cargo-ci.sh`, including `--suite`) uses the default nextest profile.
 A test past its layer's period is reported as `SLOW` and runs to completion; slowness alone
@@ -327,11 +327,8 @@ below attributes what the slowest tests spend their time on.
 A separate benchmark threshold — at most 10 GiB for the complete fresh validation target
 directory — is validated by the protocol below once per build-topology
 change, not re-checked on every gate run: a full clean rebuild on every gate invocation would
-defeat the point of the incremental-build policy described next. See
-[dev/benchmarks/rust-build-efficiency/report.md](benchmarks/rust-build-efficiency/report.md)
-("Comparison and acceptance thresholds") for the acceptance criteria and the measured
-comparison they were applied to; "Benchmarking a build-topology change" below describes the
-harness that produces both.
+defeat the point of the incremental-build policy described next. "Benchmarking a
+build-topology change" below describes the harness that measures it.
 
 ### Build profile and dependency-feature policy
 
@@ -339,9 +336,8 @@ harness that produces both.
   `debug = "line-tables-only"`: enough for line-number backtraces on a local failure, without
   embedding the full debugger payload (type info, macro expansions) that dominates a test
   executable's size. `split-debuginfo = "unpacked"` moves debug information into separate
-  `.dwo` files; keep the build tree for source-line backtraces. The measured
-  size reduction and a panic reproduction are recorded in
-  [the build-budget derivation](benchmarks/rust-build-budgets/README.md).
+  `.dwo` files; keep the build tree for source-line backtraces. The size reduction was
+  measured with a panic reproduction (jit:57d0eb79).
 - **Dependency optimization** — `[profile.dev.package."*"]` sets `opt-level = 1`, so third-party
   crates are compiled optimized while workspace crates keep the debug profile's compile times.
   Level 1 is the measured selection over level 2, which ran no faster and cost about twice the
@@ -349,15 +345,13 @@ harness that produces both.
   The suite runs dependency code far more often than it compiles it: its CPU profile is spread
   across SHA-256 over whole build artifacts, TOML parsing, and JSON serialization, none of which
   is workspace code. A package override changes no other profile key, so `debug-assertions` and
-  `overflow-checks` still hold everywhere. The measured build cost of the override, against the
-  matched unoptimized arm and both fixed 25% ceilings, is in
-  [dev/benchmarks/dependency-profile-6d10e5d4/](benchmarks/dependency-profile-6d10e5d4/).
+  `overflow-checks` still hold everywhere. jit:6d10e5d4 measured the override's build cost
+  against the matched unoptimized arm and both fixed 25% ceilings.
 - **Incremental compilation** — `[profile.dev]` keeps incremental compilation enabled for
   interactive development. `[profile.test]` sets `incremental = false`, so ordinary workspace
   test builds do not create incremental state under `target`; this policy is enforced by
   `build_profile_policy_tests.rs` and does not depend on remembering a Cargo environment
-  override. The build-budget measurements and provenance are in
-  [dev/benchmarks/rust-build-budgets/README.md](benchmarks/rust-build-budgets/README.md).
+  override.
 - **Shared compiler cache** — when `sccache` is on `PATH` and no wrapper is set,
   `scripts/cargo-ci.sh` selects it as `RUSTC_WRAPPER`. Every wrapper the run uses, selected or
   explicit, runs through `scripts/caller-tmpdir-wrapper.sh`, which restores the caller's `TMPDIR`
@@ -365,8 +359,7 @@ harness that produces both.
   diagnostic run that must bypass the cache. Opting an existing target directory into a wrapper
   changes Cargo fingerprints, so remove its stale artifacts first if disk headroom is limited.
 - **Concurrent gates** — `scripts/cargo-ci.sh` takes no host lock: concurrent runs on different
-  worktrees share the host's cargo jobserver pool, measured in
-  [dev/benchmarks/cargo-ci-concurrency-fba8d478/README.md](benchmarks/cargo-ci-concurrency-fba8d478/README.md).
+  worktrees share the host's cargo jobserver pool, measured in jit:fba8d478.
   The pool exists only on this host. Benchmark and profiling scripts still queue on
   `${XDG_RUNTIME_DIR:-/tmp}/cargo-ci.lock` (`CARGO_CI_BUILD_LOCK` overrides the path) so their
   timings run alone. Run compilation-heavy focused checks as
@@ -389,9 +382,8 @@ warnings` followed by `cargo test --workspace --no-run`, each timed) and at leas
 rebuild samples (the same sequence as setup, then one fixed, reversible, comment-only probe
 line appended to `crates/jit/src/lib.rs`, a second timed `test --no-run` for the incremental
 rebuild, and the file restored byte-for-byte and verified against `git show HEAD:...`), and
-reports the median of each. Run it with `./scripts/benchmark-rust-build.sh`; see
-[dev/benchmarks/rust-build-efficiency/report.md](benchmarks/rust-build-efficiency/report.md)
-for the story's own recorded comparison and acceptance verdict.
+reports the median of each. Run it with `./scripts/benchmark-rust-build.sh`; it writes
+its results under `target/benchmarks/rust-build-efficiency`.
 
 ### Diagnosing a budget-checker failure
 
@@ -417,12 +409,11 @@ test target or dependency feature:
 
 ## 5. Inherent Test Costs
 
-`dev/benchmarks/suite-profile.json` (contract `suite-timing-evidence`) records a warm
-per-test duration, `warm_duration_ms`, for every test nextest ran in the default
-`cargo nextest run --workspace` invocation — 4,481 tests at revision `cb8d42c3`, cache
-state warm, one warmup run ahead of the measured run, `ceil(exec_time_seconds * 1000)`.
-It predates the redo-record cutover and is stale against the current suite: refresh it with
-`./scripts/profile-test-suite.sh` before adding a row below or changing a figure.
+`./scripts/profile-test-suite.sh` writes `target/suite-profile.json` (contract
+`suite-timing-evidence`): a warm per-test duration, `warm_duration_ms`, for every test
+nextest ran in the default `cargo nextest run --workspace` invocation, cache state warm,
+one warmup run ahead of the measured run, `ceil(exec_time_seconds * 1000)`. Run it before
+adding a row below or changing a figure.
 The separate timing run enforces each layer's per-test limit (section 4). The tables below
 attribute cost, not risk: for every test whose
 measured cost is a direct consequence of the property it proves — a real subprocess, a
@@ -495,7 +486,7 @@ fixture at its model limits directly through the CLI; the rest of this table pay
 durable-publication machinery at smaller scale, often several times per test. How
 publication cost grows with repository scale is gated by
 [`scripts/benchmark-cost-slope.sh`](../scripts/benchmark-cost-slope.sh)
-([dev/benchmarks/cost-slope/](benchmarks/cost-slope/README.md)).
+against `scripts/cost-slope-baseline.json`.
 
 | Test | Warm (ms) |
 | --- | ---: |

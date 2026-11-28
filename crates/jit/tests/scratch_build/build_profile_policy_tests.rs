@@ -8,7 +8,7 @@
 //!
 //! Dependency packages use `[profile.dev.package."*"].opt-level = 1` because
 //! compiled dependency code runs in every test process. The level-1 choice is
-//! supported by `dev/benchmarks/dependency-profile-6d10e5d4/` measurements.
+//! supported by jit:6d10e5d4 measurements.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -241,7 +241,7 @@ fn test_dev_profile_package_override_sets_dependency_opt_level_to_one() {
         "[profile.dev.package.\"*\"].opt-level must stay 1: dependencies are \
          compiled once and then executed by every test process, so their \
          unoptimized code is repeated cost, and level 1 was the measured \
-         selection over level 2 (dev/benchmarks/dependency-profile-6d10e5d4/)"
+         selection over level 2 (jit:6d10e5d4)"
     );
 }
 

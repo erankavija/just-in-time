@@ -3,8 +3,8 @@
 
 Builds every declared fixture shape at N and 10N, measures each scenario with per-child counters,
 and writes one verdict document. Shapes, scenarios and the enforced set are data in
-dev/benchmarks/cost-slope/baseline.json; this file owns the shape generators, sizes and thresholds,
-whose reasons dev/benchmarks/cost-slope/README.md records. Exit 0 pass, 1 verdict failure, 75 when
+scripts/cost-slope-baseline.json; this file owns the shape generators, sizes and thresholds
+(jit:25b58c05). Exit 0 pass, 1 verdict failure, 75 when
 the host cannot measure.
 """
 import argparse
@@ -531,7 +531,7 @@ def run(args):
             raise EnvFault(f"{name} not found")
     proc_io()
     os.close(instruction_counter())
-    baseline_path = Path(args.baseline or Path(args.root) / "dev/benchmarks/cost-slope/baseline.json")
+    baseline_path = Path(args.baseline or Path(args.root) / "scripts/cost-slope-baseline.json")
     try:
         declared = json.loads(baseline_path.read_text())
         scenarios = [resolve(spec, declared["shapes"]) for spec in declared["scenarios"]]
@@ -594,7 +594,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--binary", required=True)
-    parser.add_argument("--root", required=True, help="repository holding dev/benchmarks/cost-slope")
+    parser.add_argument("--root", required=True, help="repository holding scripts/cost-slope-baseline.json")
     parser.add_argument("--build-seconds", type=float)
     parser.add_argument("--baseline")
     parser.add_argument("--out")

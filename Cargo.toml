@@ -14,14 +14,14 @@ authors = ["erankavija"]
 
 [profile.dev]
 # Line-number backtraces without the full debugger payload (type info, macro
-# expansions) that dominated a representative test executable's size (jit:57d0eb79;
-# that measurement's provenance, and the executable-bytes budget this profile
-# keeps the tree inside, are in dev/benchmarks/rust-build-budgets/README.md).
+# expansions) that dominated a representative test executable's size (jit:57d0eb79).
+# The executable-bytes budget this profile keeps the tree inside is derived in
+# jit:75b46be9.
 # `incremental` is stated explicitly rather than left at an undocumented Cargo
 # default. It governs gate runs too: scripts/cargo-ci.sh no longer overrides it,
 # because a gate run against a warm target directory does have a later rebuild
 # to amortize against — every agent worktree run and every local re-check is one
-# (dev/benchmarks/rust-build-budgets/README.md, "Provenance").
+# (jit:0708d692).
 debug = "line-tables-only"
 split-debuginfo = "unpacked"
 incremental = true

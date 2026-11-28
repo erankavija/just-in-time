@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Produce the repository-owned `suite-timing-evidence` artifact consumed by
+# Produce the `suite-timing-evidence` artifact consumed by
 # nextest policy selection and inherently-costly-test attribution. The measured
 # run deliberately has the same workspace selection as scripts/cargo-ci.sh;
 # only its pinned, versioned JSON-plus reporter is different.
@@ -13,7 +13,7 @@ set -euo pipefail
 #
 # Environment:
 #   PROFILE_TEST_SUITE_OUTPUT  Artifact path (default:
-#                              dev/benchmarks/suite-profile.json)
+#                              target/suite-profile.json)
 #   CARGO_CI_BUILD_LOCK        Host-wide build lock shared with the benchmark scripts
 #   CARGO_CI_LOCK_TIMEOUT      Seconds to wait for that lock (default 1800)
 #
@@ -25,7 +25,7 @@ set -euo pipefail
 readonly PINNED_NEXTEST_VERSION="0.9.152"
 readonly MESSAGE_FORMAT="libtest-json-plus"
 readonly MESSAGE_FORMAT_VERSION="0.1"
-readonly DEFAULT_OUTPUT="dev/benchmarks/suite-profile.json"
+readonly DEFAULT_OUTPUT="target/suite-profile.json"
 
 die() {
   printf 'profile-test-suite: %s\n' "$*" >&2
@@ -57,7 +57,7 @@ except (OSError, json.JSONDecodeError) as error:
 required = {
     "contract": "suite-timing-evidence",
     "schema_version": 1,
-    "artifact": "dev/benchmarks/suite-profile.json",
+    "artifact": "target/suite-profile.json",
 }
 for key, value in required.items():
     if artifact.get(key) != value:
@@ -176,7 +176,7 @@ if not tests:
 artifact = {
     "contract": "suite-timing-evidence",
     "schema_version": 1,
-    "artifact": "dev/benchmarks/suite-profile.json",
+    "artifact": "target/suite-profile.json",
     "source": {"revision": revision, "dirty": dirty == "true"},
     "method": {
         "runner_selection": ["cargo", "nextest", "run", "--workspace"],

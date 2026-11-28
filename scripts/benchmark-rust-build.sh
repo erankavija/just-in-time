@@ -45,7 +45,7 @@ set -euo pipefail
 #     target count or the executable-byte total, since Cargo compiles each
 #     doctest as an ephemeral per-case binary with no stable path to size.
 #
-# Outputs (under BENCH_OUT_DIR, default dev/benchmarks/rust-build-efficiency):
+# Outputs (under BENCH_OUT_DIR, default target/benchmarks/rust-build-efficiency):
 #   baseline.json                  — environment + every clean/rebuild sample + medians
 #   pre-change-test-inventory.json — every test case, its target and ignored status, sizes
 #   raw/<sample-name>/*.log        — raw stdout+stderr of every timed command in that sample
@@ -53,7 +53,7 @@ set -euo pipefail
 # Environment overrides:
 #   BENCH_CLEAN_SAMPLES     number of clean samples (default 3)
 #   BENCH_REBUILD_SAMPLES   number of rebuild samples (default 3)
-#   BENCH_OUT_DIR           output directory (default dev/benchmarks/rust-build-efficiency)
+#   BENCH_OUT_DIR           output directory (default target/benchmarks/rust-build-efficiency)
 #   BENCH_TARGET_BASE       disk-backed base dir for isolated CARGO_TARGET_DIRs
 #                           (default ${XDG_CACHE_HOME:-$HOME/.cache}/jit-benchmark-rust-build);
 #                           each sample gets its own subdirectory, removed after
@@ -98,7 +98,7 @@ set -euo pipefail
 
 CLEAN_SAMPLES="${BENCH_CLEAN_SAMPLES:-3}"
 REBUILD_SAMPLES="${BENCH_REBUILD_SAMPLES:-3}"
-OUT_DIR="${BENCH_OUT_DIR:-dev/benchmarks/rust-build-efficiency}"
+OUT_DIR="${BENCH_OUT_DIR:-target/benchmarks/rust-build-efficiency}"
 TARGET_BASE="${BENCH_TARGET_BASE:-${XDG_CACHE_HOME:-$HOME/.cache}/jit-benchmark-rust-build}"
 INVENTORY_SAMPLE="${BENCH_INVENTORY_SAMPLE:-1}"
 PROBE_FILE="${BENCH_PROBE_FILE:-crates/jit/src/lib.rs}"
@@ -362,7 +362,7 @@ PYEOF
 }
 
 # generate_test_inventory <target_dir> <sample_raw_dir>
-# Derives dev/benchmarks/.../pre-change-test-inventory.json from a completed
+# Derives <BENCH_OUT_DIR>/pre-change-test-inventory.json from a completed
 # clean build's isolated target dir, and prints
 # {"target_dir_bytes":N,"unique_active_test_executable_bytes":N} to stdout for
 # the caller to fold into that clean sample's baseline.json record. Reuses

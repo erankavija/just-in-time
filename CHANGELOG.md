@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- Removed committed benchmark evidence (`dev/benchmarks/`) and the unreferenced
+  scripts `agent-init-demo-project.sh`, `test-ci-local.sh`, `test-ci-manual.sh`,
+  `test-concurrent-access.sh`, `test-label-hierarchy-walkthrough.sh`, and
+  `validate-setup.sh`. The cost-slope gate reads
+  `scripts/cost-slope-baseline.json`; `profile-test-suite.sh` and
+  `benchmark-rust-build.sh` write under `target/`.
+
 - Removed the Docker image, `docker-compose.yml`, and the container deployment
   guide (`@/charter/D-35`). Serve the API and web UI with the `jit-server`
   binary from the release archive.
