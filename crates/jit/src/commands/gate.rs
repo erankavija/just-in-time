@@ -727,10 +727,6 @@ mod tests {
         );
     }
 
-    /// REQ-03 (jit:1d59070d): a bare pass_gate on a manual gate — no `by` —
-    /// must not silently record a pass. A manual gate has no checker to run,
-    /// so evaluating it without an attestor is indistinguishable from an
-    /// unverified pass.
     #[test]
     fn test_manual_pass_of_manual_gate_without_by_fails() {
         let executor = setup();
