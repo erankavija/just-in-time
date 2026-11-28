@@ -26,6 +26,8 @@
 /* Where zooming would clip the mark after a bar (shared/container.js cuePlace): inside its visible end on the
    fill, before its visible start when only a sliver shows, or not at all outside the plotted range. */
 .bar-i.cue-inside::after { left: calc(var(--cue-at) - 1.1em); margin-left: 0; color: var(--on-state); }
+/* Its label stops, with an ellipsis, before the mark (--label-end, from the bar's left edge, less the bar's padding). */
+.bar-i.cue-inside .lbl { max-width: max(0px, calc(var(--label-end) - var(--space-6))); }
 .bar-i.cue-before::after { left: calc(var(--cue-at) - 1.2em); margin-left: 0; }
 .bar-i.cue-none::after { content: none; }
 /* A start the record does not hold: a dotted cap, leaving the state's fill and cue as they are. */

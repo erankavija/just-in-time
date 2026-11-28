@@ -28,18 +28,19 @@ const CUE_INSET = 2;
  * enough of it shows; before its visible start when only a sliver shows;
  * nowhere when no part of it shows. `seen` is the plot's span the viewer can
  * see, in plot px: its scroll position to its client width, a scrollbar
- * excluded. `cueAt` is the anchor, in px from the bar's left edge.
+ * excluded. `cueAt` is the anchor, in px from the bar's left edge; with the
+ * mark inside, `labelEnd` is where the bar's label must stop to leave it clear.
  * @param {number} left @param {number} width @param {{from: number, to: number}} seen
- * @returns {{cue: 'after'|'inside'|'before'|'none', cueAt: number}}
+ * @returns {{cue: 'after'|'inside'|'before'|'none', cueAt: number, labelEnd: number}}
  */
 export function cuePlace(left, width, seen) {
   const right = seen.to - CUE_INSET;
   const start = Math.max(left, seen.from);
   const end = Math.min(left + width, right);
-  if (end <= start) return { cue: 'none', cueAt: 0 };
-  if (left + width + CUE_ROOM <= right) return { cue: 'after', cueAt: width };
-  if (end - start >= CUE_ROOM) return { cue: 'inside', cueAt: end - left };
-  return { cue: 'before', cueAt: start - left };
+  if (end <= start) return { cue: 'none', cueAt: 0, labelEnd: width };
+  if (left + width + CUE_ROOM <= right) return { cue: 'after', cueAt: width, labelEnd: width };
+  if (end - start >= CUE_ROOM) return { cue: 'inside', cueAt: end - left, labelEnd: end - left - CUE_ROOM - CUE_INSET };
+  return { cue: 'before', cueAt: start - left, labelEnd: width };
 }
 
 /**
