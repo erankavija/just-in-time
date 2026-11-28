@@ -96,8 +96,6 @@ fn label_size_schema(namespace: &str, min: u32, max: Option<u32>) -> Value {
 }
 
 fn label_count_schema(namespace: &str, value: &str, min: u32, max: Option<u32>) -> Value {
-    // Build the array sub-schema directly as a JSON object so no fallible
-    // downcast (and therefore no panic path) is needed in library code.
     let mut obj = serde_json::Map::new();
     obj.insert("type".to_string(), json!("array"));
     obj.insert("contains".to_string(), json!({ "const": value }));
@@ -122,8 +120,6 @@ fn label_count_schema(namespace: &str, value: &str, min: u32, max: Option<u32>) 
             }
         }
     });
-    // The value must appear at least once unless `min` was explicitly 0, which
-    // requires the namespace array to exist.
     if min >= 1 {
         schema["properties"]["labels"]["required"] = json!([namespace]);
     }
@@ -193,9 +189,6 @@ fn desugar_require_section(heading: &str) -> Value {
 
 /// Desugar a `require-doc-type` shorthand into a schema asserting that
 /// `doc_types` contains the value.
-///
-/// `doc_types` is an array of distinct document-type strings on the projection;
-/// requiring a value means the array must `contain` that constant.
 fn desugar_require_doc_type(doc_type: &str) -> Value {
     json!({
         "type": "object",
@@ -445,11 +438,11 @@ mod tests {
             }
         });
         let cases = vec![
-            json!({ "labels": {} }),                    // absent ns -> accept (vacuous)
-            json!({ "labels": { "req": [] } }),         // empty -> accept
+            json!({ "labels": {} }),
+            json!({ "labels": { "req": [] } }), // empty -> accept
             json!({ "labels": { "req": ["REQ-01"] } }), // matches -> accept
             json!({ "labels": { "req": ["REQ-01", "REQ-99"] } }), // all match -> accept
-            json!({ "labels": { "req": ["bad"] } }),    // no match -> reject
+            json!({ "labels": { "req": ["bad"] } }), // no match -> reject
             json!({ "labels": { "req": ["REQ-01", "nope"] } }), // one bad -> reject
         ];
         assert_equivalent(&desugared, &handwritten, &cases);
