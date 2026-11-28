@@ -82,7 +82,9 @@ export function makeSnapshot(specs) {
     documents: s.docs ?? [],
   }));
   const graph = { count: nodes.length, nodes, edges, total: nodes.length };
-  return toSnapshot({ graph, hierarchy: HIERARCHY, project: 'fixture', loadedAt: NOW }, { records });
+  // As if the server had resolved each spec's id and short id for the reads that named them.
+  const named = specs.flatMap((s, i) => [s.id, ids[i]].map((id) => /** @type {[string, string]} */ ([id, full(s.id)])));
+  return toSnapshot({ graph, hierarchy: HIERARCHY, project: 'fixture', loadedAt: NOW }, { records, named });
 }
 
 /** @param {string} short */

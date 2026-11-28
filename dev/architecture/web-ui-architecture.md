@@ -26,7 +26,9 @@ timeline the records closed in its range and the completion histogram, a
 container its subtree, an issue or document page one record and its
 neighbourhood, the feed its event pages. No view reads the whole history
 (`@/inv/history-independent-cost`). Markdown and labels ask `GET /api/resolve`
-where their references lead.
+where their references lead. The server indexes each repository version once
+(hierarchy, dependents, open set, completion order, link facts), so a scoped
+read looks up only the records it selects.
 
 ## State
 

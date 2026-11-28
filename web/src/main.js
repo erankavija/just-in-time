@@ -89,7 +89,14 @@ function App() {
   const complete = baseData !== undefined && !pending.includes(undefined) && !problem;
   const snapshot = useMemo(() => {
     const [r, a, l] = [loaded(record), loaded(around), loaded(list)];
-    return complete && baseData ? toSnapshot(baseData, { graphs: a ? [a] : [], lists: l ? [l] : [], records: r ? [r] : [] }) : null;
+    return complete && baseData
+      ? toSnapshot(baseData, {
+          graphs: a ? [a] : [],
+          lists: l ? [l] : [],
+          records: r ? [r] : [],
+          named: r && reads.record ? [[reads.record, r.id]] : [],
+        })
+      : null;
   }, [complete, base, record, around, list]);
   const shell = useMemo(() => (baseData ? toSnapshot(baseData) : null), [base]);
   if (problem) return html`<div class="message">Failed to load: ${problem.error}</div>`;

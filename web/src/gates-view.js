@@ -1,13 +1,14 @@
 // Gates section of the issue detail: one expandable row per required gate.
-// The issue's gate runs are fetched once, when a row is first opened. Run
-// output is rendered as text nodes, never as HTML.
+// The issue's gate runs are read through the shared loader when a row is first
+// opened, keyed by issue. Run output is rendered as text nodes, never as HTML.
 
 import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import { errorText, loadGateRuns } from '../shared/api.js';
+import { loadGateRuns } from '../shared/api.js';
 import { gateRows, latestRun } from '../shared/gates.js';
 import { formatTime } from '../shared/time.js';
+import { failed, useLoad } from './load.js';
 
 const html = htm.bind(h);
 
@@ -15,18 +16,17 @@ const html = htm.bind(h);
 
 /** @param {{rec: import('../shared/time.js').IssueRecord, api: string}} props */
 export function Gates({ rec, api }) {
-  const [runs, setRuns] = useState(/** @type {GateRun[] | 'loading' | {error: string} | null} */ (null));
+  // The issue whose runs were asked for; another issue's rows start closed.
+  const [opened, setOpened] = useState(/** @type {string|null} */ (null));
+  const read = useLoad(opened === rec.id ? `gate-runs ${api} ${rec.id}` : null, () => loadGateRuns(api, rec.id));
+  const runs = opened === rec.id ? (read ?? 'loading') : null;
   const rows = gateRows(rec);
   if (!rows.length) return null;
-  const load = () => {
-    if (runs !== null) return;
-    setRuns('loading');
-    loadGateRuns(api, rec.id).then(setRuns, (e) => setRuns({ error: errorText(e) }));
-  };
+  const load = () => setOpened(rec.id);
   /** @param {string} key */
   const run = (key) => {
     if (runs === null || runs === 'loading') return html`<div class="muted">Loading…</div>`;
-    if (!Array.isArray(runs)) return html`<div class="muted">Could not load the gate runs: ${runs.error}</div>`;
+    if (failed(runs)) return html`<div class="muted">Could not load the gate runs: ${runs.error}</div>`;
     const r = latestRun(runs, key);
     if (!r) return html`<div class="muted">No run recorded.</div>`;
     return html`<div class="gate-run">

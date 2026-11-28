@@ -17,6 +17,7 @@
  * @property {IssueRecord[]} issues  The loaded full records.
  * @property {Map<string, GraphNode>} byId
  * @property {Map<string, IssueRecord>} records
+ * @property {Map<string, string>} named  The full id the server resolved each id a read named to.
  * @property {number} loadedAt
  */
 /** @typedef {{graph: GraphData, hierarchy: Hierarchy, project: string, loadedAt: number}} Base */
@@ -86,6 +87,13 @@ export function loadItems(origin, kind, q) {
   );
   return getJson(`${origin}/api/items${q ? '/search' : ''}?${query}`);
 }
+
+/**
+ * The items issue `id` declares, read from its record alone.
+ * @param {string} origin @param {string} id
+ * @returns {Promise<{count: number, items: import('./project.js').Item[]}>}
+ */
+export const loadIssueItems = (origin, id) => getJson(`${origin}/api/items?${new URLSearchParams({ issue: id })}`);
 
 /**
  * The item an engine address resolves to, with the issues linking it and,
@@ -175,10 +183,11 @@ export function loadResolution(origin, { issue, document, links = [], addresses 
  * The base composed with what a view loaded: graph parts merge by node id,
  * field by field, and records join them.
  * @param {Base & {total?: number}} base
- * @param {{graphs?: GraphData[], lists?: IssueList[], records?: IssueRecord[]}} loaded
+ * @param {{graphs?: GraphData[], lists?: IssueList[], records?: IssueRecord[], named?: [string, string][]}} loaded
+ *   `named` pairs an id a read named with the full id of the record the server returned for it.
  * @returns {Snapshot}
  */
-export function toSnapshot(base, { graphs = [], lists = [], records = [] } = {}) {
+export function toSnapshot(base, { graphs = [], lists = [], records = [], named = [] } = {}) {
   const parts = [base.graph, ...graphs, ...lists.map((l) => ({ count: l.nodes.length, nodes: l.nodes, edges: [] }))];
   // Field by field, later parts winning: a brief list's slim node keeps what a fuller read said.
   /** @type {Map<string, GraphNode>} */
@@ -194,6 +203,7 @@ export function toSnapshot(base, { graphs = [], lists = [], records = [] } = {})
     issues,
     byId,
     records: new Map(issues.map((r) => [r.id, r])),
+    named: new Map(named),
     loadedAt: base.loadedAt,
   };
 }

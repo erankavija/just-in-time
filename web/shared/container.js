@@ -18,16 +18,14 @@ export const MIN_BAR = 6;
 const LABEL_INSIDE = 280;
 
 /**
- * Resolve a full id or a unique short-id prefix.
+ * The node `id` names: a full id, or an id a read named, by the full id the
+ * server resolved it to.
  * @param {Snapshot} snapshot
  * @param {string|null} id
  */
 export function findIssue(snapshot, id) {
   if (!id) return null;
-  const exact = snapshot.byId.get(id);
-  if (exact) return exact;
-  const matches = snapshot.graph.nodes.filter((n) => n.id.startsWith(id));
-  return matches.length === 1 ? matches[0] : null;
+  return snapshot.byId.get(snapshot.named.get(id) ?? id) ?? null;
 }
 
 /**
@@ -132,7 +130,12 @@ export function issueDetail(snapshot, id) {
   const summary = (/** @type {string} */ depId) => {
     const r = snapshot.records.get(depId);
     const n = snapshot.byId.get(depId);
-    return { id: depId, short_id: n?.short_id ?? depId.slice(0, 8), title: r?.title ?? n?.label ?? '', state: r?.state ?? n?.state ?? '' };
+    return {
+      id: depId,
+      short_id: n?.short_id ?? r?.short_id ?? depId,
+      title: r?.title ?? n?.label ?? '',
+      state: r?.state ?? n?.state ?? '',
+    };
   };
   return {
     rec,

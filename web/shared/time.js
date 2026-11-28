@@ -45,6 +45,19 @@ const addDays = (t, n) => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
 };
 
+/** `n` local clock hours after `t`; across a daylight-saving change the clock skips or repeats an hour. @param {number} t @param {number} n */
+const addHours = (t, n) => {
+  const d = new Date(t);
+  const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + n).getTime();
+  return at > t ? at : t + n * HOUR;
+};
+
+/** The first local hour after `t` that is a multiple of `n`. @param {number} t @param {number} n */
+const nextLocalHour = (t, n) => {
+  const d = new Date(t);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), (Math.floor(d.getHours() / n) + 1) * n).getTime();
+};
+
 /** Local Monday midnight at or before `t`. @param {number} t */
 const weekStart = (t) => addDays(t, -((new Date(t).getDay() + 6) % 7));
 
@@ -221,12 +234,12 @@ export function timeTicks(range, width, minGap = 80) {
         ? addDays(weekStart(t), 7)
         : step >= DAY
           ? addDays(t, 1)
-          : Math.ceil(t / step) * step;
+          : nextLocalHour(t, step / HOUR);
   const first = align(range.start - 1);
   /** @type {number[]} */
   const ats = [];
   const next = (/** @type {number} */ t) =>
-    step >= 30 * DAY ? addMonths(t, Math.round(step / (30 * DAY))) : step >= DAY ? addDays(t, step / DAY) : t + step;
+    step >= 30 * DAY ? addMonths(t, Math.round(step / (30 * DAY))) : step >= DAY ? addDays(t, step / DAY) : addHours(t, step / HOUR);
   for (let t = first; t <= range.end; t = next(t)) ats.push(t);
   return ats.map((at) => ({ at, label: tickLabel(at, step) }));
 }

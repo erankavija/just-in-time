@@ -5,7 +5,7 @@
 import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import { ApiError, errorText, loadItems, ORIGIN, showItem } from '../shared/api.js';
+import { ApiError, errorText, loadIssueItems, ORIGIN, showItem } from '../shared/api.js';
 import { capItems } from '../shared/project.js';
 import { cardRoute } from '../shared/routes.js';
 import { CopyButton } from './copy-button.js';
@@ -80,7 +80,7 @@ export function ItemView({ params }) {
 export function IssueItems({ shortId, api }) {
   const [opened, setOpened] = useState(/** @type {string|null} */ (null));
   const read = useLoad(opened === shortId ? `issue-items:${api}:${shortId}` : null, () =>
-    loadItems(api, '', shortId).then((r) => r.items.filter((i) => i.scope === shortId)),
+    loadIssueItems(api, shortId).then((r) => r.items),
   );
   const items = opened === shortId ? (read ?? 'loading') : null;
   return html`<details class="items" onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && setOpened(shortId)}>

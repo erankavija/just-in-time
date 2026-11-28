@@ -34,18 +34,28 @@ test('test_weeklyCompletions_counts_every_done_issue_once_in_contiguous_weeks', 
 });
 
 /**
- * `weeklyCompletions(days, now)` as [local start date and hour, count] pairs, computed in a child process in
- * `America/Los_Angeles`, so this process's time zone stays as it is.
- * @param {{day: string, count: number}[]} days @param {[number, number, number]} now  Local year, month index, day.
+ * The JSON `expression` prints, evaluated over time.js in a child process in
+ * time zone `zone`, so this process's time zone stays as it is.
+ * @param {string} zone @param {string} expression
  */
-function weeksInLosAngeles(days, now) {
+function inZone(zone, expression) {
   const script = `
-    const { weeklyCompletions } = await import(${JSON.stringify(new URL('./time.js', import.meta.url).href)});
-    const weeks = weeklyCompletions(${JSON.stringify(days)}, new Date(...${JSON.stringify(now)}).getTime());
-    console.log(JSON.stringify(weeks.map((w) => [new Date(w.start).toDateString(), new Date(w.start).getHours(), w.count])));`;
-  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, TZ: 'America/Los_Angeles' } });
+    const { weeklyCompletions, timeTicks } = await import(${JSON.stringify(new URL('./time.js', import.meta.url).href)});
+    console.log(JSON.stringify(${expression}));`;
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, TZ: zone } });
   return JSON.parse(String(out));
 }
+
+/**
+ * `weeklyCompletions(days, now)` in Los Angeles as [local start date, start hour, count].
+ * @param {{day: string, count: number}[]} days @param {[number, number, number]} now  Local year, month index, day.
+ */
+const weeksInLosAngeles = (days, now) =>
+  inZone(
+    'America/Los_Angeles',
+    `weeklyCompletions(${JSON.stringify(days)}, new Date(...${JSON.stringify(now)}).getTime())
+      .map((w) => [new Date(w.start).toDateString(), new Date(w.start).getHours(), w.count])`,
+  );
 
 test('test_weeklyCompletions_puts_each_day_in_the_week_its_date_names_west_of_utc', () => {
   assert.deepEqual(
@@ -80,6 +90,23 @@ test('test_weeklyCompletions_keeps_weeks_apart_at_local_midnight_across_a_daylig
       ['Mon Mar 16 2026', 0, 3],
     ],
   );
+});
+
+test('test_timeTicks_mark_whole_local_hours_across_a_daylight_saving_change_and_a_half_hour_zone', () => {
+  // Two days at 800 px pick six-hour ticks; Los Angeles springs forward on 8 March 2026, Kolkata is UTC+5:30.
+  for (const zone of ['America/Los_Angeles', 'Asia/Kolkata']) {
+    const hours = inZone(
+      zone,
+      `timeTicks({ start: new Date(2026, 2, 7, 1).getTime(), end: new Date(2026, 2, 9, 1).getTime() }, 800)
+        .map((tick) => [new Date(tick.at).getHours(), new Date(tick.at).getMinutes()])`,
+    );
+    assert.ok(hours.length > 4, zone);
+    assert.deepEqual(
+      hours.filter(([h, m]) => h % 6 !== 0 || m !== 0),
+      [],
+      zone,
+    );
+  }
 });
 
 test('test_buildLanes_orders_by_first_activity_with_not_started_and_ungrouped_apart', () => {
