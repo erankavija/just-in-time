@@ -471,9 +471,6 @@ pub fn with_mutation_attempts<T>(
     .into())
 }
 
-/// One step of a session-passed mutation attempt driven by
-/// [`with_mutation_session`].
-///
 /// The plan carried by `Apply` is the dominant field, but this enum is a
 /// transient control value returned once per attempt and immediately consumed by
 /// the driver — never stored in a collection — so the inline
@@ -493,7 +490,6 @@ pub enum SessionStep<T> {
 /// Retry driver for the pure single-session sites: open one fresh mutation
 /// session per attempt, hand it to `attempt`, and apply the returned plan
 /// through [`classify_apply`].
-///
 pub fn with_mutation_session<S: crate::storage::RepositoryStateStore, T>(
     store: &S,
     layout: &crate::repository_state::RepositoryLayout,
@@ -751,7 +747,6 @@ fn has_broad_precheck(issue: &Issue, registry: &crate::declarations::GateRegistr
         .any(is_broad_builtin_gate)
 }
 
-/// The prompt file each of `issue`'s automatic precheck gates passes its checker.
 fn precheck_prompt_paths(
     layout: &crate::repository_state::RepositoryLayout,
     issue: &Issue,
@@ -2479,7 +2474,6 @@ pub struct CommandExecutor<S: IssueStore> {
     /// The CLI injects its dispatch-time value; non-dispatch library callers
     /// lazily derive it from their selected repository layout.
     worktree_paths: OnceLock<Result<crate::storage::WorktreePaths, String>>,
-    /// Leftover redo records the opening of this repository applied.
     recovered_records: usize,
 }
 
@@ -3149,8 +3143,6 @@ impl<S: IssueStore> CommandExecutor<S> {
                         0,
                         &context,
                     )?;
-                    // The publishing base reads the stored issue's prompts;
-                    // the planned issue may name more.
                     gate_run_record_paths(&context, &preflight.target, 0..count as u64)
                         .into_iter()
                         .chain(
