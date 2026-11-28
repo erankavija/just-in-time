@@ -890,9 +890,7 @@ mod tests {
 
         let msg = error.to_error_message();
 
-        // `to_error_message` renders the text verbatim; the top-level CLI
-        // printer is the sole place that adds the "Error: " prefix (REQ-01),
-        // so no prefix should appear here.
+        // @/issue/30a3b5c1/requirement/REQ-01: the prefix contract is `to_error_message`'s.
         assert!(!msg.contains("Error:"));
         assert!(msg.contains("Test error"));
         assert!(msg.contains("Possible causes:"));

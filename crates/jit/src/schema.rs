@@ -10,10 +10,8 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CommandSchema {
-    /// CLI version
     pub version: String,
     pub global_options: Vec<Flag>,
-    /// Available commands mapped by name
     pub commands: BTreeMap<String, Command>,
     pub types: BTreeMap<String, Value>,
     pub exit_codes: Vec<ExitCodeDoc>,

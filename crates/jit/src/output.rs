@@ -100,7 +100,6 @@ listed_issue!(Issue, MinimalIssue);
 /// One row of a human issue list: the issue and its optional reason lines.
 pub type IssueListRow<'a, I = Issue> = (&'a I, Vec<String>);
 
-/// Rows with no reason lines.
 pub fn plain_issue_rows<I: ListedIssue>(issues: &[I]) -> impl Iterator<Item = IssueListRow<'_, I>> {
     issues.iter().map(|issue| (issue, Vec::new()))
 }
@@ -413,7 +412,6 @@ impl JsonError {
         self
     }
 
-    /// Serialize to JSON string with pretty formatting
     pub fn to_json_string(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(self)
     }
