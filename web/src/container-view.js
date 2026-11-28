@@ -46,9 +46,8 @@ export function ContainerView({ view, update, params, snapshot }) {
   };
   const out = zoomOut(view.range, view.full);
   const aside = useRef(/** @type {HTMLElement|null} */ (null));
-  const scroller = useRef(/** @type {HTMLElement|null} */ (null));
   // End marks stay within what shows of the plot, clear of a scrollbar drawn over it.
-  const seen = useVisibleSpan(scroller, view.plotWidth);
+  const [seen, scroller] = useVisibleSpan(view.plotWidth);
   const cueOf = (/** @type {{left: number, width: number}} */ b) => cuePlace(b.left, b.width, seen);
   // Stacked below the plot on a narrow screen, the details scroll into view on selection.
   useEffect(() => {

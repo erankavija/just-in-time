@@ -5,15 +5,17 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 
 /**
- * The visible span of the element `ref` holds, kept current as it scrolls or
- * resizes; `full` until it is measured.
- * @param {{current: HTMLElement|null}} ref @param {number} full
- * @returns {{from: number, to: number}}
+ * The visible span of the element passed to the returned ref callback, kept
+ * current as it scrolls or resizes; `full` until it is measured. A callback
+ * ref, so observation starts whenever the element mounts, also after a
+ * render that did not show it.
+ * @param {number} full
+ * @returns {[{from: number, to: number}, (el: HTMLElement|null) => void]}
  */
-export function useVisibleSpan(ref, full) {
+export function useVisibleSpan(full) {
+  const [el, setEl] = useState(/** @type {HTMLElement|null} */ (null));
   const [span, setSpan] = useState({ from: 0, to: full });
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const measure = () => setSpan({ from: el.scrollLeft, to: el.scrollLeft + el.clientWidth });
     measure();
@@ -24,6 +26,6 @@ export function useVisibleSpan(ref, full) {
       observer.disconnect();
       el.removeEventListener('scroll', measure);
     };
-  }, [ref.current, full]);
-  return span;
+  }, [el, full]);
+  return [span, setEl];
 }

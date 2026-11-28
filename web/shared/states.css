@@ -19,7 +19,7 @@
 .st-archived { --outline-style: dotted; --outline-width: 2px; }
 
 /* Time tab bars. */
-.bar-i[class*="st-"] { background: var(--st); box-sizing: border-box; overflow: visible; }
+.bar-i[class*="st-"] { background: var(--st); box-sizing: border-box; overflow: visible; padding: 0; }
 .bar-i:is(.st-backlog, .st-blocked, .st-archived) { outline: var(--outline-width) var(--outline-style) var(--on-state); outline-offset: calc(-1 * var(--outline-width) - 1px); }
 .bar-i.st-rejected { background: linear-gradient(var(--on-state), var(--on-state)) center / 100% 2px no-repeat, var(--st); }
 .bar-i[class*="st-"]::after { content: var(--cue, none); position: absolute; left: 100%; margin-left: var(--space-2); color: var(--st); font-size: var(--text-md); line-height: 20px; }
@@ -27,17 +27,18 @@
    fill, before its visible start when only a sliver shows, or not at all outside the plotted range. */
 .bar-i.cue-inside::after { left: calc(var(--cue-at) - 1.1em); margin-left: 0; color: var(--on-state); }
 /* Its label stops, with an ellipsis, before the mark (--label-end, from the bar's left edge, less the bar's padding). */
-.bar-i.cue-inside .lbl { max-width: max(0px, calc(var(--label-end) - var(--space-6))); }
+.bar-i.cue-inside .lbl { max-width: max(0px, var(--label-end)); }
 .bar-i.cue-before::after { left: calc(var(--cue-at) - 1.2em); margin-left: 0; }
 .bar-i.cue-none::after { content: none; }
 /* A start the record does not hold: a dotted cap, leaving the state's fill and cue as they are. */
 .bar-i.inferred::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--space-6);
   background: repeating-linear-gradient(90deg, var(--bg) 0 1px, transparent 1px 3px); border-radius: var(--radius-4) 0 0 var(--radius-4); }
 .bar-i .lbl { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top;
-  color: var(--on-state); }
+  box-sizing: border-box; padding-left: var(--space-6); color: var(--on-state); }
 /* The strike runs through the bar and breaks behind the label, which stays legible. */
 .bar-i.st-rejected .lbl { background: var(--st); padding-right: var(--space-4); }
-.blabel.after { padding-left: var(--space-12); }
+/* A label after a bar leaves its end mark the room cuePlace allows (CUE_ROOM) plus a gap. */
+.blabel.after { padding-left: var(--space-20); }
 /* A label left of a bar whose mark sits before it leaves the mark its room. */
 .blabel.before-cue { padding-right: var(--space-16); }
 /* An open issue that was never ready (backlog or blocked): a marker at its creation, no bar, with the state's outline. */
