@@ -14,21 +14,21 @@
   ],
   "gates_status": {
     "code-review": {
-      "run_id": "22bbd22f-ff23-4dd3-89e0-de1ed592105d",
+      "run_id": "53450658-15ac-4e6e-9a40-173a0ac65559",
       "status": "failed",
-      "updated_at": "2026-11-28T20:01:51.036208446Z",
+      "updated_at": "2026-11-28T20:06:20.347729748Z",
       "updated_by": "auto:executor"
     },
     "jit-validate": {
-      "run_id": "75a14dee-3730-45f2-ac79-3fc2b46dc245",
+      "run_id": "b7b5e756-f0c3-4740-bee5-fc3c5201f2c4",
       "status": "passed",
-      "updated_at": "2026-11-28T19:59:00.635867829Z",
+      "updated_at": "2026-11-28T20:03:04.493024887Z",
       "updated_by": "auto:executor"
     },
     "npm-ci": {
-      "run_id": "224c2399-964d-4c53-8481-d3ac625286a5",
+      "run_id": "edcb80c8-e81b-4e48-ba14-384935529828",
       "status": "passed",
-      "updated_at": "2026-11-28T19:59:04.972817245Z",
+      "updated_at": "2026-11-28T20:03:08.832579321Z",
       "updated_by": "auto:executor"
     }
   },
@@ -41,5 +41,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Each issue state has one visual style across the web UI",
-  "updated_at": "2026-11-28T20:01:51.036208446Z"
+  "updated_at": "2026-11-28T20:06:20.347729748Z"
 }
