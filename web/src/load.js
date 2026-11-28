@@ -8,8 +8,16 @@ import { errorText } from '../shared/api.js';
 /** @type {Map<string, Entry>} */
 const entries = new Map();
 
+let generation = 0;
+
 /** Forget every read, so the next render loads afresh. */
-export const forgetLoads = () => entries.clear();
+export const forgetLoads = () => {
+  entries.clear();
+  generation += 1;
+};
+
+/** How many times the reads were forgotten: a cache kept outside `useLoad` keys on it to reset with them. */
+export const loadGeneration = () => generation;
 
 /**
  * The value `load` resolves for `key`, `undefined` while it loads, or

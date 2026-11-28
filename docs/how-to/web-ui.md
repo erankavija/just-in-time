@@ -94,9 +94,9 @@ Keep text readable on its surfaces in both themes: the built-in colours meet
 
 ### Tokens
 
-Every colour, font, text size, spacing, and radius in the UI is one of these
-custom properties. Colours, `--lv-border`, and `--lv-frame` have a dark and a
-light value; fonts, text sizes, spacing, and radii are shared by both themes.
+Every colour, font, text size, letter spacing, spacing, and radius in the UI
+is one of these custom properties. Colours, `--lv-border`, and `--lv-frame` have
+a dark and a light value; the other tokens are shared by both themes.
 
 | Token | Styles |
 |-------|--------|
@@ -150,6 +150,7 @@ light value; fonts, text sizes, spacing, and radii are shared by both themes.
 | `--text-xl` | Issue and item titles in a detail pane |
 | `--text-2xl` | Page titles |
 | `--text-card` | Issue titles on graph cards; cards are laid out at this size |
+| `--tracking-caps` | Letter spacing of uppercase section labels |
 | `--space-1` | Spacing of 1px |
 | `--space-2` | Spacing of 2px |
 | `--space-3` | Spacing of 3px |

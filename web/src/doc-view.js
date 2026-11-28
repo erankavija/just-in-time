@@ -5,12 +5,13 @@
 
 import htm from 'htm';
 import { h } from 'preact';
-import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef } from 'preact/hooks';
 import { failure, ORIGIN } from '../shared/api.js';
 import { findIssue } from '../shared/container.js';
 import { decodeText, docAddress, pickRenderer, rawUrl, repoRawUrl } from '../shared/documents.js';
 import { CopyButton } from './copy-button.js';
 import { Go, LinkContext } from './go.js';
+import { failed, loaded as settled, useLoad } from './load.js';
 import { RENDERERS } from './renderers.js';
 
 const html = htm.bind(h);
@@ -28,21 +29,20 @@ export function DocView({ snapshot, params, update }) {
     : issue && snapshot.records.get(issue.id)?.documents?.find((d) => d.path === params.path);
   const spec = doc && pickRenderer(RENDERERS, doc, 'text');
   const url = !doc ? '' : issue ? rawUrl(ORIGIN, issue.short_id, doc.path) : repoRawUrl(ORIGIN, doc.path);
-  const [body, setBody] = useState(/** @type {{url: string, text?: string, binary?: boolean, error?: string} | null} */ (null));
   const root = useRef(/** @type {HTMLElement|null} */ (null));
   const links = useContext(LinkContext);
-  useEffect(() => {
-    if (!url || spec?.binary) return;
-    fetch(url)
-      .then(async (r) => {
-        if (!r.ok) throw r.status === 404 ? new Error('not found') : await failure(r);
-        const text = decodeText(r.headers.get('content-type') ?? '', await r.arrayBuffer());
-        setBody({ url, binary: text === null, text: text ?? '' });
-      })
-      .catch((e) => setBody({ url, error: e.message }));
-  }, [url]);
-  const loaded = spec?.binary || (body?.url === url && body.text !== undefined);
-  const text = body?.url === url ? (body.text ?? '') : '';
+  // Keyed by URL, so a response for a document already left never shows.
+  const read = useLoad(url && !spec?.binary ? `raw ${url}` : null, () =>
+    fetch(url).then(async (r) => {
+      if (!r.ok) throw r.status === 404 ? new Error('not found') : await failure(r);
+      const text = decodeText(r.headers.get('content-type') ?? '', await r.arrayBuffer());
+      return { binary: text === null, text: text ?? '' };
+    }),
+  );
+  const body = settled(read);
+  const error = failed(read) ? read.error : '';
+  const loaded = !!spec?.binary || body !== undefined;
+  const text = body?.text ?? '';
   const accepted = !params.frag || (loaded && !!spec?.accepts(params.frag, text));
   useEffect(() => {
     const id = accepted && params.frag && spec ? spec.target(params.frag) : '';
@@ -70,10 +70,10 @@ export function DocView({ snapshot, params, update }) {
     <div class="mono muted addr">${address}</div>
     ${params.frag && loaded && !accepted && html`<div class="notice">This file has no part #${params.frag}; showing it from the top.</div>`}
     ${
-      body?.url === url && body.error === 'not found'
+      error === 'not found'
         ? html`<div class="notice">Not found: <span class="mono">${doc.path}</span></div>`
-        : body?.url === url && body.error
-          ? html`<div class="notice">Could not load the file: ${body.error}</div>`
+        : error
+          ? html`<div class="notice">Could not load the file: ${error}</div>`
           : loaded
             ? html`<${LinkContext.Provider} value=${links && { ...links, document: doc.path, issue: issue?.id ?? null, select }}>
         <${Body} text=${text} url=${url} fragment=${accepted ? params.frag : ''} select=${select} /><//>`

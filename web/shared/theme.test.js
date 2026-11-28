@@ -54,7 +54,7 @@ test('test_theme_stylesheets_name_every_colour_by_token', () => {
 });
 
 /** Properties whose every value must come from a token. */
-const TOKENIZED = /^(font|font-size|font-family|padding|margin|gap|row-gap|column-gap|border-radius)(-[a-z-]+)?$/;
+const TOKENIZED = /^(font|font-size|font-family|letter-spacing|padding|margin|gap|row-gap|column-gap|border-radius)(-[a-z-]+)?$/;
 /** A length written as a number with a unit, or a font family named in place. */
 const LITERAL = /(?<![\w-])\d+(\.\d+)?(px|em|rem|pt)\b|["']|\b(sans-serif|serif|monospace|system-ui|ui-monospace)\b/;
 
@@ -98,7 +98,7 @@ function inlineStyles(source) {
 test('test_components_write_no_colour_font_spacing_or_radius_literal_in_inline_styles', () => {
   const dir = new URL('../src/', import.meta.url);
   const key =
-    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"`])/;
+    /\b(color|background\w*|border\w*Color|fill|stroke|font\w*|letterSpacing|margin\w*|padding\w*|gap|rowGap|columnGap|border\w*Radius)\s*:\s*(['"`])/;
   // A custom property that a tokenized declaration reads, set to a length or a name in place.
   const variable = new RegExp(`'(${[...TOKENIZED_VARIABLES].join('|') || '(?!)'})'\\s*:\\s*['"\`]`);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {

@@ -111,7 +111,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .lane.idle .sid { font-family: var(--font-mono); color: var(--accent); }
 .lane.idle .t { flex: 0 1 auto; max-width: 80ch; font-weight: var(--weight, 400); }
 .lane.idle .name > .muted { flex: none; white-space: nowrap; }
-.now h3 { margin: var(--space-10) 0 var(--space-6); font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; }
+.now h3 { margin: var(--space-10) 0 var(--space-6); font-size: var(--text-xs); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
 .now .s-in_progress { color: var(--progress); } .now .s-gated { color: var(--gated); }
 .now .s-ready { color: var(--ready); } .now .s-waiting { color: var(--muted); }
 .nowcard { height: 52px; margin-bottom: var(--space-8); padding: var(--space-6) var(--space-10); background: var(--bg); border: 1px solid var(--border);
@@ -141,7 +141,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .closemark { position: absolute; width: 10px; height: 10px; background: var(--text); transform: rotate(45deg); }
 .detail .chips { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: var(--space-8) 0; font-size: var(--text-xs); }
 .detail .chips span { border: 1px solid var(--line); border-radius: var(--radius-10); padding: var(--space-1) var(--space-8); }
-.detail h4 { margin: var(--space-14) 0 var(--space-6); font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.detail h4 { margin: var(--space-14) 0 var(--space-6); font-size: var(--text-xs); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted); }
 .detail .ev { display: grid; grid-template-columns: 100px 1fr; row-gap: var(--space-4); font-size: var(--text-sm); }
 .detail .desc { white-space: pre-wrap; font-size: var(--text-sm); color: var(--text-2); max-height: 260px; overflow: hidden; }
 .tools { display: flex; gap: var(--space-8); align-items: center; margin: var(--space-4) 0 var(--space-8); font-size: var(--text-sm); }

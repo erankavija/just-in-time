@@ -37,7 +37,7 @@ click opens a new tab. The theme choice is the one value kept in
 
 ## Styling
 
-Every colour, font, text size, spacing, and radius is a token in
+Every colour, font, text size, letter spacing, spacing, and radius is a token in
 `web/shared/theme.css`, inside the `jit-tokens` cascade layer; a repository's
 `[web] theme` stylesheet, linked after the bundle, overrides them.
 `web/shared/theme.test.js` fails on a literal of those kinds anywhere else, on

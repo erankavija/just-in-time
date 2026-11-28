@@ -12,6 +12,7 @@ import { FEED_PAGE } from '../shared/params.js';
 import { cardRoute } from '../shared/routes.js';
 import { FeedFilters } from './feed-filters.js';
 import { Go } from './go.js';
+import { loadGeneration } from './load.js';
 
 const html = htm.bind(h);
 
@@ -21,36 +22,47 @@ const html = htm.bind(h);
 /** @typedef {{events: JitEvent[], next: number|null|undefined, nodes: Map<string, GraphNode>, error?: string}} Log */
 
 /** The log read so far, per API origin: newest first, `next` undefined before the first read, with the nodes its pages named. */
-const logs = new Map();
+const logs = /** @type {Map<string, Log & {generation: number}>} */ (new Map());
+/** The origin's log since the last Refresh. @param {string} api @returns {Log|undefined} */
+const cachedLog = (api) => {
+  const log = logs.get(api);
+  return log?.generation === loadGeneration() ? log : undefined;
+};
 /** Rows a filter should fill before the feed stops widening, and the one wider read it may make. */
 const SCREEN = 40;
 const WIDE = 1000;
 
-/** The origin's log, read to at least `depth` events, kept live. @param {string} api @param {number} depth */
+/** The origin's log, read to at least `depth` events, kept live; Refresh starts it over. @param {string} api @param {number} depth */
 function useLog(api, depth) {
-  const [log, setLog] = useState(/** @type {Log} */ (logs.get(api) ?? { events: [], next: undefined, nodes: new Map() }));
-  const save = (/** @type {Log} */ next) => setLog(logs.set(api, next).get(api));
+  const generation = loadGeneration();
+  const [, rerender] = useState(0);
+  const log = cachedLog(api) ?? /** @type {Log} */ ({ events: [], next: undefined, nodes: new Map() });
+  const save = (/** @type {Log} */ next) => {
+    logs.set(api, { ...next, generation });
+    rerender((n) => n + 1);
+  };
   useEffect(() => {
     let live = true;
     (async () => {
-      let current = logs.get(api) ?? log;
+      let current = cachedLog(api) ?? log;
       while (live && current.events.length < depth && current.next !== null) {
         // The server caps a page; the loop reads on until the depth.
         const page = await loadEvents(api, depth - current.events.length, current.next ?? null);
         current = { events: [...current.events, ...page.events], next: page.next, nodes: withNodes(current.nodes, page.nodes) };
         save(current);
       }
-    })().catch((e) => live && save({ ...(logs.get(api) ?? log), error: errorText(e) }));
+    })().catch((e) => live && save({ ...(cachedLog(api) ?? log), error: errorText(e) }));
     return () => {
       live = false;
     };
-  }, [api, depth]);
+  }, [api, generation, depth]);
   useEffect(() => {
-    const source = new EventSource(`${api}/api/events/stream`);
-    source.addEventListener('change', async () => {
+    // Prepend the events newer than the log's head: on each change signal, and
+    // on opening the feed, since the stream does not replay what it missed.
+    const readHead = async () => {
       const page = await loadEvents(api, 100).catch(() => null);
-      const current = logs.get(api);
-      if (!page || !current) return;
+      const current = cachedLog(api);
+      if (!page || !current || current.next === undefined) return;
       const seen = page.events.findIndex((e) => e.id === current.events[0]?.id);
       // More new events than one head page: start over from the new end.
       const nodes = withNodes(current.nodes, page.nodes);
@@ -59,9 +71,12 @@ function useLog(api, depth) {
           ? { events: page.events, next: page.next, nodes }
           : { ...current, nodes, events: [...page.events.slice(0, seen === -1 ? undefined : seen), ...current.events] },
       );
-    });
+    };
+    readHead();
+    const source = new EventSource(`${api}/api/events/stream`);
+    source.addEventListener('change', readHead);
     return () => source.close();
-  }, [api]);
+  }, [api, generation]);
   return log;
 }
 
@@ -72,7 +87,7 @@ const withNodes = (known, nodes) => new Map([...known, ...nodes.map((n) => /** @
 export function FeedView({ snapshot, params, update }) {
   // An active filter that matches less than a screenful widens the read once, to WIDE events; Load older goes further.
   const filtered = feedFiltered(params);
-  const cached = logs.get(ORIGIN);
+  const cached = cachedLog(ORIGIN);
   const sparse = filtered && selectEvents(cached?.events ?? [], params, cached?.nodes ?? new Map()).length < SCREEN;
   const log = useLog(ORIGIN, sparse ? Math.max(params.edepth, WIDE) : params.edepth);
   const shown = selectEvents(log.events, params, log.nodes);
