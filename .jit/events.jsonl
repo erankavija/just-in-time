@@ -27999,3 +27999,5 @@
 {"from":"in_progress","id":"6555db80-51f8-4410-aef2-30e6778863a5","issue_id":"409b26c2-8be9-46fd-a571-8598831a8763","timestamp":"2026-11-28T11:39:22.162283615Z","to":"done","type":"issue_state_changed"}
 {"from":"backlog","id":"d89f39dc-4d7b-4d2f-97ee-be9f2080cb91","issue_id":"cd65f98a-92f6-44f5-afa4-5a3204c8dda1","timestamp":"2026-11-28T11:39:22.162283615Z","to":"ready","type":"issue_state_changed"}
 {"id":"2ad5aa63-774e-4d8a-b47e-6ceb143de320","issue_id":"409b26c2-8be9-46fd-a571-8598831a8763","timestamp":"2026-11-28T11:39:22.162283615Z","type":"issue_completed"}
+{"assignee":"agent:lead-docker-removal","id":"6c4d8f14-785d-4e2c-b842-7709b7a4ff04","issue_id":"cd65f98a-92f6-44f5-afa4-5a3204c8dda1","timestamp":"2026-11-28T11:39:42.716662050Z","type":"issue_claimed"}
+{"from":"ready","id":"8e55332a-a247-43f1-b18f-611cc9b60278","issue_id":"cd65f98a-92f6-44f5-afa4-5a3204c8dda1","timestamp":"2026-11-28T11:39:42.873301617Z","to":"in_progress","type":"issue_state_changed"}

@@ -1,5 +1,6 @@
 {
-  "assignee": null,
+  "assignee": "agent:lead-docker-removal",
+  "claimed_at": "2026-11-28T11:39:42.716662050Z",
   "context": {},
   "created_at": "2026-11-28T10:54:40.128565620Z",
   "dependencies": [
@@ -21,7 +22,7 @@
     "type:task"
   ],
   "priority": "normal",
-  "state": "ready",
+  "state": "in_progress",
   "title": "Cut non-essential comments in the domain, graph, validation and declaration modules",
-  "updated_at": "2026-11-28T11:39:22.162283615Z"
+  "updated_at": "2026-11-28T11:39:42.873301617Z"
 }
