@@ -101,7 +101,6 @@ pub struct GateRemoveResult {
     pub not_found: Vec<GateKey>,
 }
 
-/// Quality-gate operations of a [`CommandExecutor`].
 pub struct GateOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
@@ -370,8 +369,6 @@ impl<S: IssueStore> GateOps<'_, S> {
                 .is_ok_and(|prefix| self.exec.storage.resolve_issue_id(&prefix).is_ok())
     }
 
-    /// List all gate run results for an issue, optionally filtered by gate key.
-    ///
     /// Results are sorted newest-first by `started_at`.
     pub fn list_gate_runs(
         &self,

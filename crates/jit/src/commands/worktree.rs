@@ -109,7 +109,6 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> WorktreeOps<'_, S> {
-    /// Resolved roots and, when available, checkout metadata with relocation warnings.
     pub fn info(&self) -> Result<(WorktreeInfo, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
         let head = match paths.write_checkout() {
