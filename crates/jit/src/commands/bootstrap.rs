@@ -20,6 +20,7 @@ use crate::storage::{
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
+/// The invocation facts [`open_repository`] reads.
 #[derive(Debug, Clone)]
 pub struct RepositoryInvocation {
     pub current_dir: PathBuf,
@@ -30,6 +31,7 @@ pub struct RepositoryInvocation {
     pub worktree_root_override: Option<PathBuf>,
     /// `jit init` targets `<current_dir>/.jit` without searching upward.
     pub is_init: bool,
+    /// The command opens a repository mutation session (recovery dispatch).
     pub opens_mutation_session: bool,
     /// The command opens its own session after claim coordination, so startup
     /// recovers through an unretained session.
@@ -42,6 +44,8 @@ pub struct RepositoryInvocation {
     pub write_override: Option<LinkedCheckoutWriteStance>,
 }
 
+/// A repository opened for dispatch.
+///
 /// Field order is drop order: the write-override annotation is uninstalled
 /// before the retained session is released.
 #[must_use = "dropping the repository releases its retained session"]
@@ -54,9 +58,12 @@ pub struct OpenedRepository {
     pub data_root: PathBuf,
     pub worktree_paths: WorktreePaths,
     pub layout: RepositoryLayout,
+    /// Leftover redo records startup recovery applied.
     pub recovered_records: usize,
 }
 
+/// Open the repository `invocation` selects and return it ready for dispatch.
+///
 /// Committed recovery precedes root selection and policy for new work. A clean
 /// store's write refusal precedes mutation locks and writes. A non-exempt command fails here when the
 /// selected store is absent or uninitialized.
@@ -218,6 +225,7 @@ pub fn open_repository(invocation: RepositoryInvocation) -> Result<OpenedReposit
     .map_err(|error| selected.explain_missing(error))
 }
 
+/// The roots an invocation selected, with the layout probe that selected them.
 pub(super) struct SelectedRoots {
     pub data_root: PathBuf,
     /// The worktree root used outside Git.
@@ -230,6 +238,8 @@ pub(super) struct SelectedRoots {
 }
 
 impl SelectedRoots {
+    /// `error`, naming the rejected primary store when it reports the
+    /// selected store missing.
     pub(super) fn explain_missing(&self, error: anyhow::Error) -> anyhow::Error {
         name_rejected_primary_store(error, self.rejected_primary_store.as_deref())
     }
@@ -825,6 +835,7 @@ mod tests {
         });
     }
 
+    /// One case of the replay property over the linked worktree under `root`.
     fn assert_replays_original_audit(
         root: &Path,
         next_policy: LinkedCheckoutWriteStance,
@@ -1006,6 +1017,10 @@ mod tests {
 
 #[cfg(test)]
 mod linked_checkout_write_decision_tests {
+    //! The dispatch-time linked-checkout write policy: which invocations it
+    //! refuses, which it permits, and which of the permitted ones owe an audit
+    //! record.
+
     use super::linked_checkout_write_decision;
     use crate::domain::LinkedCheckoutWriteStance;
     use crate::errors::LinkedCheckoutWriteRefusedError;
@@ -1013,6 +1028,8 @@ mod linked_checkout_write_decision_tests {
     use crate::storage::worktree_paths::WorktreePaths;
     use crate::test_utils::repository_layout_for_data_root;
 
+    /// A repository whose `[worktree]` section declares `stance`, or which
+    /// declares no stance at all when `stance` is `None`.
     fn repository_declaring(stance: Option<LinkedCheckoutWriteStance>) -> tempfile::TempDir {
         let temp = tempfile::TempDir::new().expect("create a temporary repository");
         let declaration = stance
@@ -1033,6 +1050,7 @@ mod linked_checkout_write_decision_tests {
         )
     }
 
+    /// Paths describing either a linked non-primary checkout or the primary one.
     fn checkout_paths(linked: bool) -> WorktreePaths {
         if linked {
             crate::test_utils::linked_checkout_paths("/repo", "/repo/.worktrees/feature")

@@ -1,6 +1,19 @@
 //! The shared file-write primitives: the file publication core
 //! ([`publish_file`]) and its stage writer, the control-file entries over it,
 //! directory durability, and no-replace rename.
+//!
+//! The module lives in the storage layer because persistence is storage's
+//! responsibility: command/validation/output callers produce content and hand
+//! it here rather than touching the filesystem themselves.
+//!
+//! Every item here except [`ControlFile`] and [`publish_control_file`] is
+//! `pub(in crate::storage)`. Publication into a repository root belongs to the
+//! mutation-session API, so `crate::commands` must not be able to name these
+//! primitives at all; the compiler, not a source-text guard, enforces that. The
+//! crate-visible entry writes only the data-root leaves [`ControlFile`] closes
+//! over. Export publication to a caller-chosen path outside the repository roots
+//! lives in [`super::external_publish`], which reaches these primitives from
+//! inside `crate::storage`.
 
 use crate::domain::relative_path::RootRelativePath;
 use crate::repository_state::{FileMode, VirtualPath};
@@ -24,6 +37,8 @@ pub(in crate::storage) enum Durability {
     Unsynced,
 }
 
+/// Replace `leaf` in `parent` with `bytes` under `mode`.
+///
 /// Durability argument: the stage's bytes are synced before the rename, so a
 /// rename that persists names durable bytes, and a crash leaves the target
 /// holding either its previous content or `bytes` (`@/inv/atomic-writes`). The
@@ -72,18 +87,11 @@ pub(in crate::storage) fn publish_file<E: From<std::io::Error>>(
 
 /// A machine-local file jit publishes directly in the data root, outside the
 /// repository state the redo record carries.
-///
-/// Every item here except [`ControlFile`] and [`publish_control_file`] is
-/// `pub(in crate::storage)`. Publication into a repository root belongs to the
-/// mutation-session API, so `crate::commands` must not be able to name these
-/// primitives at all; the compiler, not a source-text guard, enforces that. The
-/// crate-visible entry writes only the data-root leaves [`ControlFile`] closes
-/// over. Export publication to a caller-chosen path outside the repository roots
-/// lives in [`super::external_publish`], which reaches these primitives from
-/// inside `crate::storage`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ControlFile {
+    /// The identity of the data root's one checkout.
     WorktreeIdentity,
+    /// The running server's process record.
     ServerPid,
 }
 
@@ -96,6 +104,8 @@ impl ControlFile {
     }
 }
 
+/// Replace `file` in the data root at `data_root` with `bytes`, fully durable.
+///
 /// # Errors
 ///
 /// Fails when `data_root` is relative, absent or reached through a link, or
@@ -289,6 +299,8 @@ pub(in crate::storage) fn is_absent(path: &Path) -> Result<bool> {
     }
 }
 
+/// `dir` relative to the data root, when it lies in a store repository's
+/// `control/`.
 fn store_control_relative<'d>(paths: &WorktreePaths, dir: &'d Path) -> Option<&'d Path> {
     (paths.has_store_control_plane() && dir.starts_with(&paths.shared_jit))
         .then(|| dir.strip_prefix(&paths.local_jit).ok())
@@ -333,6 +345,11 @@ pub(in crate::storage) fn open_control_dir(
     Ok(opened)
 }
 
+/// Create `dir` as [`open_control_dir`] does.
+///
+/// # Errors
+///
+/// As [`open_control_dir`].
 pub(in crate::storage) fn create_control_dir(paths: &WorktreePaths, dir: &Path) -> Result<()> {
     open_control_dir(paths, dir, true).map(drop)
 }
@@ -364,6 +381,7 @@ pub(in crate::storage) fn unique_stage_name() -> String {
     )
 }
 
+/// Whether `name` is one [`unique_stage_name`] draws.
 #[cfg(test)]
 pub(in crate::storage) fn is_stage_name(name: &str) -> bool {
     name.strip_prefix(STAGE_PREFIX)
@@ -418,6 +436,7 @@ fn create_staged_file(
     Ok(file)
 }
 
+/// The permission bits a staged file carries.
 fn permissions(mode: FileMode) -> cap_std::fs::Permissions {
     use cap_std::fs::PermissionsExt;
 
@@ -433,6 +452,7 @@ pub(in crate::storage) fn sync_capability_directory(directory: &Dir) -> std::io:
     directory.try_clone()?.into_std_file().sync_all()
 }
 
+/// [`sync_capability_directory`], skipped for `Unsynced`.
 pub(in crate::storage) fn sync_directory_for(
     directory: &Dir,
     durability: Durability,
@@ -468,6 +488,7 @@ mod tests {
     use std::collections::HashSet;
     use tempfile::TempDir;
 
+    /// A stage name a test can occupy, standing in for one drawn at random.
     const OCCUPIED_STAGE: &str = ".jit-stage.occupied.tmp";
 
     fn directory_handle(path: &Path) -> Dir {
@@ -489,6 +510,7 @@ mod tests {
         Dir::from_std_file(std::fs::File::from(descriptor))
     }
 
+    /// Every entry name in `path`.
     fn entries(path: &Path) -> HashSet<String> {
         std::fs::read_dir(path)
             .unwrap()
@@ -524,6 +546,7 @@ mod tests {
         );
     }
 
+    /// A parent the process may not write into refuses the stage itself.
     #[test]
     fn test_publish_file_failed_stage_write_leaves_the_previous_target_and_no_stage() {
         use std::os::unix::fs::PermissionsExt;
@@ -548,6 +571,7 @@ mod tests {
         assert_eq!(entries(&parent), HashSet::from(["target.json".into()]));
     }
 
+    /// A non-empty directory at the target is one the rename cannot replace.
     #[test]
     fn test_publish_file_failed_rename_leaves_the_previous_target_and_no_stage() {
         let directory = TempDir::new().unwrap();
@@ -642,6 +666,8 @@ mod tests {
         );
     }
 
+    /// A stage is reconstructible from what its publication was given, so the
+    /// sweep is its reclaim path.
     #[test]
     fn test_unique_stage_name_is_reclaimed_by_the_orphan_temp_sweep() {
         let directory = TempDir::new().unwrap();
@@ -768,6 +794,9 @@ mod tests {
         assert!(!leases.exists(), "the publication created its parent");
     }
 
+    /// A store repository's `control/` is reached without following links, so
+    /// claims and identity writes refuse a linked one and write nothing
+    /// through it.
     #[test]
     fn test_control_writes_over_a_store_repository_refuse_a_linked_control_directory() {
         let (directory, paths, coordinator) = store_control_fixture();
@@ -791,6 +820,10 @@ mod tests {
         assert_eq!(crate::test_utils::tree_entries(&elsewhere), before);
     }
 
+    /// Leaves in a store repository's `control/` are opened without following
+    /// links: a linked lock, lock metadata or claim log is refused and its
+    /// target, beside it so that only the no-follow open refuses it, keeps its
+    /// bytes.
     #[test]
     fn test_control_writes_over_a_store_repository_refuse_linked_leaves() {
         let (_directory, paths, coordinator) = store_control_fixture();
@@ -848,6 +881,8 @@ mod tests {
         }
     }
 
+    /// Only absence reads as no leases: an unsearchable control directory
+    /// fails the lease read instead of reporting none.
     #[test]
     fn test_lease_reads_over_a_store_repository_fail_on_an_unsearchable_control_directory() {
         use std::os::unix::fs::PermissionsExt;
@@ -872,6 +907,7 @@ mod tests {
         }
     }
 
+    /// A store repository's paths with a coordinator over them.
     fn store_control_fixture() -> (TempDir, WorktreePaths, crate::storage::ClaimCoordinator) {
         let directory = TempDir::new().unwrap();
         let root = directory.path().canonicalize().unwrap();

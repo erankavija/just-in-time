@@ -1,5 +1,33 @@
 //! The repository-wide write lock, acquired behind the bootstrap lock on every
 //! file-backed repository-state mutation session.
+//!
+//! The repository lock lives next to the data it guards at
+//! `.jit/.repo-write.lock`. Its bootstrap predecessor locks the data root's
+//! parent directory itself, so it is available when `.jit/` does not yet exist
+//! and leaves no file outside the data root. Neither requires git
+//! (`@/charter/D-4`). A
+//! [`RepositoryStateStore`](crate::storage::RepositoryStateStore) session holds
+//! this chain across recovery, capture, its pre-commit check, and the
+//! application of its redo record. A concurrent publisher therefore observes the
+//! session's start or its end, never a midpoint.
+//!
+//! # Reentrancy
+//!
+//! A retained startup session can reenter the same storage boundary. `flock(2)`
+//! is per-open-file-description, so a second
+//! exclusive acquisition from the same process on a fresh descriptor would block
+//! forever. The lock therefore tracks its owning thread and nests: the outermost
+//! acquisition takes the file lock, inner ones bump a depth counter, and the file
+//! lock drops when the outermost guard drops. Threads of the same process
+//! serialize on the in-process state before ever reaching the file lock; separate
+//! processes (and separate [`RepoWriteLock`] instances over one root) serialize on
+//! the file lock itself.
+//!
+//! # Lock order
+//!
+//! `bootstrap` → `repo-write` → `.events.lock`. Typed readers may independently
+//! take shared index, issue, gate, or event locks; no reader acquires the outer
+//! mutation chain, so no cycle exists.
 
 use super::errors::RepositoryNotFoundError;
 use super::lock::{FileLocker, LockFileReplaced, LockGuard, LockMode, LockTimeout};
@@ -71,6 +99,7 @@ impl LockTarget {
     }
 }
 
+/// Who currently holds the lock, how deep, and the file lock they hold.
 #[derive(Debug, Default)]
 struct LockState {
     /// The thread inside the outermost acquisition, if any.
@@ -100,22 +129,6 @@ impl LockState {
 /// lock. Construct with [`RepoWriteLock::for_storage_root`] (file-backed,
 /// cross-process) or [`RepoWriteLock::in_process`] (thread-only, for backends
 /// with no on-disk state).
-///
-/// The repository lock lives next to the data it guards at
-/// `.jit/.repo-write.lock`. Its bootstrap predecessor locks the data root's
-/// parent directory itself, so it is available when `.jit/` does not yet exist
-/// and leaves no file outside the data root. Neither requires git
-/// (`@/charter/D-4`). A
-/// [`RepositoryStateStore`](crate::storage::RepositoryStateStore) session holds
-/// this chain across recovery, capture, its pre-commit check, and the
-/// application of its redo record. A concurrent publisher therefore observes the
-/// session's start or its end, never a midpoint.
-///
-/// # Lock order
-///
-/// `bootstrap` → `repo-write` → `.events.lock`. Typed readers may independently
-/// take shared index, issue, gate, or event locks; no reader acquires the outer
-/// mutation chain, so no cycle exists.
 #[derive(Debug)]
 pub struct RepoWriteLock {
     /// Lock target and its acquisition timeout; `None` for a process-local lock.
@@ -146,6 +159,8 @@ impl RepoWriteLock {
         Self::for_storage_root_after(storage_root, timeout, None)
     }
 
+    /// A file-backed lock acquired after `predecessor`.
+    ///
     /// The returned guard retains the predecessor guard for its whole lifetime,
     /// so callers cannot accidentally release the outer lock while the
     /// repository lock remains held.
@@ -222,10 +237,14 @@ impl RepoWriteLock {
         })
     }
 
+    /// Path of the lock file or directory, or `None` for a process-local lock.
     pub fn path(&self) -> Option<&Path> {
         self.backing.as_ref().map(|(target, _)| target.path())
     }
 
+    /// Acquire the lock, blocking until it is free, and hold it until the returned
+    /// guard drops.
+    ///
     /// Reentrant: a thread already inside an acquisition takes the lock again
     /// without retaking the file lock, so retained session control paths can
     /// reenter without self-deadlocking. A reentry first checks that the held
@@ -325,17 +344,19 @@ impl RepoWriteLock {
         })
     }
 
+    /// Drop one nesting level, releasing the file lock at depth zero.
     fn release(&self) {
         let mut state = self.lock_state();
         state.depth = state.depth.saturating_sub(1);
         if state.depth == 0 {
             state.owner = None;
-            state.file_guard = None;
+            state.file_guard = None; // drops the flock
             drop(state);
             self.released.notify_all();
         }
     }
 
+    /// Wait, without a deadline, for the next release signal.
     fn wait_for_release<'a>(&self, state: MutexGuard<'a, LockState>) -> MutexGuard<'a, LockState> {
         self.released
             .wait(state)
@@ -352,6 +373,8 @@ impl RepoWriteLock {
     }
 }
 
+/// RAII guard for one acquisition of a [`RepoWriteLock`].
+///
 /// The lock is released when the outermost guard drops, including on unwind.
 #[derive(Debug)]
 #[must_use = "the repository write lock is released as soon as the guard drops"]
@@ -408,6 +431,7 @@ mod tests {
         drop(inner);
         drop(outer);
 
+        // Fully released: a fresh instance over the same root can take it.
         let other = RepoWriteLock::for_storage_root(temp.path(), Duration::from_millis(200));
         let _guard = other.acquire().unwrap();
     }
@@ -422,6 +446,7 @@ mod tests {
         let inner = lock.acquire().unwrap();
         drop(inner);
 
+        // Inner release must NOT free the file lock for a separate instance.
         assert!(
             other.acquire().is_err(),
             "the file lock must survive an inner guard drop"
@@ -448,6 +473,8 @@ mod tests {
             let contenders = Arc::clone(&contenders);
             let holder_released = Arc::clone(&holder_released);
             std::thread::spawn(move || {
+                // An expired wait says this thread was still queued, so it asks
+                // again; the entry it eventually makes is the lock's answer.
                 let _entered = admitted_when_reached(
                     &contenders,
                     "the repository write lock",
@@ -626,9 +653,13 @@ mod tests {
         };
         assert!(panicking.join().is_err());
 
+        // Unwinding dropped the guard; the lock is usable again.
         let _guard = lock.acquire().unwrap();
     }
 
+    /// The repository lock acquires through [`FileLocker`]'s identity check:
+    /// a lock-file entry replaced before locking leaves the guard on the file
+    /// now at the path.
     #[test]
     fn test_acquire_holds_the_current_lock_file_when_the_entry_is_replaced_before_locking() {
         let temp = TempDir::new().unwrap();
@@ -657,6 +688,7 @@ mod tests {
         );
     }
 
+    /// Replace `lock`'s file with a new one at the same path, keeping the old.
     fn replace_lock_file(lock: &RepoWriteLock) {
         let path = lock.path().unwrap();
         std::fs::rename(path, path.with_extension("displaced")).unwrap();

@@ -1,4 +1,6 @@
 //! Claim coordination command implementations.
+//!
+//! Provides CLI interface to the lease-based claim coordination system.
 
 use super::CommandExecutor;
 use crate::domain::identity::{IssueId, IssueIdPrefix, LeaseId};
@@ -35,12 +37,15 @@ pub struct ClaimOps<'a, S: IssueStore> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    /// The claim and recovery family.
     pub fn claims(&self) -> ClaimOps<'_, S> {
         ClaimOps { exec: self }
     }
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
+    /// Execute `jit claim acquire` command.
+    ///
     /// Acquires an exclusive lease on an issue for the specified agent.
     ///
     /// # Returns
@@ -65,27 +70,34 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
         let storage = self.exec.storage();
         use crate::agent_config::resolve_agent_id;
 
+        // Resolve short ID to full ID
         let full_id = issue_id.clone();
 
+        // Validate issue exists
         let _issue = storage
             .load_issue(&full_id)
             .with_context(|| format!("Issue {} not found", full_id))?;
 
+        // Get current branch
         let branch = claim_branch(paths.write_checkout())?;
 
+        // Load or generate worktree identity, surfacing relocation as a warning
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
         // Resolve agent ID using proper priority: CLI flag > JIT_AGENT_ID > ~/.config/jit/agent.toml > error
         let agent = resolve_agent_id(agent_id.map(|s| s.to_string()))?;
 
+        // Load config for policy limits
         let coord_config = crate::storage::configuration_store::load_configuration(
             &storage.repository_layout()?,
             storage.declaration_memo(),
         )?
         .coordination();
 
+        // Create file locker with the default lock-acquisition timeout
         let locker = FileLocker::with_configured_timeout();
 
+        // Create claim coordinator
         let coordinator = ClaimCoordinator::new(
             paths.clone(),
             locker,
@@ -93,8 +105,13 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
             agent.clone(),
         );
 
+        // Initialize control plane if needed
         coordinator.init()?;
 
+        // Acquire the lease AND synchronize the repository-side issue/event state
+        // under one held coordinator lock, in the mandatory order coordinator ->
+        // bootstrap -> repository -> events. The coordinator receives the CANONICAL
+        // full id (never the raw user spelling).
         let worktree_root = paths.worktree_root.clone();
         let data_root = storage.root().to_path_buf();
         let (lease, ()) = coordinator.acquire_claim_synchronized(
@@ -120,6 +137,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
     }
 }
 
+/// The claim reads the issue record and appends at the log's end.
 fn claim_capture_spec(full_id: &IssueId) -> Result<crate::repository_state::CaptureSpec> {
     use crate::repository_state::{CaptureSpec, VirtualPath};
     let mut spec = CaptureSpec::new(
@@ -156,6 +174,8 @@ where
         issue_id: full_id.clone(),
         agent: agent.clone(),
     }];
+    // Operation-scoped: a capture/apply retry must keep claim audit identity and
+    // transition time stable while opening a fresh mutation session.
     let context = super::production_mutation_context();
     with_mutation_session(
         storage,
@@ -173,6 +193,8 @@ where
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
+    /// Execute `jit claim heartbeat` command.
+    ///
     /// Sends a heartbeat for the caller's lease on `issue_id` to prevent
     /// staleness.
     ///
@@ -189,12 +211,16 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         let paths = self.exec.require_worktree_paths()?;
         use crate::agent_config::resolve_agent_id;
 
+        // Get current branch for identity
         let branch = claim_branch(paths.write_checkout())?;
 
+        // Load worktree identity, surfacing relocation as a warning
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
+        // Resolve agent ID
         let agent = resolve_agent_id(None)?;
 
+        // Create coordinator
         let locker = FileLocker::with_configured_timeout();
         let coordinator = ClaimCoordinator::new(paths.clone(), locker, identity.worktree_id, agent);
 
@@ -264,6 +290,7 @@ pub(super) fn resolve_release_actor(paths: &WorktreePaths) -> Result<crate::doma
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
+    /// Execute `jit claim release <issue-id>` command.
     ///
     /// Releases the issue's lease regardless of its owner, under one held
     /// [`LeaseLock`](crate::storage::claim_coordinator::LeaseLock), recording the
@@ -281,6 +308,8 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         self.release_by_issue_with_actor(issue_id, resolve_release_actor)
     }
 
+    /// [`Self::release_by_issue`] with the acting identity resolved by
+    /// `resolve_actor`, which receives the selected worktree paths.
     fn release_by_issue_with_actor(
         &self,
         issue_id: &IssueId,
@@ -291,8 +320,10 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         storage.load_issue(issue_id)?;
         let full_id = issue_id.clone();
 
+        // Get current branch for identity
         let branch = claim_branch(paths.write_checkout())?;
 
+        // Load worktree identity, surfacing relocation as a warning
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
         // Resolve the acting identity for the audit trail BEFORE evicting anything,
@@ -301,6 +332,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         let actor = resolve_actor(paths)
             .context("Cannot release lease without an attributable acting identity")?;
 
+        // Create file locker and coordinator using the actor as the agent id.
         let locker = FileLocker::with_configured_timeout();
         let coordinator = ClaimCoordinator::new(
             paths.clone(),
@@ -336,6 +368,9 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
+    /// Renews the caller's lease on `issue_id`, extending its expiry time by
+    /// `extension_secs`.
+    ///
     /// # Returns
     ///
     /// The renewed lease with updated expiry time, paired with any non-fatal
@@ -355,12 +390,16 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         let paths = self.exec.require_worktree_paths()?;
         use crate::agent_config::resolve_agent_id;
 
+        // Get current branch
         let branch = claim_branch(paths.write_checkout())?;
 
+        // Load worktree identity, surfacing relocation as a warning
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
+        // Resolve agent ID
         let agent = resolve_agent_id(None)?;
 
+        // Create locker and coordinator
         let locker = FileLocker::with_configured_timeout();
         let coordinator = ClaimCoordinator::new(
             paths.clone(),
@@ -394,6 +433,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         // Claims require git (`@/charter/D-4`).
         claim_branch(paths.write_checkout())?;
 
+        // Default to the current agent when no filter is given.
         let filter_agent = match (issue, agent_id) {
             (None, None) => Some(resolve_agent_id(None)?.to_string()),
             (_, agent_id) => agent_id.map(str::to_string),
@@ -435,12 +475,16 @@ fn unexpired_leases(
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
+    /// Lists unexpired leases across all agents and worktrees, stale ones
+    /// marked. Takes no lock and writes nothing.
+    ///
     /// # Errors
     ///
     /// The selected worktree is not a git checkout with a commit, or the leases
     /// cannot be read.
     pub fn list(&self) -> Result<Vec<ListedLease>> {
         let paths = self.exec.require_worktree_paths()?;
+        // Claims require git (`@/charter/D-4`).
         claim_branch(paths.write_checkout())?;
         unexpired_leases(paths, None, None)
     }
@@ -468,12 +512,16 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         reason: &str,
     ) -> Result<(Lease, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
+        // Get current branch for identity
         let branch = claim_branch(paths.write_checkout())?;
 
+        // Load worktree identity, surfacing relocation as a warning
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
+        // For force-evict, we use a system agent (admin operation)
         let agent = crate::domain::Assignee::SYSTEM_ADMIN;
 
+        // Create claim coordinator
         let locker = FileLocker::with_configured_timeout();
         let coordinator = ClaimCoordinator::new(paths.clone(), locker, identity.worktree_id, agent);
         coordinator.init()?;
@@ -536,17 +584,21 @@ pub enum RecoverySkipReason {
 fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> Result<()> {
     use crate::storage::lock_cleanup;
 
+    // Get current branch for identity.
     let branch = claim_branch(paths.write_checkout())?;
 
+    // Load worktree identity (surfacing any relocation as a typed warning).
     let (identity, identity_warnings) =
         load_or_create_worktree_identity_with_warnings(paths, &branch)?;
     report.warnings.extend(identity_warnings);
 
+    // Create claim coordinator.
     let agent = crate::domain::Assignee::SYSTEM_RECOVERY;
     let locker = FileLocker::with_configured_timeout();
     let coordinator = ClaimCoordinator::new(paths.clone(), locker, identity.worktree_id, agent);
     coordinator.init()?;
 
+    // 1. Clean up stale locks.
     let lock_warnings = lock_cleanup::cleanup_stale_control_locks(paths)?;
     report.stale_locks_cleaned = lock_warnings
         .iter()
@@ -554,10 +606,13 @@ fn execute_git_recovery(paths: &WorktreePaths, report: &mut RecoveryReport) -> R
         .count();
     report.warnings.extend(lock_warnings);
 
+    // 2. Evict expired leases and reclaim stale indefinite ones.
     let lapsed = coordinator.evict_lapsed()?;
     report.expired_leases_evicted = lapsed.expired;
     report.stale_leases_reclaimed = lapsed.reclaimed;
 
+    // 3. Remove interrupted control-file publications' stage files; lease
+    // records, `claims.seq` and identities are not `*.tmp` files.
     match crate::storage::temp_cleanup::cleanup_control_temp_files(
         paths,
         crate::runtime_defaults::TEMP_CLEANUP_THRESHOLD_SECS,
@@ -587,6 +642,8 @@ fn sweep_temp_files(root: &std::path::Path, report: &mut RecoveryReport) {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
+    /// Run the repair routines of `jit recover`.
+    ///
     /// Like every mutating command, `jit recover` applies a leftover redo record
     /// when its session opens, before this runs. The routines, in sequence:
     /// - Repairs declaration-derived state through the `jit validate --fix` path
@@ -655,6 +712,7 @@ mod tests {
     use std::time::Duration;
     use tempfile::TempDir;
 
+    // Use shared test utilities
     use crate::test_utils::{
         create_test_paths, grow_event_log_beyond, setup_test_repo, setup_test_repo_with_config,
     };
@@ -698,6 +756,8 @@ mod tests {
             .map(|(info, _)| info)
     }
 
+    /// Assert a string satisfies the agent-identity invariant: has a `:`,
+    /// non-empty type and identifier, and no whitespace in either part.
     fn assert_valid_actor(actor: &str) {
         assert!(actor.contains(':'), "actor must contain ':': {}", actor);
         assert!(
@@ -734,6 +794,8 @@ mod tests {
 
     #[test]
     fn test_sanitize_actor_returns_none_without_usable_name() {
+        // No release identity may be fabricated: these must all yield None so
+        // the caller errors rather than attributing the release to a placeholder.
         assert_eq!(sanitize_actor(None), None);
         assert_eq!(sanitize_actor(Some("")), None);
         assert_eq!(sanitize_actor(Some("   ")), None);
@@ -741,6 +803,9 @@ mod tests {
 
     #[test]
     fn test_no_acting_identity_error_is_actionable() {
+        // The mapping `sanitize_actor(None) -> Err(no_acting_identity())` used by
+        // resolve_release_actor must surface a clear, actionable error so a
+        // release is never attributed to a fabricated identity.
         let err: Result<String> = sanitize_actor(None)
             .ok_or_else(|| anyhow::anyhow!("{}", crate::errors::no_acting_identity()));
         assert!(err.is_err());
@@ -770,9 +835,11 @@ mod tests {
             .issue
             .id;
 
+        // Agent A acquires the lease.
         let lease_id = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:owner")?;
         assert_eq!(execute_claim_list_test(&temp)?.len(), 1);
 
+        // A DIFFERENT actor releases by issue id (no lease UUID).
         let released =
             execute_claim_release_by_issue_test(&temp, &storage, &issue_id, "agent:stranger")?;
 
@@ -781,6 +848,7 @@ mod tests {
         assert_eq!(released.previous_owner, "agent:owner");
         assert_eq!(released.actor, "agent:stranger");
 
+        // Lease is gone.
         assert_eq!(execute_claim_list_test(&temp)?.len(), 0);
         Ok(())
     }
@@ -808,6 +876,8 @@ mod tests {
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:owner")?;
         execute_claim_release_by_issue_test(&temp, &storage, &issue_id, "agent:auditor")?;
 
+        // The eviction is recorded in the append-only claims log with the actor
+        // embedded in the reason.
         let claims_log = temp.path().join(".git/jit/claims.jsonl");
         let content = fs::read_to_string(&claims_log)?;
         assert!(
@@ -851,6 +921,7 @@ mod tests {
         Ok(())
     }
 
+    /// The leases `jit claim status` reports for explicit filters.
     fn execute_claim_status_test(
         temp: &TempDir,
         issue_id: Option<&crate::domain::identity::IssueId>,
@@ -984,9 +1055,11 @@ mod tests {
             .issue
             .id;
 
+        // First claim succeeds
         let first = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:first");
         assert!(first.is_ok());
 
+        // Second claim fails
         let second = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:second");
         assert!(second.is_err());
         let err = second.unwrap_err().to_string();
@@ -1083,6 +1156,7 @@ mod tests {
         Ok(())
     }
 
+    /// Helper to execute claim renew in tests
     fn execute_claim_renew_test(
         temp: &TempDir,
         issue_id: &IssueId,
@@ -1103,6 +1177,7 @@ mod tests {
         coordinator.renew_lease(issue_id, extension_secs)
     }
 
+    // Tests for claim renew command
     #[test]
     fn test_claim_renew_extends_ttl() -> Result<()> {
         let (temp, executor) = setup_test_repo_with_config("")?;
@@ -1123,6 +1198,7 @@ mod tests {
             .issue
             .id;
 
+        // Acquire a claim
         let lease_id = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:test")?;
 
         let original = execute_claim_list_test(&temp)?
@@ -1130,11 +1206,14 @@ mod tests {
             .find(|l| l.lease_id == lease_id)
             .unwrap();
 
+        // Sleep briefly to ensure time passes
         std::thread::sleep(Duration::from_millis(10));
 
+        // Renew with 1200 second extension
         let renewed = execute_claim_renew_test(&temp, &issue_id, 1200, "agent:test")?;
 
         assert_eq!(renewed.lease_id, lease_id);
+        // Note: ttl_secs stays the same (original 600), but expires_at is extended by extension_secs
         assert_eq!(renewed.ttl_secs, 600);
         assert!(renewed.expires_at.unwrap() > original.expires_at.unwrap());
 
@@ -1145,6 +1224,7 @@ mod tests {
     fn test_claim_renew_fails_for_nonexistent_lease() -> Result<()> {
         let (temp, _storage) = setup_test_repo()?;
 
+        // Initialize control plane
         let control_plane = temp.path().join(".git/jit");
         fs::create_dir_all(control_plane.join("locks"))?;
 
@@ -1182,8 +1262,10 @@ mod tests {
             .issue
             .id;
 
+        // Acquire with agent1
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:first")?;
 
+        // Try to renew with agent2
         let result = execute_claim_renew_test(&temp, &issue_id, 600, "agent:second");
 
         assert!(result.is_err());
@@ -1212,10 +1294,13 @@ mod tests {
             .issue
             .id;
 
+        // Acquire indefinite lease (TTL=0)
         execute_claim_acquire_test(&temp, &storage, &issue_id, 0, "agent:test")?;
 
+        // Sleep to ensure heartbeat changes
         std::thread::sleep(Duration::from_millis(10));
 
+        // Renew indefinite lease
         let renewed = execute_claim_renew_test(&temp, &issue_id, 0, "agent:test")?;
 
         assert_eq!(renewed.ttl_secs, 0);
@@ -1223,6 +1308,7 @@ mod tests {
         Ok(())
     }
 
+    // Tests for claim release command
     #[test]
     fn test_claim_release_allows_re_acquisition_after_release() -> Result<()> {
         let (temp, executor) = setup_test_repo_with_config("")?;
@@ -1243,10 +1329,13 @@ mod tests {
             .issue
             .id;
 
+        // Acquire claim
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:first")?;
 
+        // Release it
         execute_claim_release_by_issue_test(&temp, &storage, &issue_id, "agent:first")?;
 
+        // Should be able to acquire again
         let second_lease =
             execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:second");
         assert!(
@@ -1286,8 +1375,10 @@ mod tests {
             .issue
             .id;
 
+        // Acquire a lease
         let lease_id = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:test")?;
 
+        // Query status
         let result = execute_claim_status_test(&temp, None, None);
         assert!(result.is_ok());
         let leases = result.unwrap();
@@ -1332,9 +1423,11 @@ mod tests {
             .issue
             .id;
 
+        // Acquire leases on both issues
         execute_claim_acquire_test(&temp, &storage, &issue1, 600, "agent:test")?;
         execute_claim_acquire_test(&temp, &storage, &issue2, 600, "agent:test")?;
 
+        // Query status for issue1 only
         let result = execute_claim_status_test(&temp, Some(&issue1), None);
         assert!(result.is_ok());
         let leases = result.unwrap();
@@ -1363,13 +1456,16 @@ mod tests {
             .issue
             .id;
 
+        // Acquire lease with specific agent
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:other-agent")?;
 
+        // Query status for test agent (should be empty)
         let result = execute_claim_status_test(&temp, None, Some("agent:test"));
         assert!(result.is_ok());
         let leases = result.unwrap();
         assert!(leases.is_empty());
 
+        // Query status for other agent (should find it)
         let result = execute_claim_status_test(&temp, None, Some("agent:other-agent"));
         assert!(result.is_ok());
         let leases = result.unwrap();
@@ -1378,6 +1474,7 @@ mod tests {
         Ok(())
     }
 
+    // Tests for claim list command
     #[test]
     fn test_list_empty() -> Result<()> {
         let (temp, _storage) = setup_test_repo()?;
@@ -1439,15 +1536,18 @@ mod tests {
             .issue
             .id;
 
+        // Acquire leases with different agents
         execute_claim_acquire_test(&temp, &storage, &issue1, 600, "agent:alice")?;
         execute_claim_acquire_test(&temp, &storage, &issue2, 600, "agent:bob")?;
         execute_claim_acquire_test(&temp, &storage, &issue3, 600, "agent:charlie")?;
 
+        // List should show all leases
         let result = execute_claim_list_test(&temp);
         assert!(result.is_ok());
         let leases = result.unwrap();
         assert_eq!(leases.len(), 3);
 
+        // Verify all agents are present
         let agents: Vec<String> = leases.iter().map(|l| l.agent_id.to_string()).collect();
         assert!(agents.contains(&"agent:alice".to_string()));
         assert!(agents.contains(&"agent:bob".to_string()));
@@ -1491,12 +1591,16 @@ mod tests {
             .issue
             .id;
 
+        // Acquire one lease with very short TTL (will expire)
         execute_claim_acquire_test(&temp, &storage, &issue1, 0, "agent:expired")?;
 
+        // Sleep to ensure first lease expires
         std::thread::sleep(Duration::from_millis(10));
 
+        // Acquire another lease (should still be active)
         execute_claim_acquire_test(&temp, &storage, &issue2, 600, "agent:active")?;
 
+        // List should only show active lease
         let result = execute_claim_list_test(&temp);
         assert!(result.is_ok());
         let leases = result.unwrap();
@@ -1507,6 +1611,7 @@ mod tests {
         Ok(())
     }
 
+    /// The leases `jit claim list` reports.
     fn execute_claim_list_test(temp: &TempDir) -> Result<Vec<Lease>> {
         Ok(unexpired_leases(&create_test_paths(temp), None, None)?
             .into_iter()
@@ -1584,6 +1689,7 @@ mod tests {
         Ok(())
     }
 
+    // Tests for claim force-evict command
     #[test]
     fn test_force_evict_removes_lease() -> Result<()> {
         let (temp, executor) = setup_test_repo_with_config("")?;
@@ -1604,14 +1710,18 @@ mod tests {
             .issue
             .id;
 
+        // Acquire a lease
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:test")?;
 
+        // Verify lease exists
         let leases_before = execute_claim_list_test(&temp)?;
         assert_eq!(leases_before.len(), 1);
 
+        // Force evict it
         let result = execute_claim_force_evict_test(&temp, &issue_id, "Test eviction");
         assert!(result.is_ok(), "Force evict should succeed");
 
+        // Verify lease is gone
         let leases_after = execute_claim_list_test(&temp)?;
         assert_eq!(leases_after.len(), 0);
 
@@ -1622,6 +1732,7 @@ mod tests {
     fn test_force_evict_fails_for_nonexistent_lease() -> Result<()> {
         let (temp, _storage) = setup_test_repo()?;
 
+        // Initialize control plane
         let control_plane = temp.path().join(".git/jit");
         fs::create_dir_all(control_plane.join("locks"))?;
 
@@ -1659,10 +1770,13 @@ mod tests {
             .issue
             .id;
 
+        // Agent 1 acquires
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:first")?;
 
+        // Admin evicts
         execute_claim_force_evict_test(&temp, &issue_id, "Admin intervention")?;
 
+        // Agent 2 should be able to acquire
         let result = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:second");
         assert!(
             result.is_ok(),
@@ -1701,6 +1815,14 @@ mod tests {
         assert!(error.to_string().contains("git init"), "{error}");
     }
 
+    // REQ-04's "git repository with no commits" gap is covered at the CLI
+    // level in `claim_integration_tests.rs`
+    // (`test_claim_acquire_in_git_repo_without_commits_hints_commit_not_git_init`
+    // and its `--json` counterpart), not here: the gap is the CLI's hint.
+
+    // --- REQ-02: coordinator-held acquire synchronization + crash convergence -
+
+    /// Count claim events for one issue by a given agent in the event log.
     fn claim_events_for(storage: &JsonFileStorage, full_id: &IssueId, agent: &str) -> usize {
         let agent: crate::domain::Assignee = agent.parse().unwrap();
         storage
@@ -1905,6 +2027,8 @@ mod tests {
         ensure_git_checkout(&temp)?;
         let paths = create_test_paths(&temp);
 
+        // Hold a repository mutation session, THEN attempt to coordinate: reverse
+        // acquisition is rejected before any coordinator lock is taken.
         let layout = discover_repository_layout(&paths.worktree_root, storage.root()).unwrap();
         let _session = storage.open_mutation_session(layout).unwrap();
         let result = executor.with_worktree_paths(paths).claims().acquire(
@@ -1944,9 +2068,12 @@ mod tests {
 
         execute_claim_acquire_test(&temp, &storage, &issue_id, 0, "agent:worker")?;
 
+        // Snapshot repository-owned state after the acquire.
         let issue_before = storage.load_issue(&issue_id)?;
         let events_before = storage.read_events()?;
 
+        // Coordinator-only operations (heartbeat, renew, force-evict/release) never
+        // open a repository session, so they cannot mutate the issue or event log.
         let paths = create_test_paths(&temp);
         let identity = load_or_create_worktree_identity(&paths, "test-branch")?;
         let coordinator = ClaimCoordinator::new(

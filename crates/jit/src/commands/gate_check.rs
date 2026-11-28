@@ -29,6 +29,9 @@ pub enum VerdictSource {
     Execute,
 }
 
+/// Build the record for a verdict taken from `source` rather than derived by
+/// executing a checker.
+///
 /// The verdict, the command behind it, and the checker's structured findings
 /// come from the run that produced them; the timing is this record's own, and
 /// no exit code is claimed, because no process ran here. The raw report text
@@ -178,6 +181,8 @@ impl SharedValidation {
         })
     }
 
+    /// Reports over a batch's image, whose issue records are `records`, and
+    /// whose whole-repository judgement reads `history`.
     pub(super) fn new(
         history: Option<super::validate::RepositoryHistory>,
         records: Option<crate::validation::DecodedRecords>,
@@ -371,6 +376,8 @@ pub(super) struct EvidenceComparison<'i> {
 }
 
 impl<'i> EvidenceComparison<'i> {
+    /// A comparison against `image`, whose planned issues' documents discovery
+    /// derived into `documents`.
     pub(super) fn new(
         image: &'i crate::repository_state::RepositoryImage,
         documents: &'i DiscoveredDocuments,
@@ -386,6 +393,7 @@ impl<'i> EvidenceComparison<'i> {
         self.image
     }
 
+    /// `issue`'s documents as discovery derived them from the image, if it did.
     pub(super) fn documents(
         &self,
         issue: &Issue,
@@ -414,6 +422,7 @@ impl<'i> EvidenceComparison<'i> {
 }
 
 impl GateEvidence {
+    /// Whether these inputs judge the whole repository.
     pub(super) fn is_broad(&self) -> bool {
         self.repository.is_some()
     }
@@ -470,6 +479,7 @@ impl DiscoveredDocuments {
         self.sets.push((issue.clone(), documents));
     }
 
+    /// `issue`'s document set derived from `image`, when discovery derived one.
     pub(super) fn of(
         &self,
         image: &crate::repository_state::RepositoryImage,
@@ -482,12 +492,15 @@ impl DiscoveredDocuments {
     }
 }
 
+/// An evaluation's captured image with its configuration, the bound issue, the
+/// gate registry and the required automated gate resolved from it.
 struct BoundGateEvaluation {
     image: crate::repository_state::RepositoryImage,
     config: crate::config::JitConfig,
     issue: Issue,
     registry: crate::declarations::GateRegistry,
     gate: crate::declarations::GateDefinition,
+    /// The document inputs discovery selected from `image`.
     documents: DiscoveredDocuments,
     /// The issue records `image` holds, decoded once by the validation base a
     /// built-in checker judges; `None` when no base was decoded.
@@ -495,6 +508,7 @@ struct BoundGateEvaluation {
 }
 
 impl BoundGateEvaluation {
+    /// Whether `other` resolved the same issue, gate registry and gate.
     fn resolves_as(&self, other: &Self) -> bool {
         self.issue == other.issue && self.registry == other.registry && self.gate == other.gate
     }
@@ -739,6 +753,9 @@ pub(super) fn gate_state_from_run(result: &GateRunResult) -> GateState {
     }
 }
 
+/// Select and sanitize `gate_key`'s run among `runs`, which hold at most one
+/// latest run per gate, before it enters checker context.
+///
 /// Stored results are never mutated. Structured findings replace verbose stdout;
 /// a plain-text checker's run, which has no findings, keeps its stdout. Stderr is
 /// always diagnostic noise and is removed from the context copy.
@@ -760,6 +777,7 @@ fn compact_run_history_for_context(
         .collect()
 }
 
+/// Make `fresh` its gate's run in `history`, keeping one run per gate.
 fn replace_named_run(history: &mut Vec<GateRunResult>, fresh: GateRunResult) {
     history.retain(|run| run.gate_key != fresh.gate_key);
     history.push(fresh);
@@ -819,6 +837,8 @@ fn captured_reusable_gate_run(
     })))
 }
 
+/// Read the run each required gate's state on `issue` names from `image`.
+///
 /// A named record that is absent, or that does not record that gate's run on
 /// `issue`, contributes no result; its path is still an input.
 fn captured_gate_runs(
@@ -878,6 +898,8 @@ pub(super) fn captured_gate_evidence(
     )
 }
 
+/// [`captured_gate_evidence`] whose repository-wide part, when a gate is
+/// broad, is `repository`'s, captured from `image` on first use.
 pub(super) fn captured_gate_evidence_sharing(
     image: &crate::repository_state::RepositoryImage,
     issue: &Issue,
@@ -1006,6 +1028,8 @@ pub(super) fn captured_gate_evidence_sharing(
     })
 }
 
+/// Remove the gate currently being evaluated from the issue's gate projections.
+///
 /// Its recorded status necessarily predates the in-flight evaluation and is not
 /// current evidence. The gate definition identifies the active gate, while its
 /// compact prior result remains available through `run_history`.
@@ -1013,6 +1037,7 @@ fn omit_current_gate_projection(issue: &mut IssueShowResponse, gate_key: &GateKe
     issue.gates.retain(|gate| &gate.key != gate_key);
 }
 
+/// Convert validation findings into the gate-run finding contract.
 fn gate_findings_from_rule_report(
     report: &crate::validation::report::RuleReport,
 ) -> Vec<GateFinding> {
@@ -1039,6 +1064,9 @@ fn gate_findings_from_rule_report(
         .collect()
 }
 
+/// The gate findings `selection` admits from `report`, and whether they fail the
+/// gate.
+///
 /// A structural failure judging the repository wrong is a verdict, reported beside
 /// the findings. A selection error, an unloadable rule set, and any other
 /// structural failure are faults the checker cannot judge through, so they return
@@ -1177,6 +1205,9 @@ impl<S: IssueStore> GateOps<'_, S> {
         }
     }
 
+    /// The explicit on-disk repository layout, or `None` for a non-file-backed
+    /// store.
+    ///
     /// Input digesting needs a real repository even when a memory-backed
     /// executor supplies an explicit checker directory.
     pub(crate) fn real_repo_layout(&self) -> Option<crate::repository_state::RepositoryLayout> {
@@ -1188,6 +1219,9 @@ impl<S: IssueStore> GateOps<'_, S> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    /// Capture the resolved issue and the inputs `gate_key` evaluates, with
+    /// the configuration, issue, gate registry and gate the capture resolved.
+    ///
     /// The declarations come from the image's own declaration files; an
     /// unloadable rules source is left for a checker that reads rules to judge.
     fn capture_gate_evaluation_image(
@@ -1295,6 +1329,8 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GateOps<'_, S> {
+    /// Check a single gate for an issue
+    ///
     /// Runs the configured native or `exec` checker for an automated gate,
     /// updates the issue status, and returns the run result. When an `exec`
     /// checker has `pass_context: true`, builds structured context (issue data,
@@ -1317,6 +1353,9 @@ impl<S: IssueStore> GateOps<'_, S> {
             .map(|(result, _)| result)
     }
 
+    /// Check a single gate, choosing whether a recorded verdict may stand in
+    /// for executing the checker.
+    ///
     /// See [`check_gate`](Self::check_gate) for what an evaluation does;
     /// `source` governs only whether reuse is considered.
     /// [`VerdictSource::Execute`] runs the checker whatever any prior run
@@ -1538,6 +1577,8 @@ impl<S: IssueStore> GateOps<'_, S> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    /// Digest the repository files `gate` declares its checker reads.
+    ///
     /// The digest is bound to the gate's own declaration
     /// ([`GateDefinition::verdict_declaration`](crate::declarations::GateDefinition::verdict_declaration)),
     /// so an edit to the checker yields a different digest over identical
@@ -1766,6 +1807,7 @@ pub enum NamedGateRun {
 }
 
 impl NamedGateRun {
+    /// The run's record, when present.
     pub fn into_recorded(self) -> Option<GateRunResult> {
         match self {
             Self::Recorded(run) => Some(*run),
@@ -1785,6 +1827,7 @@ pub enum GateRunProjection {
 /// [`GateOps::get_last_gate_runs_for_issue`], in gate order.
 #[derive(Debug, Default)]
 pub struct LatestGateRuns {
+    /// The recorded latest runs.
     pub recorded: Vec<GateRunResult>,
     /// Each gate whose state names a run whose record is absent, with that run.
     pub absent: Vec<(GateKey, GateRunId)>,
@@ -1817,6 +1860,7 @@ impl<S: IssueStore> CommandExecutor<S> {
             .collect()
     }
 
+    /// Load the run `issue`'s recorded status for `gate_key` names.
     fn projected_gate_run(
         &self,
         issue: &Issue,
@@ -1954,6 +1998,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> GateOps<'_, S> {
+    /// Project only `key`, or all required gates in stored order, from one issue load.
     pub fn get_selected_gate_runs(
         &self,
         issue_id: &IssueId,
@@ -2106,6 +2151,7 @@ impl<S: IssueStore> CommandExecutor<S> {
                     runs.push(result);
                 }
                 GateMode::Manual => {
+                    // Check if manual precheck already passed
                     let gate_status = issue.gates_status.get(gate_key);
                     if !matches!(gate_status, Some(state) if state.status == GateStatus::Passed) {
                         let status = gate_status
@@ -2715,6 +2761,7 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
     fn test_check_gate_automated_success() {
         let executor = setup();
 
+        // Define an automated gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "test-gate".parse().unwrap(),
@@ -2741,6 +2788,7 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with gate
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -2749,6 +2797,7 @@ assert = {{ label-reference = {{ from = "satisfies", to = "req" }} }}
             .add_gate(&issue_id, &"test-gate".parse().unwrap())
             .unwrap();
 
+        // Check the gate
         let result = executor
             .gates()
             .check_gate(&issue_id, &"test-gate".parse().unwrap())
@@ -3142,6 +3191,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
+    /// REQ-03/REQ-04: a second issue's evaluation over an unchanged declared
+    /// input set carries the first run's verdict, names it, and never reaches
+    /// the checker.
     #[test]
     fn test_check_gate_reuses_a_recorded_verdict_over_identical_declared_inputs() {
         let fixture = ReuseFixture::workspace_check();
@@ -3166,6 +3218,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             executed.inputs_digest.is_some(),
             "a gate declaring inputs must record their digest"
         );
+        // Each issue carries its own record of the gate's outcome.
         assert_eq!(reused.issue_id, issues[1]);
         assert_ne!(reused.run_id, executed.run_id);
         assert!(
@@ -3229,6 +3282,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
+    /// REQ-04: a reused verdict carries the source run's status whether it
+    /// passed or failed — a recorded failure is not quietly dropped.
     #[test]
     fn test_check_gate_reuses_a_recorded_failure_and_names_its_run() {
         let fixture = ReuseFixture::workspace_check();
@@ -3245,6 +3300,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(reused.origin.source_run(), Some(&executed.run_id));
     }
 
+    /// REQ-06: an edit, an addition, and a removal beneath a declared root each
+    /// change the digest, so the next evaluation executes the checker.
     #[test]
     fn test_check_gate_executes_again_after_declared_inputs_change() {
         let fixture = ReuseFixture::workspace_check();
@@ -3269,6 +3326,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_ne!(after_remove.inputs_digest, after_add.inputs_digest);
     }
 
+    /// Restoring an input set a checker has already been run over reuses that
+    /// run: the digest identifies content, not the sequence of edits that
+    /// produced it.
     #[test]
     fn test_check_gate_reuses_after_declared_inputs_return_to_a_verified_state() {
         let fixture = ReuseFixture::workspace_check();
@@ -3287,6 +3347,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(restored.origin.source_run(), Some(&original.run_id));
     }
 
+    /// Reuse reads only the verdict record for its key and the run it names.
     #[test]
     fn test_check_gate_reuses_while_every_other_run_and_verdict_record_is_unparseable() {
         let fixture = ReuseFixture::workspace_check();
@@ -3333,6 +3394,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(reused.origin.source_run(), Some(&source.run_id));
     }
 
+    /// REQ-07: changes outside the effective declared input set leave its
+    /// digest alone, so the next evaluation reuses instead of re-executing.
     #[test]
     fn test_check_gate_reuses_after_a_change_no_declared_root_covers() {
         let fixture = ReuseFixture::workspace_check();
@@ -3361,6 +3424,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert_eq!(fixture.executions(), 1);
     }
 
+    /// REQ-08: a gate declaring no inputs has nothing to prove unchanged, so
+    /// every evaluation executes its checker and records no digest.
     #[test]
     fn test_check_gate_executes_every_time_for_a_gate_declaring_no_inputs() {
         let fixture = ReuseFixture::workspace_check();
@@ -3374,6 +3439,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert!(second.origin.is_executed());
     }
 
+    /// REQ-08: an explicit re-run request executes the checker even where the
+    /// declared inputs would otherwise license reuse.
     #[test]
     fn test_check_gate_with_execute_source_ignores_a_reusable_verdict() {
         let fixture = ReuseFixture::workspace_check();
@@ -3475,6 +3542,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
+    /// A run that errored reached no verdict about the inputs, so it is never
+    /// reused: the next evaluation executes the checker again.
     #[test]
     fn test_check_gate_never_reuses_a_run_that_errored() {
         // Exit 127 is the shell's "command not found": a runner error, not a
@@ -3490,6 +3559,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert!(retried.origin.is_executed());
     }
 
+    /// A verdict is a function of the checker as well as its inputs: editing
+    /// the checker over an unchanged tree executes rather than inheriting a
+    /// verdict the edited checker never produced.
     #[test]
     fn test_check_gate_executes_again_after_the_checker_declaration_changes() {
         let fixture = ReuseFixture::workspace_check();
@@ -3594,6 +3666,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         std::fs::write(path, "{ corrupt").unwrap();
     }
 
+    /// Shell commands a checker runs to publish `concurrent-run.json` as the
+    /// record of `issue`'s run `run_id`.
     fn publish_concurrent_run_script(issue: &IssueId, run_id: &GateRunId) -> String {
         use crate::repository_state::VirtualPath;
 
@@ -3972,6 +4046,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             (remove_index, false),
             (add_dangling_dependency, false),
         ];
+        // Each judgment owns its repository, so they run concurrently.
         let judged = std::thread::scope(|scope| {
             changes
                 .map(|(change, _)| scope.spawn(move || judge_repository_after(change)))
@@ -4038,6 +4113,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             append_undecodable_event,
             add_dangling_dependency,
         ];
+        // Each judgment owns its repository, so they run concurrently.
         let runs = std::thread::scope(|scope| {
             changes
                 .map(|change| scope.spawn(move || judge_repository_after(change).1))
@@ -4176,6 +4252,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         }
     }
 
+    /// REQ-02: over one image, each built-in validation checker reports the
+    /// findings `jit validate` reports for its selection.
     #[test]
     fn test_execute_builtin_checker_reports_the_findings_of_its_validate_selection() {
         use crate::validation::report::{Selection, StructuralFailure};
@@ -4442,6 +4520,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_check_gate_automated_failure() {
         let executor = setup();
 
+        // Define an automated gate that fails
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "failing-gate".parse().unwrap(),
@@ -4468,6 +4547,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with gate
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -4476,6 +4556,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .add_gate(&issue_id, &"failing-gate".parse().unwrap())
             .unwrap();
 
+        // Check the gate
         let result = executor
             .gates()
             .check_gate(&issue_id, &"failing-gate".parse().unwrap())
@@ -4496,6 +4577,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_check_gate_manual_not_checkable() {
         let executor = setup();
 
+        // Define a manual gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "manual-gate".parse().unwrap(),
@@ -4514,6 +4596,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with gate
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -4522,6 +4605,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .add_gate(&issue_id, &"manual-gate".parse().unwrap())
             .unwrap();
 
+        // Try to check the gate - should fail
         let result = executor
             .gates()
             .check_gate(&issue_id, &"manual-gate".parse().unwrap());
@@ -4537,6 +4621,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         }
     }
 
+    /// An issue requiring the manual gate `review`, whose registry also declares
+    /// the automated gate `tests`.
     fn seed_review_issue(executor: &CommandExecutor<InMemoryStorage>) -> IssueId {
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
@@ -4894,6 +4980,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_get_last_gate_runs_for_issue() {
         let executor = setup();
 
+        // Define two automated gates
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         for (key, exit_code) in [("gate-1", 0), ("gate-2", 0)]
             .map(|(key, code)| (key.parse::<GateKey>().unwrap(), code))
@@ -4924,6 +5011,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         }
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with both gates
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -5006,6 +5094,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_run_prechecks_before_starting_work() {
         let executor = setup();
 
+        // Define a precheck gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "precheck".parse().unwrap(),
@@ -5055,6 +5144,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with precheck
         let mut issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         issue.state = State::Ready;
         let issue_id = issue.id.clone();
@@ -5068,6 +5158,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .add_gate(&issue_id, &"postcheck-with-unsafe-prompt".parse().unwrap())
             .unwrap();
 
+        // Try to start work - should run prechecks
         executor
             .issues()
             .claim_issue(
@@ -5076,6 +5167,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             )
             .unwrap();
 
+        // Verify prechecks ran and issue transitioned
         let issue = executor.storage.load_issue(&issue_id).unwrap();
         assert_eq!(issue.state, State::InProgress);
 
@@ -5138,6 +5230,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
     fn test_precheck_failure_blocks_transition() {
         let executor = setup();
 
+        // Define a failing precheck gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "precheck-fail".parse().unwrap(),
@@ -5164,6 +5257,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with failing precheck
         let mut issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         issue.state = State::Ready;
         let issue_id = issue.id.clone();
@@ -5173,6 +5267,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             .add_gate(&issue_id, &"precheck-fail".parse().unwrap())
             .unwrap();
 
+        // Try to start work - should fail
         let result = executor.issues().claim_issue(
             &IssueIdPrefix::from(&issue_id),
             "agent:worker".parse().unwrap(),
@@ -5180,10 +5275,13 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("precheck"));
 
+        // Verify issue didn't transition
         let issue = executor.storage.load_issue(&issue_id).unwrap();
         assert_eq!(issue.state, State::Ready);
     }
 
+    /// A `Ready` issue and a declared automatic precheck gate whose checker
+    /// fails, required by the issue when `required` holds.
     fn seed_ready_issue_with_failing_precheck(
         executor: &CommandExecutor<InMemoryStorage>,
         required: bool,
@@ -5226,6 +5324,10 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         )
     }
 
+    /// A manual `check_gate` and an automatic precheck, over an exec gate and
+    /// over a built-in validation gate, each resolve every issue record, the
+    /// gate registry with its gate definition, and the issue's documents once
+    /// per captured image, an issue record that fails to decode included.
     #[test]
     fn test_gate_evaluation_resolves_its_inputs_once_per_captured_image() {
         use crate::resolution_counts::{per_source, reset, Resolution};
@@ -5591,6 +5693,8 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
+    /// A file repository with an issue owning one document in its directory;
+    /// returns that document's repository-relative path.
     fn seed_owned_document_repository() -> (
         tempfile::TempDir,
         CommandExecutor<JsonFileStorage>,
@@ -5768,6 +5872,7 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         );
     }
 
+    /// A broad precheck remains stable when the issue has document references.
     #[test]
     fn test_claim_broad_precheck_over_issue_documents_records_a_stable_run() {
         let taxonomy = crate::test_taxonomy::test_taxonomy();
@@ -5853,6 +5958,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         issue_id
     }
 
+    /// The state of a seeded issue requiring `first` and `last`, and of its
+    /// `Backlog` dependent, after `complete` runs on it; answers those states
+    /// and the types of the events `complete` appended.
     fn complete_issue_with_dependent(
         state: State,
         gate_statuses: &[(&str, GateStatus)],
@@ -5902,6 +6010,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
         )
     }
 
+    /// The pass that clears the last unpassed gate of an `InProgress` or
+    /// `Gated` issue completes it as a `done` request does: the same states
+    /// and the same completion events, after the pass's own.
     #[test]
     fn test_pass_gate_last_unpassed_auto_gate_completes_issue_as_requested_completion_does() {
         [State::InProgress, State::Gated]
@@ -5937,6 +6048,9 @@ assert = {{ require-section = {{ heading = "Summary" }} }}
             });
     }
 
+    /// An enforcing `done` rule that blocks the completion of an `InProgress`
+    /// issue is reported, records the block, and leaves the pass recorded and
+    /// the issue `InProgress`.
     #[test]
     fn test_pass_gate_last_unpassed_gate_blocked_by_enforcing_rule_leaves_issue_in_progress() {
         let storage = InMemoryStorage::new();
@@ -5982,6 +6096,8 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
     }
 
+    /// A pass on an issue outside `InProgress` and `Gated`, and a failed gate
+    /// in any state, leave the issue's state unchanged.
     #[test]
     fn test_pass_gate_outside_in_progress_or_gated_or_failing_leaves_state_unchanged() {
         let passing = [State::Backlog, State::Ready, State::Done, State::Rejected]
@@ -6116,6 +6232,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_check_gate_with_pass_context_builds_context() {
         let executor = setup();
 
+        // Define a gate with pass_context that reads the context file
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "review".parse().unwrap(),
@@ -6142,6 +6259,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create an issue with the gate
         let mut issue = crate::test_utils::fixture_issue(
             "Implement feature X".to_string(),
             "Add the X feature".to_string(),
@@ -6154,12 +6272,14 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .add_gate(&issue_id, &"review".parse().unwrap())
             .unwrap();
 
+        // Check the gate - should build context and pass it
         let result = executor
             .gates()
             .check_gate(&issue_id, &"review".parse().unwrap())
             .unwrap();
         assert_eq!(result.status, GateRunStatus::Passed);
 
+        // Parse the context JSON from stdout
         let context: serde_json::Value =
             serde_json::from_str(&result.stdout).expect("stdout should be valid context JSON");
 
@@ -6185,12 +6305,14 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_check_gate_with_repository_relative_prompt_file() {
         let executor = setup();
 
+        // Write a prompt file relative to repo root
         seed_memory_repository_file(
             executor.storage(),
             "contrib/gates/code-review-prompt.md",
             "You are a senior engineer. Review for security issues.",
         );
 
+        // Define a gate with prompt_file
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "review".parse().unwrap(),
@@ -6217,6 +6339,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -6232,6 +6355,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         assert_eq!(result.status, GateRunStatus::Passed);
 
         let context: serde_json::Value = serde_json::from_str(&result.stdout).unwrap();
+        // prompt_file takes precedence over inline prompt
         assert_eq!(
             context["prompt"],
             "You are a senior engineer. Review for security issues."
@@ -6398,6 +6522,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_check_gate_records_pre_run_verdict_when_gate_registry_changes_during_checker() {
+        // The evaluated gate's own definition, then another registered gate.
         for (original, changed) in [
             ("Original race title", "Changed race title"),
             ("Portable check", "Edited check"),
@@ -6822,6 +6947,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_check_gate_run_history_keeps_only_latest_plain_text_run_with_stdout() {
         let executor = setup();
 
+        // Define a gate with pass_context that always fails (exit 1) but outputs context
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "review".parse().unwrap(),
@@ -6848,6 +6974,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         );
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue
         let mut issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         issue.state = State::InProgress;
         let issue_id = issue.id.clone();
@@ -6861,6 +6988,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .gates()
             .check_gate(&issue_id, &"review".parse().unwrap())
             .unwrap();
+        // The second invocation receives the stored first run.
         let result2 = executor
             .gates()
             .check_gate(&issue_id, &"review".parse().unwrap())
@@ -6871,6 +6999,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .iter()
             .any(|run| run["run_id"] == result1.run_id.as_str()));
 
+        // The next invocation receives the most recent stored run.
         let result3 = executor
             .gates()
             .check_gate(&issue_id, &"review".parse().unwrap())
@@ -6936,10 +7065,11 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_prompt_file_size_limit_enforced() {
         let executor = setup();
 
+        // Write a prompt file that exceeds the size limit (~100KB, well over 1000 lines)
         let big_content = (0..1100)
             .map(|_| "x".repeat(100))
             .collect::<Vec<_>>()
-            .join("\n");
+            .join("\n"); // 1100 lines of 100 chars = ~110KB
         seed_memory_repository_file(executor.storage(), "huge-prompt.md", &big_content);
 
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
@@ -6992,6 +7122,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_check_gate_without_pass_context_unchanged() {
         let executor = setup();
 
+        // Define a normal gate without pass_context
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "test-gate".parse().unwrap(),
@@ -7031,6 +7162,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .check_gate(&issue_id, &"test-gate".parse().unwrap())
             .unwrap();
         assert_eq!(result.status, GateRunStatus::Passed);
+        // JIT_CONTEXT_FILE should not be set when pass_context is false
         assert!(result.stdout.contains("CTX=unset"));
     }
 
@@ -7075,6 +7207,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .add_gate(&issue_id, &"test-gate".parse().unwrap())
             .unwrap();
 
+        // Link a document via the same accessor `jit doc add` uses.
         executor
             .documents()
             .add_document_reference(
@@ -7102,6 +7235,8 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_check_gate_empty_documents_yields_empty_json_array() {
+        // REQ-01 empty case: an issue with no linked documents still gets
+        // JIT_ISSUE_DOCS set, to an empty JSON array (never absent/unset).
         let executor = setup();
 
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
@@ -7150,6 +7285,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_gate_context_includes_enriched_dependencies() {
         let executor = setup();
 
+        // Create two dependency issues
         let dep1 = crate::test_utils::fixture_issue(
             "Setup database schema".to_string(),
             "Create tables".to_string(),
@@ -7164,6 +7300,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let dep2_id = dep2.id.clone();
         seed_issue(executor.storage(), dep2);
 
+        // Create main issue that depends on both
         let mut main_issue = crate::test_utils::fixture_issue(
             "Build user dashboard".to_string(),
             "Dashboard feature".to_string(),
@@ -7174,6 +7311,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         let main_id = main_issue.id.clone();
         seed_issue(executor.storage(), main_issue);
 
+        // Define a context-aware gate
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         registry.gates.insert(
             "review".parse().unwrap(),
@@ -7226,6 +7364,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_check_all_gates_respects_priority_order() {
         let executor = setup();
 
+        // Define 3 auto gates with priorities 30, 10, 20
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         for (key, priority) in [("gate-p30", 30u32), ("gate-p10", 10), ("gate-p20", 20)]
             .map(|(key, priority)| (key.parse::<GateKey>().unwrap(), priority))
@@ -7256,6 +7395,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         }
         seed_gate_registry(executor.storage(), &registry);
 
+        // Create issue with gates added in priority 30, 10, 20 order
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -7292,6 +7432,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
 
+        // Results should arrive in priority order: 10, 20, 30
         assert_eq!(results.len(), 3);
         assert_eq!(results[0].gate_key, "gate-p10".parse().unwrap());
         assert_eq!(results[1].gate_key, "gate-p20".parse().unwrap());
@@ -7302,6 +7443,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
     fn test_check_all_gates_stable_sort_same_priority() {
         let executor = setup();
 
+        // Define 3 auto gates all with default priority 100
         let mut registry = executor.captured_declarations().unwrap().gates().clone();
         for key in ["alpha", "beta", "gamma"].map(|key| key.parse::<GateKey>().unwrap()) {
             registry.gates.insert(
@@ -7330,6 +7472,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
         }
         seed_gate_registry(executor.storage(), &registry);
 
+        // Add gates in specific insertion order
         let issue = crate::test_utils::fixture_issue("Test".to_string(), "Test".to_string());
         let issue_id = issue.id.clone();
         seed_issue(executor.storage(), issue);
@@ -7366,6 +7509,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
             .get_last_gate_runs_for_issue(&issue_id)
             .unwrap();
 
+        // Same-priority gates should maintain insertion order
         assert_eq!(results.len(), 3);
         assert_eq!(results[0].gate_key, "alpha".parse().unwrap());
         assert_eq!(results[1].gate_key, "beta".parse().unwrap());
@@ -7374,6 +7518,7 @@ assert = { dependency-shape = { target = { type = "design" }, mode = "must" } }
 
     #[test]
     fn test_gate_priority_defaults_on_deserialization() {
+        // Deserialize Gate JSON without priority field — should default to 100
         let json = r#"{
             "version": 1,
             "key": "old-gate",

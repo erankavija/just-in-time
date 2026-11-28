@@ -1,4 +1,24 @@
 //! Pure expansion of a graph template into a [`TemplateDelta`].
+//!
+//! [`expand_template`] takes a template, a CONTAINER SNAPSHOT, the resolved
+//! anchor bindings, and each bound anchor's pre-apply dependency snapshot, and
+//! returns the complete set of writes an apply would perform: the issues to
+//! create, the edges to add, the edges to remove, and the gates to attach to
+//! bound anchors. It performs no storage access, so the whole shape of an apply
+//! is computable, testable, and checkable (see [`validate_delta_acyclic`])
+//! before the first mutation.
+//!
+//! The executor ([`apply_template_with`](crate::commands::TemplateOps::apply_template_with))
+//! is the only layer that touches storage: it validates the delta, then commits
+//! it under one repository lock.
+//!
+//! # Domain-agnostic
+//!
+//! Node types, gates, doc locations, descriptions, labels, and slugs all come from the
+//! template. The only interpretation this module applies is the fixed `{token}`
+//! substitution of `InterpolationContext`, whose `{container.dir}` value is
+//! the document directory the container owns, resolved by the caller.
+
 use crate::domain::identity::GateKey;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -44,6 +64,7 @@ pub struct DeltaEdge {
 pub struct PlannedNode {
     /// The template role this issue is created for.
     pub role: String,
+    /// Title of the created issue.
     pub title: String,
     /// Interpolated, guaranteed non-empty description.
     pub description: String,
@@ -60,14 +81,18 @@ pub struct PlannedNode {
 /// The gates a template anchor declares, bound to the anchor's issue id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnchorGates {
+    /// Full id of the issue bound to the anchor.
     pub anchor_issue_id: IssueId,
+    /// Gate names to attach to it.
     pub gates: Vec<GateKey>,
 }
 
 /// One container dependency a transform moves onto the node of `role`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedUpstreamMove {
+    /// The created node's template role that receives the dependency.
     pub role: String,
+    /// The moved dependency's full id.
     pub dependency: IssueId,
 }
 
@@ -79,11 +104,14 @@ pub struct PlannedUpstreamMove {
 /// reduction from stranding an edge mid-operation.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TemplateDelta {
+    /// Issues to create, in template-node order.
     pub creates: Vec<PlannedNode>,
     /// Edges to add: the internal `depends_on` edges, then the `anchor_edges`,
     /// then each transform's new edges.
     pub add_edges: Vec<DeltaEdge>,
+    /// Edges to remove: each transform's removals.
     pub remove_edges: Vec<DeltaEdge>,
+    /// Gates to attach to bound anchor issues.
     pub anchor_gates: Vec<AnchorGates>,
     /// The container dependencies the transforms move, one per moved edge pair
     /// in `add_edges`/`remove_edges`.
@@ -159,14 +187,6 @@ pub struct TemplateDelta {
 /// assert_eq!(delta.creates[0].description, "Plan Auth epic.");
 /// assert_eq!(delta.add_edges.len(), 1);
 /// ```
-///
-/// [`expand_template`] takes a template, a CONTAINER SNAPSHOT, the resolved
-/// anchor bindings, and each bound anchor's pre-apply dependency snapshot, and
-/// returns the complete set of writes an apply would perform: the issues to
-/// create, the edges to add, the edges to remove, and the gates to attach to
-/// bound anchors. It performs no storage access, so the whole shape of an apply
-/// is computable, testable, and checkable (see [`validate_delta_acyclic`])
-/// before the first mutation.
 pub fn expand_template(
     template: &GraphTemplate,
     container: &Issue,
@@ -199,6 +219,7 @@ pub fn expand_template(
 
     let declared_role = |role: &str| template.nodes.iter().any(|n| n.role == role);
 
+    // 1. Internal `depends_on` edges (node → dep-role node).
     let mut add_edges: Vec<DeltaEdge> = Vec::new();
     for node in &template.nodes {
         for dep_role in &node.depends_on {
@@ -216,6 +237,7 @@ pub fn expand_template(
         }
     }
 
+    // 2. Anchor edges (bound anchor → created node): "anchor depends on node".
     for edge in &template.anchor_edges {
         let anchor_id = binding(resolved_bindings, template, &edge.from)?;
         if !declared_role(&edge.to) {
@@ -231,6 +253,9 @@ pub fn expand_template(
         });
     }
 
+    // 3. Transforms, dispatched by kind. `move-upstream-to-role` moves the
+    //    container's PRE-APPLY upstream deps onto the target role's node: the
+    //    role node gains each dep, the container loses it.
     let mut remove_edges: Vec<DeltaEdge> = Vec::new();
     let mut upstream_moves: Vec<PlannedUpstreamMove> = Vec::new();
     let container_anchor = resolved_bindings
@@ -269,6 +294,7 @@ pub fn expand_template(
         }
     }
 
+    // 4. Anchor gates, attached to each bound anchor issue.
     let anchor_gates: Vec<AnchorGates> = template
         .anchors
         .iter()
@@ -362,6 +388,9 @@ pub fn validate_delta_acyclic<'a>(
     .map_err(|path| crate::graph::GraphError::CycleDetected { path }.into())
 }
 
+/// The container membership labels every created node inherits: all of the
+/// container's labels EXCEPT its own `type:` label (which each node replaces with
+/// its own).
 fn inherited_membership_labels(container: &Issue) -> Vec<String> {
     container
         .labels
@@ -422,6 +451,7 @@ pub(crate) mod test_declarations {
     use super::*;
     use crate::templates::TemplateRegistry;
 
+    /// The type vocabulary the shared templates are loaded against.
     pub(crate) const HIERARCHY: [&str; 3] = ["epic", "planning", "breakdown"];
 
     /// The document directory `container` owns under the default
@@ -435,6 +465,7 @@ pub(crate) mod test_declarations {
         .repository_relative()
     }
 
+    /// The container every derivation resolves its declarations for.
     pub(crate) fn container(id: &IssueId) -> Issue {
         let mut issue = crate::test_utils::fixture_issue(
             "Auth epic".to_string(),
@@ -445,6 +476,7 @@ pub(crate) mod test_declarations {
         issue
     }
 
+    /// The named template of `toml`, loaded against [`HIERARCHY`].
     pub(crate) fn template_from(toml: &str, name: &str) -> GraphTemplate {
         TemplateRegistry::from_toml_str(toml, &HIERARCHY)
             .unwrap()
@@ -484,6 +516,7 @@ applies_to = ["epic"]
         template_from(&toml, "doc")
     }
 
+    /// The document path the planning node of a [`document_template`] resolved.
     pub(crate) fn planned_document(delta: &TemplateDelta) -> &str {
         &delta
             .creates
@@ -493,14 +526,17 @@ applies_to = ["epic"]
             .description
     }
 
+    /// The anchor bindings a shared template is expanded under.
     pub(crate) fn bindings(container_id: &IssueId) -> BTreeMap<String, IssueId> {
         BTreeMap::from([("container".to_string(), container_id.clone())])
     }
 
+    /// The container anchor's pre-apply dependency snapshot.
     pub(crate) fn snapshots(container_deps: &[IssueId]) -> BTreeMap<String, Vec<IssueId>> {
         BTreeMap::from([("container".to_string(), container_deps.to_vec())])
     }
 
+    /// Expand `template` against these declarations.
     pub(crate) fn expand(
         template: &GraphTemplate,
         container: &Issue,
@@ -572,6 +608,7 @@ applies_to = ["epic"]
         )
         .unwrap();
 
+        // Two nodes, in template order, with interpolated prose and labels.
         assert_eq!(delta.creates.len(), 2);
         assert_eq!(delta.creates[0].role, "planning");
         assert_eq!(
@@ -586,6 +623,7 @@ applies_to = ["epic"]
             .labels
             .contains(&format!("brackets:{}", container.short_id())));
 
+        // Internal B→P, anchor C→B, transform P→u1.
         assert_eq!(
             delta.add_edges,
             vec![
@@ -608,6 +646,7 @@ applies_to = ["epic"]
             ]
         );
 
+        // The container loses the upstream dep the transform moved.
         assert_eq!(
             delta.remove_edges,
             vec![DeltaEdge {
@@ -620,6 +659,7 @@ applies_to = ["epic"]
             }]
         );
 
+        // The anchor's gates ride along, bound to the container's id.
         assert_eq!(
             delta.anchor_gates,
             vec![AnchorGates {
@@ -717,6 +757,7 @@ applies_to = ["epic"]
         );
     }
 
+    /// A node's slug interpolates like its labels; a node without one plans none.
     #[test]
     fn test_expand_template_resolves_node_slug_tokens() {
         let mut template = plan_template();
@@ -933,6 +974,8 @@ applies_to = ["epic"]
     #[test]
     fn test_node_description_falls_back_when_blank_or_whitespace() {
         let issue = crate::test_utils::fixture_issue("Epic Y".to_string(), String::new());
+        // An explicitly empty template and a whitespace-only one must both fall
+        // back to the non-empty role/title line (APPA-02).
         for desc in ["", "   \n\t "] {
             let node = TemplateNode {
                 role: "planning".to_string(),
@@ -960,6 +1003,10 @@ applies_to = ["epic"]
 
     #[test]
     fn test_node_labels_interpolates_and_replaces_container_type_label() {
+        // The final label set a created node carries: inherited container
+        // membership labels (NOT the container's own `type:`), the node's own
+        // `type:<node.type>`, and its interpolated `labels`. The `{container.short_id}`
+        // token in a node label must resolve to the container's short id.
         let container = container(&crate::test_utils::issue_id(
             0xf45600000000000000000000abc123de,
         ));
@@ -986,9 +1033,12 @@ applies_to = ["epic"]
         .for_node(&node);
         let labels = node_labels(&node, &inherited, &ctx);
 
+        // Inherited non-type label is carried; the container's `type:epic` is not.
         assert!(labels.contains(&"area:auth".to_string()));
         assert!(!labels.iter().any(|l| l == "type:epic"));
+        // The node's own type label is present.
         assert!(labels.contains(&"type:breakdown".to_string()));
+        // The node label's `{container.short_id}` token resolved.
         assert!(labels.contains(&format!("brackets:{short}")));
         assert!(!labels.iter().any(|l| l.contains("{container.")));
     }

@@ -1,3 +1,5 @@
+//! Issue query operations
+//!
 //! This module provides CLI orchestration wrappers around domain query functions.
 //! The wrappers handle storage access and delegate to pure domain functions.
 
@@ -58,6 +60,13 @@ pub struct RollupTotals {
 }
 
 impl ListEnvelope<ByStateKey, StateCount, RollupTotals> {
+    /// Aggregate a slice of issues into the counts-by-state rollup.
+    ///
+    /// `by_state` is [`count_by_state`](crate::domain::queries::count_by_state)
+    /// (every variant, zero-count states kept); the [`RollupTotals`] follow the
+    /// effective-terminal semantics documented on the type, folding an
+    /// `Archived` issue into its pre-archive terminal origin
+    /// ([`Issue::effective_terminal_state`]).
     pub fn from_issues(issues: &[Issue]) -> Self {
         let by_state: Vec<StateCount> = crate::domain::queries::count_by_state(issues)
             .into_iter()
@@ -65,6 +74,9 @@ impl ListEnvelope<ByStateKey, StateCount, RollupTotals> {
             .collect();
 
         let total = issues.len();
+        // Delivery accounting folds by effective terminal state: an issue archived
+        // from Done counts as delivered, one archived from Rejected as rejected,
+        // so a fully-delivered-then-archived container still reports 100%.
         let done = issues
             .iter()
             .filter(|i| i.effective_terminal_state() == Some(State::Done))
@@ -101,11 +113,13 @@ pub struct ListingOptions {
     pub no_dependencies: bool,
 }
 
+/// Query, search, and event-log operations of a [`CommandExecutor`].
 pub struct QueryOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    /// The query family.
     pub fn queries(&self) -> QueryOps<'_, S> {
         QueryOps { exec: self }
     }
@@ -124,6 +138,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
         self.exec.storage.list_issues()
     }
 
+    /// List visible issues matching every field and selection filter.
     pub fn list_issues(
         &self,
         filter: AllFilter<'_>,
@@ -157,6 +172,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
         Ok(query_listing(&issues, filter))
     }
 
+    /// Query available work, narrowed by every supplied field filter.
     pub fn query_available(&self, filter: AllFilter<'_>) -> Result<Vec<Issue>> {
         filter
             .labels
@@ -170,6 +186,7 @@ impl<S: IssueStore> QueryOps<'_, S> {
         Ok(query_all(&available, filter))
     }
 
+    /// Query blocked issues, narrowed by every supplied field filter.
     pub fn query_blocked_filtered(
         &self,
         filter: AllFilter<'_>,
@@ -187,6 +204,10 @@ impl<S: IssueStore> QueryOps<'_, S> {
             .collect())
     }
 
+    /// Aggregate filtered issues into the counts-by-state
+    /// [`StateRollup`] behind `jit query count --by
+    /// state`.
+    ///
     /// Every supplied field filter narrows the bucket. Label patterns use the
     /// same validation as [`Self::list_issues`].
     ///
@@ -214,10 +235,12 @@ impl<S: IssueStore> QueryOps<'_, S> {
     ///         vec![], vec![], None, None, false)
     ///     .unwrap();
     ///
+    /// // No filters aggregates the whole repository.
     /// let rollup = executor.queries().query_count_by_state(Default::default(), None).unwrap();
     /// assert_eq!(rollup.extras.total, 2);
     /// assert_eq!(rollup.extras.done, 1);
     /// assert_eq!(rollup.extras.percent, 50);
+    /// // Every lifecycle state has a bucket, zero-count states included.
     /// assert_eq!(rollup.items.len(), State::ALL.len());
     /// ```
     pub fn query_count_by_state(

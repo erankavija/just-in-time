@@ -1,5 +1,15 @@
 //! Configuration read commands (`jit config show` / `jit config get`).
 //!
+//! `jit config get` (see [`ConfigOps::get_config`]): a dotted-key
+//! accessor covering the WHOLE configuration surface (jit:043ae624), built by
+//! walking [`EffectiveConfig::full_snapshot`]'s generic JSON snapshot with
+//! [`resolve_dotted_key`] rather than hand-mapping each recognised key —
+//! adding a field to a config section needs no change here, only to that
+//! section's own `Serialize` derive.
+//!
+//! Before `jit validate` opens a repository, [`configuration_error`] reports
+//! the configuration assembly failure that would refuse the open.
+
 use super::*;
 use crate::config::EffectiveConfig;
 use crate::errors::InvalidArgumentError;
@@ -75,16 +85,23 @@ pub enum ConfigKeyError {
     /// the snapshot itself (never a separately hand-maintained list, so it
     /// can't drift out of sync with it), sorted for determinism.
     #[error("unknown config key '{key}'; valid top-level sections: {sections}")]
-    UnknownSection { key: String, sections: String },
+    UnknownSection {
+        /// The full dotted key the caller asked for.
+        key: String,
+        /// Comma-separated, sorted list of valid top-level section names.
+        sections: String,
+    },
     /// A later path segment does not exist under its parent — whether the
     /// parent is a config section's field or a user-declared map (e.g. a
     /// namespace or item-kind name) — or the parent is a scalar/array with
     /// nothing further to descend into.
     #[error("unknown config key '{key}': no '{segment}' under '{parent}'")]
     UnknownField {
+        /// The full dotted key the caller asked for.
         key: String,
         /// The dotted path of the parent that was successfully resolved.
         parent: String,
+        /// The segment that does not exist under `parent`.
         segment: String,
     },
 }
@@ -116,10 +133,12 @@ pub enum ConfigKeyError {
 ///     resolve_dotted_key(&snapshot, "documentation.root").unwrap(),
 ///     json!("dev")
 /// );
+/// // An intermediate key returns the whole subtree, not an error.
 /// assert_eq!(
 ///     resolve_dotted_key(&snapshot, "documentation").unwrap(),
 ///     json!({"root": "dev"})
 /// );
+/// // An unknown top-level key lists the sections that ARE valid.
 /// let err = resolve_dotted_key(&snapshot, "bogus").unwrap_err();
 /// assert!(err.to_string().contains("documentation, type_hierarchy"));
 /// ```
@@ -156,17 +175,20 @@ pub fn resolve_dotted_key(
     Ok(current.clone())
 }
 
+/// Configuration operations of a [`CommandExecutor`].
 pub struct ConfigOps<'a, S: IssueStore> {
     exec: &'a CommandExecutor<S>,
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    /// The configuration family.
     pub fn config(&self) -> ConfigOps<'_, S> {
         ConfigOps { exec: self }
     }
 }
 
 impl<S: IssueStore> ConfigOps<'_, S> {
+    /// The explicit layout selected when the executor was constructed.
     pub fn repository_layout(&self) -> Result<&crate::repository_state::RepositoryLayout> {
         self.exec.repository_layout()
     }
@@ -466,6 +488,8 @@ schema = 1
         assert!(err.to_string().contains("valid top-level sections"));
     }
 
+    /// The configuration error `jit validate` reports for an initialized
+    /// repository whose data-root `file` holds `bytes`.
     fn configuration_error_with(
         file: &str,
         bytes: &[u8],

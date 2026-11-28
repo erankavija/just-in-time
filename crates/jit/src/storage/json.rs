@@ -1,4 +1,9 @@
 //! JSON file-based storage implementation.
+//!
+//! Issues, the index, and events are read from a `.jit/` directory.
+//! Repository-owned changes are published as redo records through
+//! [`RepositoryStateStore`]. The directory location can be overridden with the
+//! `JIT_DATA_DIR` environment variable.
 
 use super::gate_run_reader::TreeNode;
 use crate::domain::event_log::parse_known_events;
@@ -269,9 +274,11 @@ impl Drop for RetainedSessionSuspension {
 
 type Index = RepositoryIndex;
 
+/// Pinned-document evidence retained across captures, keyed by request.
 pub(crate) type PinnedEvidenceCache =
     BTreeMap<(String, String), crate::repository_state::PinnedDocumentEvidence>;
 
+/// The tombstones of the index at `path`; an absent index holds none.
 fn read_tombstones(path: &Path) -> Result<Vec<IssueId>> {
     match fs::read(path) {
         Ok(bytes) => Ok(parse_repository_index(&bytes)?.deleted_ids),
@@ -282,6 +289,7 @@ fn read_tombstones(path: &Path) -> Result<Vec<IssueId>> {
     }
 }
 
+/// Merge one store's files and tombstones into `membership`, earlier sources winning.
 fn merge_store_membership(
     index: &Path,
     issues: &Path,
@@ -349,6 +357,18 @@ pub(crate) fn validate_captured_index(
     }
 }
 
+/// File-backed repository reader and mutation-session provider.
+///
+/// This implementation stores each issue as a separate JSON file in `.jit/issues/`
+/// and events in `.jit/events.jsonl`. Publication is owned by its [`RepositoryStateStore`] implementation, which
+/// applies complete repository deltas through one redo record.
+///
+/// A mutation session retains the bootstrap lock on the data root's parent
+/// directory followed by
+/// the repository write lock ([`RepoWriteLock`], `.repo-write.lock`) across
+/// recovery, capture, and apply. Typed readers retain their narrower shared
+/// locks; event-log publication takes the matching exclusive event lock only
+/// around recovery or apply.
 #[derive(Clone)]
 pub struct JsonFileStorage {
     root: PathBuf,
@@ -361,6 +381,8 @@ pub struct JsonFileStorage {
     /// inode inside the root would be a different inode once it is published.
     /// Locking the directory itself leaves no file beside the data root.
     bootstrap_lock: Arc<RepoWriteLock>,
+    /// Shared by every clone of this instance, so a nested write inside a
+    /// sequence that already holds the lock reenters it instead of deadlocking.
     repo_lock: Arc<RepoWriteLock>,
     /// Identity of this storage's thread-local retained-session slot.
     retention_id: u64,
@@ -376,11 +398,13 @@ pub struct JsonFileStorage {
     /// Canonical layout of the live mutation session, shared by every clone so
     /// reentry is admitted only for the same selected roots.
     active_mutation_layout: Arc<crate::storage::repository_state_store::ActiveLayoutTracker>,
+    /// Explicit worktree/data-root authority for repository-relative readers.
     repository_layout: Arc<Mutex<Option<RepositoryLayout>>>,
     pub(crate) bootstrap_selection:
         Arc<Mutex<Option<crate::storage::repository_state_store::BootstrapSelection>>>,
     #[cfg(test)]
     issue_read_hook: Arc<Mutex<Option<IssueReadHook>>>,
+    /// Authoritative Git/non-Git classification for the selected data root.
     worktree_paths: Arc<Mutex<Option<WorktreePaths>>>,
     /// Shared commit-keyed pinned evidence retained for the most recent capture.
     pinned_target_cache: Arc<Mutex<BTreeMap<(String, String), crate::storage::PinnedTargetRead>>>,
@@ -390,6 +414,8 @@ pub struct JsonFileStorage {
     /// while the request resolves to the same commit and object, skipping the
     /// content hashing that dominates large pinned documents.
     pinned_evidence_cache: Arc<Mutex<PinnedEvidenceCache>>,
+    /// The memo of the command this store serves, shared by its configuration
+    /// observations and every image it captures.
     pub(crate) declaration_memo: Arc<crate::declarations::DeclarationMemo>,
     git: Git,
     /// How a mutation session's redo record is committed and applied.
@@ -429,6 +455,8 @@ impl JsonFileStorage {
         )
     }
 
+    /// Create storage whose every lock waits `timeout` instead of the
+    /// configured wait.
     fn with_lock_timeout<P: AsRef<Path>>(
         root: P,
         timeout: std::time::Duration,
@@ -471,6 +499,8 @@ impl JsonFileStorage {
         })
     }
 
+    /// Construct storage whose mutation sessions are interrupted at the moments
+    /// `interruptions` selects.
     #[cfg(feature = "test-support")]
     #[doc(hidden)]
     pub fn with_mutation_interruptions<P: AsRef<Path>>(
@@ -555,6 +585,7 @@ impl JsonFileStorage {
         answers
     }
 
+    /// Exclusive access to the pinned-evidence cache for one capture.
     pub(crate) fn pinned_evidence_cache(&self) -> std::sync::MutexGuard<'_, PinnedEvidenceCache> {
         self.pinned_evidence_cache
             .lock()
@@ -607,6 +638,7 @@ impl JsonFileStorage {
         Ok(self.path_layout()?.resolve(path)?)
     }
 
+    /// The root `path` is relative to.
     fn class_root(&self, path: &VirtualPath) -> Result<PathBuf> {
         Ok(match path.root_class() {
             RepositoryRootClass::Data => self.root.clone(),
@@ -736,6 +768,8 @@ impl JsonFileStorage {
         (self.locker.clone(), self.root.join(EVENTS_LOCK_FILE))
     }
 
+    /// Check if the storage directory exists and is initialized.
+    /// Returns an error with a helpful message if not.
     pub fn validate(&self) -> Result<()> {
         self.load_index()?;
         Ok(())
@@ -815,6 +849,7 @@ impl JsonFileStorage {
         }
     }
 
+    /// Load the issues named by the pinned source set.
     fn read_member_issues(&self, primary: Option<&Path>) -> Result<Vec<Issue>> {
         let ids = self.load_issue_ids_from(primary)?;
         #[cfg(test)]
@@ -869,9 +904,10 @@ impl JsonFileStorage {
         let main_issue_path = layout.join(VirtualPath::issue_record(id).relative().as_path());
 
         if !main_issue_path.exists() {
-            return Ok(None);
+            return Ok(None); // issue absent from main worktree
         }
 
+        // File exists — read it; any I/O or parse error is a real failure.
         self.read_issue_record(&main_issue_path).map(Some)
     }
 }
@@ -1098,12 +1134,16 @@ impl IssueStore for JsonFileStorage {
             .map_err(PathReadError::Other)?;
 
         if issue_path.exists() {
+            // File exists — delegate to load_issue for source selection and
+            // deserialization; any remaining error is a genuine I/O/parse
+            // failure → PathReadError::Other.
             return self.load_issue(id).map_err(PathReadError::Other);
         }
 
+        // Main-worktree fallback (only meaningful in secondary-worktree setups).
         match self.load_issue_from_main_worktree(id) {
             Ok(Some(issue)) => return Ok(issue),
-            Ok(None) => {}
+            Ok(None) => {} // absent or not applicable; fall through to NotFound
             Err(e) => return Err(PathReadError::Other(e)), // genuine I/O failure → 500
         }
 
@@ -1745,6 +1785,7 @@ mod tests {
         assert_eq!(held_bytes, b"inside");
     }
 
+    // Tests for cross-worktree issue visibility
     mod cross_worktree_tests {
         use super::*;
         use std::fs;
@@ -1956,8 +1997,10 @@ mod tests {
 
         #[test]
         fn test_load_issue_from_local_first() {
+            // Setup: Create a local .jit directory
             let (_temp, storage) = crate::test_utils::setup_test_repo().unwrap();
 
+            // Create and save an issue locally
             let issue = crate::test_utils::fixture_issue(
                 "Local Issue".to_string(),
                 "Description".to_string(),
@@ -1965,10 +2008,12 @@ mod tests {
             let issue_id = issue.id.clone();
             seed_issue_preimage(&storage, &issue);
 
+            // Should read from local storage
             let loaded = storage.load_issue(&issue_id).unwrap();
             assert_eq!(loaded.title, "Local Issue");
         }
 
+        /// Count `*.lock` files anywhere under a directory tree.
         fn count_lock_files(root: &Path) -> usize {
             fn walk(dir: &Path, acc: &mut usize) {
                 let Ok(entries) = fs::read_dir(dir) else {
@@ -1990,6 +2035,7 @@ mod tests {
 
         #[test]
         fn test_load_issue_creates_no_per_issue_sidecar_lock() {
+            // REQ-01: reading an issue must not create a `<id>.lock` sidecar.
             let (_temp, storage) = crate::test_utils::setup_test_repo().unwrap();
             let issue = crate::test_utils::fixture_issue(
                 "Sidecar-free".to_string(),
@@ -2015,6 +2061,8 @@ mod tests {
 
         #[test]
         fn test_read_all_lock_file_count_is_independent_of_issue_count() {
+            // REQ-02: after a read-all, the number of lock files is O(1) in the
+            // issue count — the surviving fixed lock set does not grow with N.
             fn seed_issues(storage: &JsonFileStorage, issue_count: usize) {
                 for i in 0..issue_count {
                     let issue = crate::test_utils::fixture_issue(
@@ -2326,11 +2374,13 @@ mod tests {
 
         #[test]
         fn test_load_issue_from_main_worktree_when_not_local() {
+            // Setup: Create git repo with main worktree
             let (_temp_dir, main_storage, _taxonomy) =
                 crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
             let repo_path = _temp_dir.path().to_path_buf();
             crate::test_cli::init_git_repository(&repo_path).unwrap();
 
+            // Create an issue in main worktree (not committed)
             let issue = crate::test_utils::fixture_issue(
                 "Main WT Issue".to_string(),
                 "Uncommitted".to_string(),
@@ -2338,6 +2388,7 @@ mod tests {
             let issue_id = issue.id.clone();
             seed_issue_preimage(&main_storage, &issue);
 
+            // Create secondary worktree with unique name
             use std::time::SystemTime;
             let timestamp = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
@@ -2360,9 +2411,11 @@ mod tests {
             fs::create_dir_all(secondary_jit_layout.resolve(&VirtualPath::ISSUES).unwrap())
                 .unwrap();
 
+            // Initialize secondary storage
             let secondary_storage = JsonFileStorage::new(&secondary_jit).unwrap();
             configure_test_layout(&secondary_storage, &secondary_path, &secondary_jit);
 
+            // Should fall back to reading from main worktree
             let loaded = secondary_storage.load_issue(&issue_id).unwrap();
             assert_eq!(loaded.title, "Main WT Issue");
             assert_eq!(loaded.description, "Uncommitted");
@@ -2370,11 +2423,13 @@ mod tests {
 
         #[test]
         fn test_load_aggregated_issue_ids_includes_main_worktree_issues() {
+            // Setup: Create git repo with main worktree
             let (_temp_dir, main_storage, _taxonomy) =
                 crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
             let repo_path = _temp_dir.path().to_path_buf();
             crate::test_cli::init_git_repository(&repo_path).unwrap();
 
+            // Create issue in main worktree (not committed)
             let issue = crate::test_utils::fixture_issue(
                 "Main WT Issue".to_string(),
                 "Uncommitted".to_string(),
@@ -2382,6 +2437,7 @@ mod tests {
             let issue_id = issue.id.clone();
             seed_issue_preimage(&main_storage, &issue);
 
+            // Create secondary worktree
             use std::time::SystemTime;
             let timestamp = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
@@ -2515,6 +2571,8 @@ mod tests {
             }
         }
 
+        /// A linked store over a primary store; `linked` removes one store's file
+        /// and records nothing else.
         fn stores_sharing_issue() -> (TempDir, JsonFileStorage, TempDir, JsonFileStorage, Issue) {
             let (temp_dir, main_storage, _taxonomy) =
                 crate::test_utils::setup_test_repo_with_taxonomy().unwrap();
@@ -2644,6 +2702,7 @@ mod tests {
         }
     }
 
+    // Tests for index deletion tracking
     mod schema_v2_tests {
         use super::*;
 
@@ -2851,10 +2910,12 @@ mod tests {
         let jit_dir = repo_root.path().join(".jit");
         fs::create_dir_all(&jit_dir).unwrap();
 
+        // Target file inside the repo.
         let target = repo_root.path().join("target.md");
         let expected = b"hello from target";
         fs::write(&target, expected).unwrap();
 
+        // Symlink inside the repo pointing to another file inside the repo.
         let link = repo_root.path().join("link.md");
         unix_fs::symlink(&target, &link).unwrap();
 
@@ -2876,9 +2937,11 @@ mod tests {
         let jit_dir = repo_root.path().join(".jit");
         fs::create_dir_all(&jit_dir).unwrap();
 
+        // File outside the repo we try to reach via the symlink.
         let outside = tempfile::NamedTempFile::new().unwrap();
         fs::write(outside.path(), b"secret outside repo").unwrap();
 
+        // Symlink inside the repo pointing to the outside file.
         let link = repo_root.path().join("docs").join("escape.txt");
         fs::create_dir_all(link.parent().unwrap()).unwrap();
         unix_fs::symlink(outside.path(), &link).unwrap();
@@ -2945,6 +3008,8 @@ mod tests {
             );
         }
 
+        // REQ-02 (consistency): the aggregated read path (used by list/status) also
+        // surfaces the format error instead of swallowing it.
         #[test]
         fn test_newer_repo_format_refused_on_aggregated_read() {
             let temp_dir = TempDir::new().unwrap();
@@ -2998,6 +3063,8 @@ mod tests {
             }
         }
 
+        // REQ-03: a repository whose version equals the binary's supported
+        // version operates normally.
         #[test]
         fn test_equal_version_operates_normally() {
             let temp_dir = TempDir::new().unwrap();

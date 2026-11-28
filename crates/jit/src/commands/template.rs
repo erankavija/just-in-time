@@ -1,4 +1,10 @@
 //! Graph-template apply engine.
+//!
+//! Expansion is pure. Publication derives issues, gates, and events from one
+//! captured repository image, then submits one typed materialization plan so the
+//! complete scaffold is published atomically. Force-refresh updates prose only;
+//! replaying transforms over a live scaffold would corrupt its dependency spine.
+//!
 //! Types, gates, document locations, labels, roles, and anchors come from the
 //! repository template rather than hardcoded workflow vocabulary
 //! (`@/inv/domain-agnostic`).
@@ -25,6 +31,7 @@ use crate::templates::{
 };
 use serde::Serialize;
 
+/// Actor recorded on the events the apply engine appends directly.
 const APPLY_ACTOR: &str = "agent:apply";
 
 const TEMPLATE_CAPTURE_BUDGET: CaptureBudget = CaptureBudget {
@@ -40,7 +47,9 @@ const TEMPLATE_CAPTURE_BUDGET: CaptureBudget = CaptureBudget {
 /// `repo-validate`) be referenced from a template without being a built-in
 /// preset, keeping engine code free of any gate/container literal.
 enum TemplateGateResolution {
+    /// A registered gate preset, resolved against the registry.
     Preset(crate::gate_presets::ResolvedGatePreset),
+    /// A single gate key in the registry; attach that one gate via `add_gates`.
     RegistryKey(GateKey),
 }
 
@@ -63,13 +72,27 @@ impl TemplateRequest<'_> {
     }
 }
 
+/// Outcome of applying a graph template to a container.
+///
+/// Names the template applied and the anchor bindings used, maps each created
+/// node's template ROLE to the id of the issue created (or refreshed) for it,
+/// and carries the PRE-APPLY snapshot of each bound anchor's dependencies. The
+/// snapshot is what the `move-upstream-to-role` transform moves onto the node of
+/// the role its own `role` field names; capturing it before any mutation is what
+/// lets the transform move exactly
+/// the container's ORIGINAL upstream deps (and never the freshly-wired scaffold
+/// edges). It is also surfaced for callers/tests that inspect the pre-apply
+/// shape, alongside the advisory [`UpstreamMoveReport`] of what moved.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct TemplateApplyResult {
+    /// The applied template's name (e.g. `"plan"`).
     pub template: String,
     /// Anchor name → bound issue id (full id), in anchor-name order.
     pub anchor_bindings: BTreeMap<String, IssueId>,
     /// Template node role → the created (or `--force`-refreshed) issue id.
     pub created_node_ids_by_role: BTreeMap<String, IssueId>,
+    /// Created or refreshed issues by role, including finalized timestamps.
+    /// The CLI response serializes these alongside the result's metadata.
     #[serde(skip_serializing)]
     pub created_issues: BTreeMap<String, Issue>,
     /// Anchor name → that anchor's `dependencies` as snapshotted BEFORE any
@@ -112,6 +135,8 @@ pub struct UpstreamMove {
 }
 
 impl UpstreamMoveReport {
+    /// The report for `delta`'s moves, with each role resolved through
+    /// `created`; `None` when the delta moves nothing.
     fn from_delta(
         container: &IssueId,
         delta: &TemplateDelta,
@@ -141,6 +166,8 @@ impl UpstreamMoveReport {
     }
 }
 
+/// Check every requirement of `template` against the repository's declarations.
+///
 /// # Errors
 ///
 /// [`TemplatePrerequisitesUnmetError`] naming every unmet requirement.
@@ -176,11 +203,13 @@ impl TemplateApplyResult {
     }
 }
 
+/// Template operations of a [`CommandExecutor`].
 pub struct TemplateOps<'a, S: IssueStore> {
     exec: &'a CommandExecutor<S>,
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
+    /// The template family.
     pub fn templates(&self) -> TemplateOps<'_, S> {
         TemplateOps { exec: self }
     }
@@ -373,6 +402,7 @@ struct FreshTemplateDerivation {
     created_order: Vec<IssueId>,
     lease_targets: Vec<IssueId>,
     error_after_apply: Option<crate::errors::TransitionBlockedError>,
+    /// What the template's edge writes skipped and reduced, over the published graph.
     edge_report: super::dependency::DependenciesAddResult,
 }
 
@@ -1129,6 +1159,8 @@ fn remove_captured_template_edge(
     Ok(())
 }
 
+/// The issue id a [`DeltaEndpoint`] names: the id created for its role, or the
+/// existing id it carries.
 fn resolve_endpoint(
     endpoint: &DeltaEndpoint,
     created: &BTreeMap<String, IssueId>,
@@ -1185,6 +1217,9 @@ mod tests {
         declared::planned_document(&delta).to_string()
     }
 
+    /// An already-applied bracket over `container`: a planning node carrying
+    /// stale prose and the breakdown node that brackets the container and
+    /// depends on it, with their ids.
     fn applied_bracket(container: &Issue) -> (Vec<Issue>, IssueId, IssueId) {
         let mut planning = crate::test_utils::fixture_issue(
             "planning: Auth epic".to_string(),
@@ -1211,6 +1246,9 @@ mod tests {
         let container = declared::container(&crate::test_utils::issue_id(
             0x9129512fbefc1e8508dc79631590ce6c,
         ));
+        // Declarations spanning what a capture path has to resolve: the
+        // container's directory alone, beside another container field, and a
+        // flat declaration naming no directory.
         let cases = [
             "{container.dir}/plan.md",
             "{container.dir}/{container.short_id}-notes.md",
@@ -1226,6 +1264,8 @@ mod tests {
             )
             .unwrap();
 
+            // The files the operation pre-declares are the files it reads, so
+            // the capture set cannot miss the document the apply resolves.
             assert_eq!(
                 derived,
                 vec![applied_document(&container, declaration)],
@@ -1269,6 +1309,9 @@ mod tests {
             )
             .unwrap();
 
+            // Reconciling an applied bracket rewrites its prose to what a fresh
+            // application of the same declaration would have written, so a
+            // refresh cannot turn a resolved path into a broken one.
             assert_eq!(mapping[roles.planning_role()], planning_id);
             let refreshed = &updates
                 .get(&planning_id)
@@ -1358,6 +1401,8 @@ mod tests {
         require_template_prerequisites(&template, &config, &registry, &HashMap::new()).unwrap();
     }
 
+    /// REQ-03: a gate a preset supplies is unmet through each preset key the
+    /// registry lacks, and the report names the preset beside the key.
     #[test]
     fn test_require_template_prerequisites_reports_each_preset_key_absent_from_the_registry() {
         let template = gated_template();
@@ -1396,6 +1441,8 @@ mod tests {
     #[test]
     fn test_require_template_prerequisites_requires_no_vocabulary_of_an_empty_registry() {
         let template = declared::document_template("{container.dir}/plan.md");
+        // No type hierarchy and no namespace registry: the repository declares
+        // no vocabulary, so the template's types and namespaces require none.
         let unmet = require_template_prerequisites(
             &template,
             &config_from(""),

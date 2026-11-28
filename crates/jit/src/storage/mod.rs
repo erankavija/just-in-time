@@ -1,4 +1,8 @@
 //! Storage read interfaces and the repository-state publication boundary.
+//!
+//! [`IssueStore`] exposes typed reads plus lock/session lifecycle controls shared
+//! by file-backed and in-memory backends. Repository-owned publication goes only
+//! through [`RepositoryStateStore`] capture/apply sessions.
 
 use crate::domain::identity::{IssueId, IssueIdPrefix};
 use crate::domain::{Event, Issue};
@@ -43,6 +47,7 @@ pub mod warnings;
 pub mod worktree_identity;
 pub mod worktree_paths;
 
+// Re-export for convenience
 pub use capability_fs::DataRoot;
 pub use claim_coordinator::{ClaimAcquireLimits, ClaimCoordinator, Lease};
 pub use clock::{Clock, SystemClock};
@@ -89,6 +94,8 @@ pub use memory::MemoryRedoApplier;
 
 pub use memory::InMemoryStorage;
 
+/// The one id among `ids` that `prefix` names, else [`IssueNotFoundError`] or
+/// the error `ambiguous` builds from the several matches.
 fn resolve_unique_id<'a>(
     prefix: &IssueIdPrefix,
     ids: impl IntoIterator<Item = &'a IssueId>,
@@ -134,6 +141,8 @@ pub fn resolve_dependency_id(prefix: &IssueIdPrefix, dependencies: &[IssueId]) -
     })
 }
 
+/// The one of `issues` that `prefix` names, resolved through their id index.
+///
 /// # Errors
 ///
 /// [`IssueNotFoundError`] for no match, or [`AmbiguousIdError`] for several.
@@ -153,6 +162,7 @@ pub(crate) fn resolve_issue_among<'a>(
         .ok_or_else(|| IssueNotFoundError::new(id).into())
 }
 
+/// An ambiguous-match candidate as `short_id | title`.
 pub(crate) fn describe_issue(issue: &Issue) -> String {
     format!("{} | {}", issue.short_id(), issue.title)
 }
@@ -172,6 +182,10 @@ pub trait IssueStore: Clone {
         _layout: &crate::repository_state::RepositoryLayout,
     ) -> std::result::Result<(), RepositoryStateStoreError>;
 
+    /// Return the explicit repository layout bound to this backend.
+    ///
+    /// Repository-relative readers use this authority instead of deriving a
+    /// worktree from the data-root spelling.
     #[doc(hidden)]
     fn repository_layout(&self) -> Result<crate::repository_state::RepositoryLayout> {
         anyhow::bail!("repository layout is not available for this storage backend")
@@ -212,6 +226,8 @@ pub trait IssueStore: Clone {
         operation()
     }
 
+    /// Load an issue by ID.
+    ///
     /// # Errors
     ///
     /// Returns an error if the issue does not exist or cannot be deserialized.
@@ -237,15 +253,21 @@ pub trait IssueStore: Clone {
     /// - [`PathReadError::Other`] for storage or deserialization failures (and
     ///   for any error from a backend that uses the default implementation).
     fn load_issue_or_not_found(&self, id: &IssueId) -> Result<Issue, PathReadError> {
+        // Conservative fallback: map every anyhow error to Other.
+        // Backends that can distinguish NotFound structurally must override.
         self.load_issue(id).map_err(PathReadError::Other)
     }
 
+    /// Resolve an issue id or unique id prefix to the stored id.
+    ///
     /// # Errors
     ///
     /// [`IssueNotFoundError`] for no match, or [`AmbiguousIdError`] for
     /// several.
     fn resolve_issue_id(&self, prefix: &IssueIdPrefix) -> Result<IssueId>;
 
+    /// List all issues in the repository.
+    ///
     /// # Errors
     ///
     /// Returns an error if issues cannot be loaded.
@@ -259,6 +281,8 @@ pub trait IssueStore: Clone {
     /// Returns an error if events cannot be read.
     fn read_events(&self) -> Result<Vec<Event>>;
 
+    /// Load a gate run result by issue and run ID.
+    ///
     /// # Errors
     ///
     /// Returns not found if the result is absent or belongs to another issue,
@@ -269,6 +293,8 @@ pub trait IssueStore: Clone {
         run_id: &crate::domain::identity::GateRunId,
     ) -> Result<crate::domain::GateRunResult>;
 
+    /// List all gate run results for a specific issue.
+    ///
     /// # Errors
     ///
     /// Returns an error if results cannot be loaded.
@@ -313,6 +339,8 @@ pub trait IssueStore: Clone {
 mod tests {
     use super::*;
 
+    /// A prefix resolves to the one stored dependency it names, whether or not
+    /// that dependency's issue still exists.
     #[test]
     fn test_resolve_dependency_id_matches_the_one_stored_dependency_named() {
         let dependencies = vec![

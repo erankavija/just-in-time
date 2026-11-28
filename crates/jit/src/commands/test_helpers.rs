@@ -1,4 +1,6 @@
 //! Test helper functions for command tests.
+//!
+//! Provides reusable setup functions to eliminate duplication across test modules.
 
 pub use super::dependency::DependenciesAddResult;
 use crate::commands::CommandExecutor;
@@ -11,6 +13,7 @@ use std::sync::{
     Arc, Mutex,
 };
 
+/// Kernel inspection for tests that own executor storage.
 pub trait ExecutorTestAccess<S: IssueStore> {
     fn storage(&self) -> &S;
 }
@@ -182,6 +185,7 @@ pub(crate) fn seed_issue_naming_absent_runs(
     issue
 }
 
+/// Seed one exact authored gate-registry precondition.
 pub(crate) fn seed_gate_registry(storage: &InMemoryStorage, registry: &GateRegistry) {
     let bytes = crate::declarations::serialize_gate_registry(registry)
         .expect("fixture gate registry serializes");
@@ -192,6 +196,7 @@ pub(crate) fn seed_gate_registry(storage: &InMemoryStorage, registry: &GateRegis
     );
 }
 
+/// The gate registry `storage` declares, read through a captured image.
 pub(crate) fn gate_registry_in(storage: &InMemoryStorage) -> GateRegistry {
     CommandExecutor::new(storage.clone())
         .with_invocation_dir(storage.root())
@@ -263,7 +268,11 @@ impl crate::storage::MutationInterruptionInjector for PublicationCounter {
 
 pub(crate) enum SessionRaceAction {
     Save(Box<crate::domain::Issue>),
-    WriteRepoFile { path: String, content: String },
+    WriteRepoFile {
+        path: String,
+        content: String,
+    },
+    /// A concurrent operation of its own, run against the raced store.
     Run(Box<dyn FnOnce(&InMemoryStorage) + Send>),
 }
 
@@ -389,6 +398,8 @@ pub fn memory_executor(storage: InMemoryStorage) -> CommandExecutor<InMemoryStor
     memory_executor_declaring(storage, MemoryDeclarations::default())
 }
 
+/// [`memory_executor`] for a scenario that declares repository declarations.
+///
 /// Each supplied declaration replaces what `storage` holds at its repository
 /// path, before initialization unless
 /// [`MemoryDeclarations::after_initialization`] is set; initialization fills
@@ -457,6 +468,11 @@ pub fn memory_executor_wrapping<W: IssueStore>(
         .unwrap()
 }
 
+/// Create an executor with enforcement mode configured.
+///
+/// # Arguments
+///
+/// * `mode` - An [`EnforcementMode`](crate::config::EnforcementMode) token
 pub fn setup_with_enforcement(mode: &str) -> CommandExecutor<InMemoryStorage> {
     memory_executor_declaring(
         InMemoryStorage::new(),

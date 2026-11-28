@@ -1,5 +1,33 @@
 //! Shared test mechanism for deciding lock-contention properties on what the
 //! lock did.
+//!
+//! A test about a lock is a test about ordering: who was admitted, who was
+//! refused, and in what order. Elapsed time is how such a test usually reaches
+//! that question, and it is the wrong thing to decide it on — a contender given
+//! a fixed wait fails a loaded host rather than a broken lock, and a holder that
+//! sleeps a fixed span hopes the contender arrived rather than establishing it.
+//!
+//! This module supplies the two pieces those tests need instead.
+//!
+//! [`Contenders`] is what the threads of one test record against: each writes
+//! down that its wait for the lock expired and that it got through, so a test
+//! can establish that contention happened and every waiter can see the set
+//! moving. [`Contenders::await_refusals`] then waits for the contenders' own
+//! recorded progress rather than for a clock, and [`admitted_when_reached`]
+//! puts a refused contender's question back to the lock, so the answer the test
+//! reads is the lock's rather than the scheduler's.
+//!
+//! A wait that can no longer be satisfied ends there rather than in the bound
+//! below. A contender the lock let through without ever refusing it is past the
+//! lock and will never record the refusal a waiter is counting, so the waiter
+//! reports the lock admitting someone it had to refuse and stops, at the moment
+//! that becomes true.
+//!
+//! [`ProgressWatch`] carries the bound every one of those waits needs. It is
+//! spent only while its subject is entirely still: any observed progress resets
+//! it, so a run that keeps moving never reaches it however slowly the host runs
+//! it, and a run that has stopped fails with what it last saw instead of
+//! hanging.
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -89,15 +117,19 @@ pub(crate) struct Contenders {
 }
 
 impl Contenders {
+    /// A record shared by the threads of one test.
     pub(crate) fn new() -> Arc<Self> {
         Arc::new(Self::default())
     }
 
+    /// Record that the calling thread's wait for the lock expired.
+    ///
     /// Returns whether this is the first refusal this contender has recorded.
     pub(crate) fn record_refusal(&self) -> bool {
         self.locked_refusals().insert(std::thread::current().id())
     }
 
+    /// How many distinct contenders have had a wait for the lock expire.
     pub(crate) fn refused_count(&self) -> usize {
         self.locked_refusals().len()
     }
@@ -119,14 +151,27 @@ impl Contenders {
         self.admitted.fetch_add(1, Ordering::SeqCst);
     }
 
+    /// How many contenders the lock has let through.
     pub(crate) fn admitted_count(&self) -> usize {
         self.admitted.load(Ordering::SeqCst)
     }
 
+    /// How many contenders the lock let through having never refused them.
+    ///
+    /// A contender records its refusal before it retries, so one that reaches
+    /// the critical section without a refusal to its name never met the lock
+    /// held. While a test holds the lock, that can only mean the lock admitted
+    /// someone it had to refuse — and that contender is now past the lock, so
+    /// the refusal a waiter is waiting for from it will never arrive. This is
+    /// what tells an unreachable wait apart from a slow one.
     pub(crate) fn admitted_unrefused_count(&self) -> usize {
         self.admitted_unrefused.load(Ordering::SeqCst)
     }
 
+    /// What the set has achieved so far, as one comparable observation.
+    ///
+    /// A change in either term is progress by the set, whichever contender made
+    /// it, which is what a waiter's [`ProgressWatch`] is looking for.
     fn achieved(&self) -> (usize, usize) {
         (self.refused_count(), self.admitted_count())
     }
@@ -248,6 +293,8 @@ mod tests {
     #[test]
     fn test_observe_resets_the_bound_on_every_progressing_observation() {
         let mut watch = ProgressWatch::new();
+        // Far more observations than the bound allows in stalled succession;
+        // each reports progress, so none of them spends it.
         (0..10_000).for_each(|_| watch.observe(true, |_| unreachable!("progress was reported")));
     }
 
@@ -284,6 +331,9 @@ mod tests {
             .unwrap();
 
         contenders.await_refusals(2);
+        // The expected message is the one this condition renders. The stall
+        // bound renders a different one, so reaching that message instead is
+        // what "waited the bound out" would look like here.
     }
 
     #[test]

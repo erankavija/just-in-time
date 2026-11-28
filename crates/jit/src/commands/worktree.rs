@@ -109,6 +109,7 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore> WorktreeOps<'_, S> {
+    /// Resolved roots and, when available, checkout metadata with relocation warnings.
     pub fn info(&self) -> Result<(WorktreeInfo, Vec<StorageWarning>)> {
         let paths = self.exec.require_worktree_paths()?;
         let head = match paths.write_checkout() {
@@ -208,6 +209,7 @@ mod tests {
 
     use anyhow::Result;
 
+    // Use shared test utilities
     use crate::test_utils::setup_test_repo;
 
     #[test]
@@ -360,6 +362,11 @@ mod tests {
     fn test_worktree_info_structure() -> Result<()> {
         let (_temp, _storage) = setup_test_repo()?;
 
+        // This test validates the function exists and returns the right structure
+        // Actual git detection will fail in test environment, so we can't fully test it
+        // Real testing would need a proper git repo setup
+
+        // Just verify the types are correct by constructing manually
         let info = WorktreeInfo {
             worktree_id: Some("wt:12345678".parse().unwrap()),
             branch: Some("main".to_string()),
@@ -414,6 +421,7 @@ mod tests {
             (temp, paths)
         }
 
+        /// Write `issue` at its canonical path in the selected layout.
         fn seed_issue(layout: &crate::repository_state::RepositoryLayout, issue: &Issue) {
             let path = layout
                 .resolve(&crate::repository_state::VirtualPath::issue_record(
@@ -429,6 +437,7 @@ mod tests {
             .expect("write the issue record");
         }
 
+        /// Write `events` into the log of the store at `data_root`.
         fn seed_events(data_root: &Path, events: &[Event]) {
             let log = events
                 .iter()
@@ -442,6 +451,7 @@ mod tests {
             std::fs::write(data_root.join("events.jsonl"), log).expect("write the event log");
         }
 
+        /// An event carrying `id`, associated with `issue_id`.
         fn event(id: &str, issue_id: &crate::domain::identity::IssueId, title: &str) -> Event {
             let issue =
                 crate::domain::Issue::draft(issue_id.clone(), title.to_string(), String::new());
@@ -452,6 +462,7 @@ mod tests {
             )
         }
 
+        /// Every file under `root`, keyed by its path relative to `root`.
         fn stored_bytes(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
             fn visit(root: &Path, current: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) {
                 let entries = std::fs::read_dir(current).expect("read a store directory");
@@ -474,6 +485,7 @@ mod tests {
             files
         }
 
+        /// The report's findings as (kind, class, id) triples.
         fn findings(
             report: &StoreDivergenceReport,
         ) -> Vec<(DivergentRecord, DivergenceClass, &str)> {
@@ -484,6 +496,8 @@ mod tests {
                 .collect()
         }
 
+        /// Seed the two stores so each finding class is present, answering the
+        /// local-only issue, the reference-only issue, and the conflicting event.
         fn seed_divergent_stores(
             paths: &WorktreePaths,
             reference_root: &Path,
