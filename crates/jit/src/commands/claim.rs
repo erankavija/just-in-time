@@ -29,7 +29,7 @@ fn claim_branch(checkout: Option<GitCheckout>) -> Result<String> {
     }
 }
 
-/// Claim and recovery operations of a [`CommandExecutor`].
+/// Claim operations; returned storage warnings are for the caller to render.
 pub struct ClaimOps<'a, S: IssueStore> {
     exec: &'a CommandExecutor<S>,
 }
@@ -41,15 +41,11 @@ impl<S: IssueStore> CommandExecutor<S> {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
-    ///
-    /// Acquires an exclusive lease on an issue for the specified agent.
+    /// Acquires an exclusive lease for the requested issue.
     ///
     /// # Returns
     ///
-    /// The acquired lease id paired with any non-fatal [`StorageWarning`]s observed
-    /// while loading the worktree identity (e.g. a relocation). The caller's output
-    /// layer decides how to render the warnings; this function never writes to
-    /// stderr itself.
+    /// The acquired lease id.
     ///
     /// # Errors
     ///
@@ -125,7 +121,6 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
     }
 }
 
-/// The claim reads the issue record and appends at the log's end.
 fn claim_capture_spec(full_id: &IssueId) -> Result<crate::repository_state::CaptureSpec> {
     use crate::repository_state::{CaptureSpec, VirtualPath};
     let mut spec = CaptureSpec::new(
@@ -162,8 +157,8 @@ where
         issue_id: full_id.clone(),
         agent: agent.clone(),
     }];
-    // Operation-scoped: a capture/apply retry must keep claim audit identity and
-    // transition time stable while opening a fresh mutation session.
+    // Keep claim audit identity and transition time stable across
+    // [`super::with_mutation_session`]'s retries.
     let context = super::production_mutation_context();
     with_mutation_session(
         storage,
@@ -181,14 +176,11 @@ where
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    ///
-    /// Sends a heartbeat for the caller's lease on `issue_id` to prevent
-    /// staleness.
+    /// Refreshes the caller's lease on `issue_id` to prevent staleness.
     ///
     /// # Returns
     ///
-    /// Any non-fatal [`StorageWarning`]s observed while loading the worktree
-    /// identity (e.g. a relocation), for the caller's output layer to render.
+    /// The refreshed lease.
     ///
     /// # Errors
     ///
@@ -290,8 +282,6 @@ impl<S: IssueStore> ClaimOps<'_, S> {
         self.release_by_issue_with_actor(issue_id, resolve_release_actor)
     }
 
-    /// [`Self::release_by_issue`] with the acting identity resolved by
-    /// `resolve_actor`, which receives the selected worktree paths.
     fn release_by_issue_with_actor(
         &self,
         issue_id: &IssueId,
@@ -306,9 +296,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 
         let (identity, warnings) = load_or_create_worktree_identity_with_warnings(paths, &branch)?;
 
-        // Resolve the acting identity for the audit trail BEFORE evicting anything,
-        // so a release never happens without an attributable actor. This is
-        // independent of lease ownership: any identified actor may release by issue id.
+        // Require an attributable actor before taking the lease lock or evicting.
         let actor = resolve_actor(paths)
             .context("Cannot release lease without an attributable acting identity")?;
 
@@ -347,15 +335,11 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Renews the caller's lease on `issue_id`, extending its expiry time by
-    /// `extension_secs`.
+    /// Extends the caller's expiry by `extension_secs`.
     ///
     /// # Returns
     ///
-    /// The renewed lease with updated expiry time, paired with any non-fatal
-    /// [`StorageWarning`]s observed while loading the worktree identity (e.g. a
-    /// relocation), for the caller's output layer to render. This function never
-    /// writes to stderr itself.
+    /// The renewed lease with updated expiry time.
     ///
     /// # Errors
     ///
@@ -389,9 +373,8 @@ impl<S: IssueStore> ClaimOps<'_, S> {
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Shows unexpired leases matching `issue` and `agent_id`, stale ones
-    /// marked; with neither filter, the current agent's. Takes no lock and
-    /// writes nothing.
+    /// With neither filter, selects the current agent. See [`unexpired_leases`]
+    /// for ordering and stale marking.
     ///
     /// # Errors
     ///
@@ -449,8 +432,6 @@ fn unexpired_leases(
 }
 
 impl<S: IssueStore> ClaimOps<'_, S> {
-    /// Takes no lock and writes nothing.
-    ///
     /// # Errors
     ///
     /// The selected worktree is not a git checkout with a commit, or the leases
@@ -470,9 +451,7 @@ impl<S: IssueStore> ClaimOps<'_, S> {
     ///
     /// # Returns
     ///
-    /// The evicted lease and any non-fatal [`StorageWarning`]s observed while loading the worktree
-    /// identity (e.g. a relocation), for the caller's output layer to render. This
-    /// function never writes to stderr itself.
+    /// The evicted lease.
     ///
     /// # Errors
     ///
@@ -604,19 +583,11 @@ fn sweep_temp_files(root: &std::path::Path, report: &mut RecoveryReport) {
 }
 
 impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
-    /// Run the repair routines of `jit recover`.
+    /// Apply recovery for derived state, claims metadata when Git is available,
+    /// and orphaned temporary files.
     ///
-    /// Like every mutating command, `jit recover` applies a leftover redo record
-    /// when its session opens, before this runs. The routines, in sequence:
-    /// - Repairs declaration-derived state through the `jit validate --fix` path
-    /// - With claims coordination: clears the stale metadata of claim locks no
-    ///   process holds, keeping each lock file, evicts expired leases, reclaims
-    ///   indefinite leases whose heartbeat is stale, and removes interrupted
-    ///   lease operations' stage files; without Git, skips these with a warning
-    /// - Removes orphaned `*.tmp` files under `.jit/` (older than 1 hour)
-    ///
-    /// Safe to run at any time: it removes only provably stale data and never
-    /// the pending redo record.
+    /// Opening the mutation session applies any leftover redo record first.
+    /// Recovery removes only provably stale data and preserves pending redo.
     pub fn recover(&self) -> Result<RecoveryReport> {
         let paths = self.exec.require_worktree_paths()?;
         let storage = self.exec.storage();
@@ -626,12 +597,8 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
             ..RecoveryReport::default()
         };
 
-        // Derived-state drift is repaired before anything that depends on git.
-        // The git-dependent phase below aborts in a repository whose HEAD does not
-        // resolve, and repairing afterwards would leave that repository's drift
-        // untouched — a core capability made conditional on git history, against
-        // `@/charter/D-4`. Repairing first keeps the repair unconditional while
-        // preserving the git phase's own failure.
+        // Repair derived state before the Git-dependent phase, which can fail when
+        // HEAD is unresolved. This keeps repair available without Git (`@/charter/D-4`).
         let layout =
             crate::storage::discover_repository_layout(&paths.worktree_root, &paths.local_jit)?;
         if layout
@@ -665,8 +632,7 @@ impl<S: IssueStore + crate::storage::RepositoryStateStore> ClaimOps<'_, S> {
 mod tests {
     use super::*;
     use crate::storage::claim_coordinator::Lease;
-    // Test helpers below load identity with explicit paths and don't surface
-    // warnings; the production paths use the `_with_warnings` variant instead.
+    // Tests use the warning-free helper; production uses the warning-returning variant.
     use crate::storage::worktree_identity::load_or_create_worktree_identity;
 
     use crate::storage::{ClaimCoordinator, FileLocker, JsonFileStorage};
@@ -717,8 +683,6 @@ mod tests {
             .map(|(info, _)| info)
     }
 
-    /// Assert a string satisfies the agent-identity invariant: has a `:`,
-    /// non-empty type and identifier, and no whitespace in either part.
     fn assert_valid_actor(actor: &str) {
         assert!(actor.contains(':'), "actor must contain ':': {}", actor);
         assert!(
@@ -755,8 +719,6 @@ mod tests {
 
     #[test]
     fn test_sanitize_actor_returns_none_without_usable_name() {
-        // No release identity may be fabricated: these must all yield None so
-        // the caller errors rather than attributing the release to a placeholder.
         assert_eq!(sanitize_actor(None), None);
         assert_eq!(sanitize_actor(Some("")), None);
         assert_eq!(sanitize_actor(Some("   ")), None);
@@ -764,9 +726,6 @@ mod tests {
 
     #[test]
     fn test_no_acting_identity_error_is_actionable() {
-        // The mapping `sanitize_actor(None) -> Err(no_acting_identity())` used by
-        // resolve_release_actor must surface a clear, actionable error so a
-        // release is never attributed to a fabricated identity.
         let err: Result<String> = sanitize_actor(None)
             .ok_or_else(|| anyhow::anyhow!("{}", crate::errors::no_acting_identity()));
         assert!(err.is_err());
@@ -799,7 +758,6 @@ mod tests {
         let lease_id = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:owner")?;
         assert_eq!(execute_claim_list_test(&temp)?.len(), 1);
 
-        // A DIFFERENT actor releases by issue id (no lease UUID).
         let released =
             execute_claim_release_by_issue_test(&temp, &storage, &issue_id, "agent:stranger")?;
 
@@ -835,8 +793,6 @@ mod tests {
         execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:owner")?;
         execute_claim_release_by_issue_test(&temp, &storage, &issue_id, "agent:auditor")?;
 
-        // The eviction is recorded in the append-only claims log with the actor
-        // embedded in the reason.
         let claims_log = temp.path().join(".git/jit/claims.jsonl");
         let content = fs::read_to_string(&claims_log)?;
         assert!(
@@ -880,7 +836,6 @@ mod tests {
         Ok(())
     }
 
-    /// The leases `jit claim status` reports for explicit filters.
     fn execute_claim_status_test(
         temp: &TempDir,
         issue_id: Option<&crate::domain::identity::IssueId>,
@@ -1113,7 +1068,6 @@ mod tests {
         Ok(())
     }
 
-    /// Helper to execute claim renew in tests
     fn execute_claim_renew_test(
         temp: &TempDir,
         issue_id: &IssueId,
@@ -1532,13 +1486,12 @@ mod tests {
         assert!(result.is_ok());
         let leases = result.unwrap();
 
-        // Note: TTL=0 means indefinite, not expired. Both should be in list.
+        // TTL=0 is indefinite, so this lease remains in the list.
         assert_eq!(leases.len(), 2);
 
         Ok(())
     }
 
-    /// The leases `jit claim list` reports.
     fn execute_claim_list_test(temp: &TempDir) -> Result<Vec<Lease>> {
         Ok(unexpired_leases(&create_test_paths(temp), None, None)?
             .into_iter()
@@ -1733,7 +1686,6 @@ mod tests {
         assert!(error.to_string().contains("git init"), "{error}");
     }
 
-    /// Count claim events for one issue by a given agent in the event log.
     fn claim_events_for(storage: &JsonFileStorage, full_id: &IssueId, agent: &str) -> usize {
         let agent: crate::domain::Assignee = agent.parse().unwrap();
         storage
@@ -1773,8 +1725,7 @@ mod tests {
         let lease_id = execute_claim_acquire_test(&temp, &storage, &issue_id, 600, "agent:worker")?;
         assert!(!lease_id.as_str().is_empty());
 
-        // Issue is assigned with a stamped claimed_at, and exactly one claim event
-        // was appended in the same publication (@/inv/event-log).
+        // Event publication follows `@/inv/event-log`.
         let issue = storage.load_issue(&issue_id)?;
         assert_eq!(
             issue.assignee.as_ref().map(|a| a.to_string()),
@@ -1847,10 +1798,7 @@ mod tests {
         Ok(())
     }
 
-    /// A repository's accumulated history does not decide whether an issue can
-    /// be claimed: the claim capture charges no ceiling the log can outgrow, so
-    /// a log past 16 MiB claims and appends exactly one event
-    /// (@/inv/event-log).
+    /// Claim capture has no event-log size ceiling (`@/inv/event-log`).
     #[test]
     fn test_claim_acquire_synchronized_succeeds_over_an_event_log_past_the_former_ceiling(
     ) -> Result<()> {
@@ -1938,8 +1886,6 @@ mod tests {
         ensure_git_checkout(&temp)?;
         let paths = create_test_paths(&temp);
 
-        // Hold a repository mutation session, THEN attempt to coordinate: reverse
-        // acquisition is rejected before any coordinator lock is taken.
         let layout = discover_repository_layout(&paths.worktree_root, storage.root()).unwrap();
         let _session = storage.open_mutation_session(layout).unwrap();
         let result = executor.with_worktree_paths(paths).claims().acquire(
@@ -1979,12 +1925,9 @@ mod tests {
 
         execute_claim_acquire_test(&temp, &storage, &issue_id, 0, "agent:worker")?;
 
-        // Snapshot repository-owned state after the acquire.
         let issue_before = storage.load_issue(&issue_id)?;
         let events_before = storage.read_events()?;
 
-        // Coordinator-only operations (heartbeat, renew, force-evict/release) never
-        // open a repository session, so they cannot mutate the issue or event log.
         let paths = create_test_paths(&temp);
         let identity = load_or_create_worktree_identity(&paths, "test-branch")?;
         let coordinator = ClaimCoordinator::new(
