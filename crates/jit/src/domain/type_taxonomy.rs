@@ -26,19 +26,23 @@ pub enum ValidationFix {
     },
 }
 
+/// Validation warnings (soft constraints that don't block operations).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationWarning {
+    /// A strategic type issue (epic, milestone) is missing its identifying label
     MissingStrategicLabel {
         issue_id: IssueId,
         type_name: String,
         expected_namespace: String,
     },
+    /// A leaf-level issue (task) has no parent association labels
     OrphanedLeaf {
         issue_id: IssueId,
         type_name: String,
     },
 }
 
+/// Errors that can occur during configuration validation.
 #[derive(Debug, Error, PartialEq)]
 pub enum ConfigError {
     #[error("Empty type name at level {0}")]
@@ -210,18 +214,34 @@ pub fn detect_validation_issues(
     issues
 }
 
+/// Validates that strategic types have their identifying labels.
+///
+/// Strategic types (epic, milestone) should have matching labels for identification.
+/// For example, an issue with `type:epic` should have an `epic:*` label.
+///
+/// # Arguments
+///
+/// * `config` - The hierarchy configuration
+/// * `issue` - The issue to validate
+///
+/// # Returns
+///
+/// A vector of warnings if strategic labels are missing
 pub fn validate_strategic_labels(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
 ) -> Vec<ValidationWarning> {
     let mut warnings = Vec::new();
 
+    // Find type label
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
-        None => return warnings,
+        None => return warnings, // No type label, handled by other validation
     };
 
+    // Check if this type has a membership namespace (strategic types do)
     if let Some(expected_namespace) = config.get_membership_namespace(type_name) {
+        // Check if issue has a label in that namespace
         let has_label = issue
             .labels
             .iter()
@@ -244,28 +264,39 @@ pub fn validate_strategic_labels(
 /// Leaf-level issues (like tasks) should belong to higher-level organizational units
 /// (epics, milestones) for better tracking and strategic visibility.
 ///
+/// # Arguments
+///
+/// * `config` - The hierarchy configuration
+/// * `issue` - The issue to validate
+///
+/// # Returns
+///
+/// A vector of warnings if the issue is an orphaned leaf
 pub fn validate_orphans(
     config: &HierarchyConfig,
     issue: &crate::domain::Issue,
 ) -> Vec<ValidationWarning> {
     let mut warnings = Vec::new();
 
+    // Find type label
     let type_name = match issue.labels.iter().find_map(|label| type_value_of(label)) {
         Some(type_name) => type_name,
-        None => return warnings,
+        None => return warnings, // No type label, handled by other validation
     };
 
+    // Check if this is a leaf-level type
     let type_level = match config.get_level(type_name) {
         Some(level) => level,
-        None => return warnings,
+        None => return warnings, // Unknown type, handled by other validation
     };
 
     // Find the maximum level (lowest in hierarchy)
     let max_level = config.types.values().max().copied().unwrap_or(0);
     if type_level != max_level {
-        return warnings; // Only the greatest configured level is a leaf.
+        return warnings; // Not a leaf type
     }
 
+    // Check if it has any parent association labels
     let has_parent_label = config.membership_namespaces().any(|(_, namespace)| {
         issue
             .labels
