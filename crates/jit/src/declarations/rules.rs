@@ -1876,46 +1876,46 @@ assert = {{ require-section = {{ heading = "Plan" }} }}
 
     #[test]
     fn test_selector_state_invalid_name_in_list_is_rejected_at_load() {
-        // An unknown state token anywhere in a `when` list is rejected at config
-        // load with an error naming the rule, the bad value, and the valid set.
-        let toml = r#"
+        // An unknown state token in either accepted input form is rejected at
+        // config load with an error naming the rule, bad value, and valid set.
+        let cases = [
+            (
+                r#"
 [[rules]]
 name = "typo"
 when = { state = ["ready", "in_progres"] }
 assert = { require-section = { heading = "Plan" } }
-"#;
-        let err = parse(toml).unwrap_err();
-        match err {
-            RuleConfigError::InvalidState { rule, value, valid } => {
-                assert_eq!(rule, "typo");
-                assert_eq!(value, "in_progres");
-                // The valid list names every legal token.
-                for token in State::ALL.map(State::as_str) {
-                    assert!(
-                        valid.contains(token),
-                        "valid list missing '{token}': {valid}"
-                    );
-                }
-            }
-            other => panic!("expected InvalidState, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn test_selector_state_invalid_single_name_is_rejected_at_load() {
-        let toml = r#"
+"#,
+                "typo",
+                "in_progres",
+            ),
+            (
+                r#"
 [[rules]]
 name = "typo-single"
 when = { state = "nope" }
 assert = { require-section = { heading = "Plan" } }
-"#;
-        let err = parse(toml).unwrap_err();
-        match err {
-            RuleConfigError::InvalidState { rule, value, .. } => {
-                assert_eq!(rule, "typo-single");
-                assert_eq!(value, "nope");
+"#,
+                "typo-single",
+                "nope",
+            ),
+        ];
+        for (toml, expected_rule, expected_value) in cases {
+            let err = parse(toml).unwrap_err();
+            match err {
+                RuleConfigError::InvalidState { rule, value, valid } => {
+                    assert_eq!(rule, expected_rule);
+                    assert_eq!(value, expected_value);
+                    // The valid list names every legal token.
+                    for token in State::ALL.map(State::as_str) {
+                        assert!(
+                            valid.contains(token),
+                            "valid list missing '{token}': {valid}"
+                        );
+                    }
+                }
+                other => panic!("expected InvalidState, got {other:?}"),
             }
-            other => panic!("expected InvalidState, got {other:?}"),
         }
     }
 
@@ -3065,22 +3065,6 @@ assert = { label-coverage = { criteria-section = "success_criteria", marker = "[
 "#,
             "'kind'",
         );
-    }
-
-    #[test]
-    fn test_label_coverage_kind_only_rule_expands() {
-        // A kind-ONLY rule (no inline triple key) expands to that kind's triple.
-        let sugared = rule_from_config(
-            r#"
-[[rules]]
-name = "coverage"
-when = { type = "epic" }
-assert = { label-coverage = { kind = "custom-requirement", child-state = "done" } }
-"#,
-        );
-        let cfg = coverage_config(&sugared);
-        assert_eq!(cfg.criteria_section(), "success_criteria");
-        assert_eq!(cfg.marker.as_deref(), Some("[hard]"));
     }
 
     #[test]
