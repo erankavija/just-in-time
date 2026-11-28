@@ -28138,3 +28138,11 @@
 {"gate_key":"cargo-ci","id":"5a19e17f-0b99-4884-96a5-ac67f22e0a97","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:28:20.095100328Z","type":"gate_passed","updated_by":"auto:executor"}
 {"gate_key":"code-review","id":"9646eb70-8511-48b1-811f-70394f2d4eb5","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:36:11.761264369Z","type":"gate_failed","updated_by":"auto:executor"}
 {"gate_key":"doc-review","id":"34b0606d-5915-452e-95c8-18c70fc238b0","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:38:21.373521319Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"jit-validate","id":"a63a2753-7bb5-401e-9123-423867e41755","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:43:06.071637710Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"docs-mechanical","id":"7fe730e5-af48-4f23-a725-34a826005f31","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:43:07.343380176Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"npm-ci","id":"c2149a3c-fa64-44c7-8518-dd44bd14affc","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:43:14.825883538Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"cargo-ci","id":"a0b320fd-e116-4515-8814-37c62145a5ad","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:45:14.887094658Z","type":"gate_passed","updated_by":"auto:executor"}
+{"gate_key":"code-review","id":"bd75b7dd-f738-4593-9901-11e96bb2fa56","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:52:19.806316352Z","type":"gate_passed","updated_by":"auto:executor"}
+{"from":"in_progress","id":"fbc6318f-be46-4560-8a29-1a3bc4615d47","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:52:19.913197198Z","to":"done","type":"issue_state_changed"}
+{"id":"588ae757-e4a7-43ba-9296-9dc34cb3fd40","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:52:19.913197198Z","type":"issue_completed"}
+{"gate_key":"doc-review","id":"eaca4a67-f4ed-4156-9cf6-9e499e9bccf0","issue_id":"1fd8b9a4-4a4c-493e-bede-1a081411b523","timestamp":"2026-11-28T18:55:25.650211023Z","type":"gate_failed","updated_by":"auto:executor"}

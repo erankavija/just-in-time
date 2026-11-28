@@ -1,0 +1,38 @@
+{
+  "branch": "poc/webui-2",
+  "by": "auto:executor",
+  "command": "./contrib/gates/ai-review.sh",
+  "commit": "786ac6ad90447c3c2afcb735811da17073ea48e4",
+  "completed_at": "2026-11-28T18:55:25.643764805Z",
+  "duration_ms": 185679,
+  "evaluation_stability": "stable",
+  "exit_code": 1,
+  "findings": {
+    "findings": [
+      {
+        "disposition": "blocking",
+        "file": "docs/reference/cli-commands.md",
+        "id": "F1",
+        "line": 938,
+        "origin": "issue-impact",
+        "severity": "medium",
+        "summary": "Replace “The browser’s HTTP search” with “The server’s GET /api/search endpoint”; browser full-text search was removed while the endpoint remains."
+      }
+    ],
+    "summary": "One untouched reference paragraph still describes the removed browser search feature.",
+    "verdict": "fail"
+  },
+  "gate_key": "doc-review",
+  "issue_id": "1fd8b9a4-4a4c-493e-bede-1a081411b523",
+  "message": null,
+  "origin": {
+    "derivation": "executed"
+  },
+  "run_id": "80f70b3f-0605-4fe4-b90c-8be2774f7d96",
+  "schema_version": 1,
+  "stage": "postcheck",
+  "started_at": "2026-11-28T18:52:19.963787049Z",
+  "status": "failed",
+  "stderr": "--- agent stderr (first 13 of 37723 lines; the session id below points to the full agent transcript) ---\nReading prompt from stdin...\nOpenAI Codex v0.170.0\n--------\nworkdir: /mnt/nvme/jit/agents/worktrees/poc-webui-2\nmodel: gpt-6.1-sol\nprovider: openai\napproval: on-request\nsandbox: read-only\nreasoning effort: high\nreasoning summaries: none\nsession id: 01a22380-4daf-7c31-a5a5-de6164e6c0b1\n--------\nuser\n--- 37710 more lines omitted (resume the session for the rest) ---\n",
+  "stdout": "The configured hierarchy and resolved DAG identify this as a leaf. Attribution uses its 74 reachable `jit:1fd8b9a4` commits, inspected individually with rename detection; uncommitted tracker changes were excluded.\n\nThe views, theming, Mermaid limitations, and installation changes are documented discoverably. The prior review’s resolved finding remains fixed. One required update remains:\n\n1. **F1 — Medium · blocking · issue-impact:** [docs/reference/cli-commands.md:938](/mnt/nvme/jit/agents/worktrees/poc-webui-2/docs/reference/cli-commands.md:938) still describes “the browser’s HTTP search,” although this issue removes browser full-text search. The server endpoint remains. Replace “The browser’s HTTP search” with “The server’s `GET /api/search` endpoint” so the paragraph accurately describes the retained capability.\n\nTotal findings: 1\n\n<<<JIT-FINDINGS-JSON\n{\"verdict\":\"fail\",\"summary\":\"One untouched reference paragraph still describes the removed browser search feature.\",\"findings\":[{\"id\":\"F1\",\"severity\":\"medium\",\"disposition\":\"blocking\",\"origin\":\"issue-impact\",\"summary\":\"Replace “The browser’s HTTP search” with “The server’s GET /api/search endpoint”; browser full-text search was removed while the endpoint remains.\",\"file\":\"docs/reference/cli-commands.md\",\"line\":938}]}\nJIT-FINDINGS-JSON>>>\nVERDICT: FAIL\n---\nGate result: FAILED\n"
+}
