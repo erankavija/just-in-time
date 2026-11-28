@@ -3328,47 +3328,42 @@ assert = {{ label-coverage = {{ satisfies-namespace = "off-ns" }} }}
 
     #[test]
     fn test_missing_container_pointer_reports_typed_config_error() {
-        // A missing container pointer produces a typed config-error finding.
-        let rule = coverage_rule("container-from-label = \"brackets\"");
-        let initiative = initiative_with_criteria(&["REQ-01"]);
-        let findings = evaluate_graph(
-            &[&rule],
-            &[initiative],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(findings.len(), 1);
-        assert!(
-            findings[0].is_config_error(),
-            "missing container pointer must produce a typed config error"
-        );
-        // Verify the typed field is not just re-deriving from the message prefix.
-        assert!(
-            findings[0].finding.message.starts_with(CONFIG_ERROR_PREFIX),
-            "sanity: message still carries the prefix"
-        );
-        assert!(findings[0].finding.message.contains("brackets"));
-
-        let breakdown_rule = rule_from(
-            "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
-             severity = \"error\"\nassert = { label-coverage = { \
-             container-from-label = \"brackets\" } }\n",
-        );
-        let breakdown = issue("B", &["type:breakdown"]);
-        let breakdown_findings = evaluate_graph(
-            &[&breakdown_rule],
-            &[breakdown],
-            &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
-            ContentFormat::Markdown,
-            fixed_now(),
-        );
-        assert_eq!(breakdown_findings.len(), 1);
-        assert!(breakdown_findings[0]
-            .finding
-            .message
-            .contains("config error"));
-        assert!(breakdown_findings[0].finding.message.contains("brackets"));
-        assert!(breakdown_findings[0].is_config_error());
+        // A missing container pointer produces a typed config-error finding,
+        // whether the rule targets the container or its breakdown node.
+        let cases = [
+            (
+                coverage_rule("container-from-label = \"brackets\""),
+                initiative_with_criteria(&["REQ-01"]),
+            ),
+            (
+                rule_from(
+                    "[[rules]]\nname = \"preview\"\nwhen = { type = \"breakdown\" }\n\
+                     severity = \"error\"\nassert = { label-coverage = { \
+                     container-from-label = \"brackets\" } }\n",
+                ),
+                issue("B", &["type:breakdown"]),
+            ),
+        ];
+        for (rule, subject) in cases {
+            let label = subject.title.clone();
+            let findings = evaluate_graph(
+                &[&rule],
+                &[subject],
+                &crate::test_taxonomy::test_taxonomy().hierarchy_config(),
+                ContentFormat::Markdown,
+                fixed_now(),
+            );
+            assert_eq!(findings.len(), 1, "{label}: {findings:?}");
+            assert!(
+                findings[0].is_config_error(),
+                "{label}: a missing container pointer must produce a typed config error"
+            );
+            let message = &findings[0].finding.message;
+            assert!(
+                message.starts_with(CONFIG_ERROR_PREFIX),
+                "{label}: {message}"
+            );
+            assert!(message.contains("brackets"), "{label}: {message}");
+        }
     }
 }
