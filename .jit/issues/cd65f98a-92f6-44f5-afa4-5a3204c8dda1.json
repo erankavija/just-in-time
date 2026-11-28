@@ -15,9 +15,9 @@
   ],
   "gates_status": {
     "cargo-ci": {
-      "run_id": "f0fa32c7-530c-414e-aca4-fc5c44eff57a",
+      "run_id": "9152b410-df98-4cbd-8e7d-50b9e21e95c1",
       "status": "passed",
-      "updated_at": "2026-11-28T13:26:02.824598936Z",
+      "updated_at": "2026-11-28T14:14:46.576359883Z",
       "updated_by": "auto:executor"
     },
     "code-review": {
@@ -37,5 +37,5 @@
   "priority": "normal",
   "state": "in_progress",
   "title": "Cut non-essential comments in the domain, graph, validation and declaration modules",
-  "updated_at": "2026-11-28T13:32:01.573687080Z"
+  "updated_at": "2026-11-28T14:14:46.576359883Z"
 }
