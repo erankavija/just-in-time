@@ -37,26 +37,32 @@ function useLog(api, depth) {
   const generation = loadGeneration();
   const [, rerender] = useState(0);
   const log = cachedLog(api) ?? /** @type {Log} */ ({ events: [], next: undefined, nodes: new Map() });
-  const save = (/** @type {Log} */ next) => {
+  // A response that arrives after its effect ended, or after a Refresh, is dropped.
+  const save = (/** @type {{live: boolean}} */ run, /** @type {Log} */ next) => {
+    if (!run.live || generation !== loadGeneration()) return;
     logs.set(api, { ...next, generation });
     rerender((n) => n + 1);
   };
   useEffect(() => {
-    let live = true;
+    const run = { live: true };
     (async () => {
-      let current = cachedLog(api) ?? log;
-      while (live && current.events.length < depth && current.next !== null) {
+      for (;;) {
+        const current = cachedLog(api) ?? log;
+        if (!run.live || generation !== loadGeneration() || current.events.length >= depth || current.next === null) return;
         // The server caps a page; the loop reads on until the depth.
         const page = await loadEvents(api, depth - current.events.length, current.next ?? null);
-        current = { events: [...current.events, ...page.events], next: page.next, nodes: withNodes(current.nodes, page.nodes) };
-        save(current);
+        // Append only to the log the page continues; a head read may have restarted it meanwhile.
+        const latest = cachedLog(api) ?? log;
+        if (latest.next !== current.next) continue;
+        save(run, { ...latest, events: [...latest.events, ...page.events], next: page.next, nodes: withNodes(latest.nodes, page.nodes) });
       }
-    })().catch((e) => live && save({ ...(cachedLog(api) ?? log), error: errorText(e) }));
+    })().catch((e) => save(run, { ...(cachedLog(api) ?? log), error: errorText(e) }));
     return () => {
-      live = false;
+      run.live = false;
     };
   }, [api, generation, depth]);
   useEffect(() => {
+    const run = { live: true };
     // Prepend the events newer than the log's head: on each change signal, and
     // on opening the feed, since the stream does not replay what it missed.
     const readHead = async () => {
@@ -67,6 +73,7 @@ function useLog(api, depth) {
       // More new events than one head page: start over from the new end.
       const nodes = withNodes(current.nodes, page.nodes);
       save(
+        run,
         seen === -1 && current.events.length
           ? { events: page.events, next: page.next, nodes }
           : { ...current, nodes, events: [...page.events.slice(0, seen === -1 ? undefined : seen), ...current.events] },
@@ -75,7 +82,10 @@ function useLog(api, depth) {
     readHead();
     const source = new EventSource(`${api}/api/events/stream`);
     source.addEventListener('change', readHead);
-    return () => source.close();
+    return () => {
+      run.live = false;
+      source.close();
+    };
   }, [api, generation]);
   return log;
 }

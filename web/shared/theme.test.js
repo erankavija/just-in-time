@@ -47,18 +47,26 @@ test('test_theme_light_blocks_for_the_system_preference_and_the_explicit_choice_
   assert.deepEqual(Object.keys(THEMES.light).sort(), Object.keys(THEMES.dark).sort());
 });
 
-test('test_theme_stylesheets_name_every_colour_by_token', () => {
-  for (const name of ['style.css', 'detail.css', 'levels.css']) {
-    assert.deepEqual(css(name).match(/#[0-9a-f]{3,8}\b|rgba?\(/gi) ?? [], [], name);
-  }
-});
-
 /** Properties whose every value must come from a token. */
-const TOKENIZED = /^(font|font-size|font-family|letter-spacing|padding|margin|gap|row-gap|column-gap|border-radius)(-[a-z-]+)?$/;
-/** A length written as a number with a unit, or a font family named in place. */
-const LITERAL = /(?<![\w-])\d+(\.\d+)?(px|em|rem|pt)\b|["']|\b(sans-serif|serif|monospace|system-ui|ui-monospace)\b/;
+const TOKENIZED =
+  /^(font|font-size|font-family|letter-spacing|padding|margin|gap|row-gap|column-gap)(-[a-z-]+)?$|^border(-[a-z]+)*-radius$/;
+/** A length written in place: a number with a unit. A percentage sizes against the container, so a layout may use it. */
+const LENGTH = /(?<![\w-])\d*\.?\d+[a-z]+/i;
+/** Values a font declaration may name besides a token. */
+const FONT_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert']);
+/** Whether `value`, its `var()`s removed, still writes a length or a font in place. @param {string} prop @param {string} value */
+const literalIn = (prop, value) =>
+  LENGTH.test(value) ||
+  /["']/.test(value) ||
+  (/^font(-family)?$/.test(prop) && (value.match(/[a-z][\w-]*/gi) ?? []).some((w) => !FONT_KEYWORDS.has(w)));
+/** The CSS named colours. */
+const NAMED_COLOURS =
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'.split(
+    ' ',
+  );
 
-const STYLESHEETS = ['style.css', 'detail.css', 'levels.css'];
+/** Every stylesheet of the UI but the tokens' own. */
+const STYLESHEETS = readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.css') && f !== 'theme.css');
 /** Every `property: value` declaration of the stylesheets, custom properties included. */
 const declarations = STYLESHEETS.flatMap((name) =>
   [...css(name).matchAll(/(?<![\w-])(-?-?[a-z][a-z0-9-]*)\s*:\s*([^;{}]+)/g)].map(([decl, prop, value]) => ({
@@ -69,6 +77,17 @@ const declarations = STYLESHEETS.flatMap((name) =>
   })),
 );
 /** Custom properties, other than the theme's tokens, that a tokenized declaration reads. */
+/** A colour written in place: hex, a colour function, or a named colour. */
+const COLOUR = new RegExp(
+  `#[0-9a-f]{3,8}\\b|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|(?<![\\w-])(${NAMED_COLOURS.join('|')})(?![\\w-])`,
+  'i',
+);
+
+test('test_theme_stylesheets_name_every_colour_by_token', () => {
+  const literals = declarations.filter((d) => COLOUR.test(d.value.replace(/var\([^)]*\)/g, ''))).map((d) => `${d.name}: ${d.decl}`);
+  assert.deepEqual(literals, []);
+});
+
 const TOKENIZED_VARIABLES = new Set(
   declarations
     .filter((d) => TOKENIZED.test(d.prop))
@@ -79,7 +98,7 @@ const TOKENIZED_VARIABLES = new Set(
 test('test_theme_stylesheets_take_every_font_spacing_and_radius_from_a_token', () => {
   const literals = declarations
     .filter((d) => TOKENIZED.test(d.prop) || TOKENIZED_VARIABLES.has(d.prop))
-    .filter((d) => LITERAL.test(d.value.replace(/var\([^)]*\)/g, '')))
+    .filter((d) => literalIn(d.prop, d.value.replace(/var\([^)]*\)/g, '')))
     .map((d) => `${d.name}: ${d.decl}`);
   assert.deepEqual(literals, []);
 });

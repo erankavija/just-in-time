@@ -303,4 +303,4 @@ jobs:
           fi
           curl -fsS http://127.0.0.1:3000/ > index.html
           kill "$server"
-          grep -q '<div id="root">' index.html
+          grep -q '<div id="app">' index.html

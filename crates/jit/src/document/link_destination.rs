@@ -84,8 +84,9 @@ pub fn resolve_destination(
         .map_or("", |(_, fragment)| fragment)
         .to_string();
     match classify_link_target(written)? {
-        LinkTarget::External(href) => Some(LinkDestination::External {
-            href: href.to_string(),
+        // The whole destination: a fragment belongs to the external page.
+        LinkTarget::External(_) => Some(LinkDestination::External {
+            href: written.to_string(),
         }),
         LinkTarget::Local(target) => {
             let target = target.split_once('?').map_or(target, |(path, _)| path);
@@ -315,9 +316,9 @@ mod tests {
             })
         );
         assert_eq!(
-            resolve_destination("https://example.org/x", origin, &f),
+            resolve_destination("https://example.org/x#part", origin, &f),
             Some(LinkDestination::External {
-                href: "https://example.org/x".into()
+                href: "https://example.org/x#part".into()
             })
         );
         assert_eq!(

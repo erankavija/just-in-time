@@ -339,9 +339,14 @@ test('test_failureNotice_names_an_undetected_diagram_type_apart_from_a_parse_err
   assert.match(failureNotice(new Error('Parse error on line 2')), /did not render: Parse error on line 2/);
 });
 
-/** Renders the `useLoad` result for `key` as text. @param {string} key @param {() => Promise<unknown>} load */
-async function loadedText(key, load) {
-  const { useLoad } = await import('../src/load.js');
+/** A loader with a cache of the test's own. */
+const ownLoader = async () => (await import('../src/load.js')).createLoader();
+
+/**
+ * Renders `loader`'s `useLoad` result for `key` as text.
+ * @param {ReturnType<typeof import('../src/load.js').createLoader>} loader @param {string} key @param {() => Promise<unknown>} load
+ */
+function loadedText({ useLoad }, key, load) {
   const Probe = () => {
     const v = useLoad(key, load);
     return h('i', null, v === undefined ? 'loading' : typeof v === 'string' ? v : `error: ${/** @type {any} */ (v).error}`);
@@ -353,21 +358,31 @@ test('test_useLoad_keeps_each_keys_result_apart_whatever_order_they_settle_in', 
   /** @type {(v: string) => void} */
   let finishOld = () => {};
   const old = new Promise((resolve) => (finishOld = resolve));
-  await loadedText('probe:old', () => old);
-  await loadedText('probe:new', async () => 'new');
+  const loader = await ownLoader();
+  loadedText(loader, 'probe:old', () => old);
+  loadedText(loader, 'probe:new', async () => 'new');
   await new Promise((r) => setTimeout(r));
   finishOld('old');
   await old;
-  assert.equal(await loadedText('probe:new', async () => 'unused'), '<i>new</i>');
+  assert.equal(
+    loadedText(loader, 'probe:new', async () => 'unused'),
+    '<i>new</i>',
+  );
 });
 
 test('test_forgetLoads_makes_the_next_read_load_afresh_after_a_failure', async () => {
-  const { forgetLoads } = await import('../src/load.js');
-  await loadedText('probe:flaky', async () => Promise.reject(new Error('down')));
+  const loader = await ownLoader();
+  loadedText(loader, 'probe:flaky', async () => Promise.reject(new Error('down')));
   await new Promise((r) => setTimeout(r));
-  assert.match(await loadedText('probe:flaky', async () => 'unused'), /down/);
-  forgetLoads();
-  await loadedText('probe:flaky', async () => 'up');
+  assert.match(
+    loadedText(loader, 'probe:flaky', async () => 'unused'),
+    /down/,
+  );
+  loader.forgetLoads();
+  loadedText(loader, 'probe:flaky', async () => 'up');
   await new Promise((r) => setTimeout(r));
-  assert.equal(await loadedText('probe:flaky', async () => 'unused'), '<i>up</i>');
+  assert.equal(
+    loadedText(loader, 'probe:flaky', async () => 'unused'),
+    '<i>up</i>',
+  );
 });
