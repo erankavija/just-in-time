@@ -1,5 +1,4 @@
-//! Pure producers derive exact actions from a captured [`RepositoryImage`].
-//! Shared targets compose through [`managed_document`](super::managed_document); unchanged targets emit no action.
+//! Pure producers derive repository actions from a captured [`RepositoryImage`].
 
 use super::rules_document::rewrite_default_assertions;
 use super::{
@@ -74,7 +73,6 @@ pub fn assemble_config(image: &RepositoryImage) -> Result<JitConfig, ProducerErr
     Ok(configuration_of(image)?.assemble()?)
 }
 
-/// Parse captured configuration sources through the image's declaration memo.
 /// `config.toml` must be captured; uncaptured `templates.toml` and `invariants.toml` are absent.
 pub(crate) fn configuration_of(
     image: &RepositoryImage,
@@ -103,7 +101,6 @@ pub(crate) fn configuration_overlaid<'a>(
     ]))
 }
 
-/// Parse schema requests from captured `rules.toml` bytes through the declaration memo.
 pub(crate) fn schema_requests_of(
     image: &RepositoryImage,
     rules: Option<&[u8]>,
@@ -270,7 +267,8 @@ pub fn validate_capture_closure(
 
 /// Compose selected projection claims from the captured image and emit actions only
 /// for changed bytes. Separate-file claims replace whole files; region claims
-/// preserve content outside their delimiters. Shared targets compose deterministically.
+/// preserve content outside their delimiters. Shared targets compose
+/// deterministically through [`managed_document`](super::managed_document).
 pub(crate) fn compose_configured_projections(
     image: &RepositoryImage,
     declarations: &RepositoryDeclarations<'_>,
@@ -379,8 +377,7 @@ fn data_root_ignore_claim(gate_runs: crate::config::RecordResidence) -> ManagedD
     }
 }
 
-/// Render the data-root ignore file; fixtures use this producer to seed expected
-/// bytes (`@/inv/single-source-prose`).
+/// Fixture producer for expected ignore bytes (`@/inv/single-source-prose`).
 pub fn render_data_root_ignore(
     existing: &[u8],
     gate_runs: crate::config::RecordResidence,
@@ -546,10 +543,6 @@ pub(crate) fn compose_default_ruleset(
     Ok(actions)
 }
 
-/// The first rule name that appears more than once in `identities`, in encounter
-/// order, or `None` when every rule name is unique. Duplicate names make the
-/// name-keyed default-rule/schema ownership non-injective and are treated as
-/// ambiguous ownership.
 fn first_duplicate_rule_name(identities: &[(String, Option<String>)]) -> Option<&str> {
     let mut seen = std::collections::HashSet::new();
     identities
@@ -558,7 +551,6 @@ fn first_duplicate_rule_name(identities: &[(String, Option<String>)]) -> Option<
         .map(|(name, _)| name.as_str())
 }
 
-/// Look up a captured entry, mapping an uncaptured path to the typed producer error.
 fn entry<'a>(
     image: &'a RepositoryImage,
     path: &VirtualPath,
@@ -568,7 +560,6 @@ fn entry<'a>(
         .map_err(|error| ProducerError::from(error).into())
 }
 
-/// Parse a schema entry's relative spelling through the shared reference parser.
 fn schema_file_path(path: &VirtualPath) -> Option<VirtualPath> {
     if path.root_class() != crate::repository_state::RepositoryRootClass::Data {
         return None;
@@ -834,7 +825,6 @@ kind = "advisory"
         )
     }
 
-    /// `config` assembled with the fixture invariant registry the images carry.
     fn config_decls(config: &str) -> JitConfig {
         crate::declarations::assemble_configuration(
             Some(config.as_bytes()),
@@ -1342,11 +1332,6 @@ kind = "advisory"
         );
     }
 
-    /// Build an image whose rules.toml has a custom `namespace-registry` rule
-    /// (referencing schemas/custom-namespace.json) either before or after the
-    /// scaffolded default `namespace-registry` rule, then repair over it. Both a
-    /// custom-before-default and default-before-custom collision must be a typed
-    /// non-repairable ambiguity — never a DeleteFile of the custom schema.
     fn assert_duplicate_name_is_non_repairable(custom_first: bool) {
         let config = ns_config(&["component", "team"]);
         let jc: JitConfig = toml::from_str(&config).unwrap();
@@ -1448,9 +1433,6 @@ kind = "advisory"
 
     #[test]
     fn test_repair_ambiguous_markers_are_non_repairable_not_whole_file_rewrite() {
-        // A region-projection target carrying DUPLICATE begin markers has ambiguous
-        // ownership: repair fails before publication rather than serializing a
-        // whole-file fallback (ownership matrix: ambiguous ownership is non-repairable).
         let cfg = config_decls(&CONFIG);
         let (g, r) = (gates(), rules());
         let ambiguous = "# Doc\n\n<!-- jit:invariants:begin -->\nA\n<!-- jit:invariants:begin -->\nB\n<!-- jit:invariants:end -->\n";
@@ -1473,9 +1455,6 @@ kind = "advisory"
         );
     }
 
-    /// A config declaring both namespaces and a region projection, so a fixture can
-    /// drift both the default-ruleset family (a missing namespace-unique row) and
-    /// the configured-projection family (a stale region) in one image.
     fn ns_and_projection_config(namespaces: &[&str]) -> String {
         let mut out = format!(
             "[project]\nname = \"repair-target-paths-test\"\n\n{}\n\
@@ -1490,14 +1469,7 @@ kind = "advisory"
         out
     }
 
-    /// `repair_target_paths` is the coverage authority for `derive_repair`'s own
-    /// action targets (@/charter/D-20 pattern: bind coverage to the planner's own
-    /// declaration, never a hand-written mirror). A fixture drifting the
-    /// default-ruleset family (missing "team" membership + its schema) AND the
-    /// configured-projection family (stale AGENTS.md region) in one image exercises
-    /// both families in a single `derive_repair` call; every non-delete action
-    /// target it emits must be a member of `repair_target_paths` computed over the
-    /// same image and declarations.
+    /// Use the planner's own declaration as the coverage source (`@/charter/D-20`).
     #[test]
     fn test_repair_target_paths_covers_every_derive_repair_action_target() {
         let config_partial = ns_and_projection_config(&["component"]);
@@ -1552,8 +1524,6 @@ kind = "advisory"
         }
     }
 
-    /// Covers every repair target family in one stale image and binds emitted
-    /// write/set-mode paths to `repair_target_paths` (`@/charter/D-20`).
     #[test]
     fn test_repair_full_drift_write_and_set_mode_targets_equal_repair_target_paths() {
         const RULE_ASSERTION: &str =
@@ -1566,9 +1536,7 @@ kind = "advisory"
         let ns = crate::config_manager::namespaces_from_config(&jc);
         let scaffold = serialize_ruleset(&default_ruleset(&ns)).unwrap();
 
-        // Default-ruleset family: a syntax-preserving targeted swap of one baked
-        // assertion (rules.toml must stay parseable — the producer needs to splice
-        // it, not merely detect it as opaque bytes).
+        // Keep rules parseable because repair splices default assertions.
         assert!(
             scaffold.rules_toml.contains(RULE_ASSERTION),
             "fixture assumption: the scaffold references the label-format schema"
@@ -1576,8 +1544,7 @@ kind = "advisory"
         let stale_rules = scaffold
             .rules_toml
             .replacen(RULE_ASSERTION, STALE_RULE_ASSERTION, 1);
-        // Schema bytes are never re-parsed by declaration loading (only compared or
-        // regenerated), so raw corruption is safe and drifts every baked schema.
+        // Declaration loading compares or regenerates schema bytes; it does not parse them.
         let stale_schema_paths: Vec<(String, String)> = scaffold
             .schema_files
             .iter()
@@ -1648,7 +1615,6 @@ kind = "advisory"
         format!("/{RECORD_SCRATCH_DIR}/")
     }
 
-    /// The bytes `plan` publishes at `path`, or `None` when it writes nothing there.
     fn written(plan: &MaterializationPlan, path: &VirtualPath) -> Option<String> {
         plan.delta()
             .actions()
@@ -1661,8 +1627,7 @@ kind = "advisory"
             })
     }
 
-    /// A repository whose ignore file holds `ignore` (absent when `None`), with
-    /// no `rules.toml` so the default-rule family contributes nothing.
+    /// Seed ignore state without a ruleset, so repair emits no default-rule actions.
     fn image_with_ignore(ignore: Option<&str>) -> RepositoryImage {
         let agents = agents_with_region("invariants", EXPECTED_ROWS.trim_end());
         ImageBuilder::new()

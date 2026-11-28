@@ -23,8 +23,6 @@ pub(in crate::storage) enum Durability {
     Unsynced,
 }
 
-/// Replace `leaf` in `parent` with `bytes` under `mode`.
-///
 /// Durability argument: the stage's bytes are synced before the rename, so a
 /// rename that persists names durable bytes, and a crash leaves the target
 /// holding either its previous content or `bytes` (`@/inv/atomic-writes`). The
@@ -75,9 +73,7 @@ pub(in crate::storage) fn publish_file<E: From<std::io::Error>>(
 /// repository state the redo record carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ControlFile {
-    /// The identity of the data root's one checkout.
     WorktreeIdentity,
-    /// The running server's process record.
     ServerPid,
 }
 
@@ -90,8 +86,6 @@ impl ControlFile {
     }
 }
 
-/// Replace `file` in the data root at `data_root` with `bytes`, fully durable.
-///
 /// # Errors
 ///
 /// Fails when `data_root` is relative, absent or reached through a link, or
@@ -120,12 +114,9 @@ pub(crate) fn publish_control_file(
     })
 }
 
-/// Replace `target`, a file under one of `paths`' git control directories
-/// ([`WorktreePaths::git_control_dirs`]), with `bytes`. Callers pass
-/// `Durability::Full`, or `Unsynced` in a test.
-///
-/// The parent must exist; it is opened as [`open_control_parent`] describes. `before_rename` is
-/// [`publish_file`]'s last refusal.
+/// Accepts only files under one of `paths`' git control directories
+/// ([`WorktreePaths::git_control_dirs`]); callers pass `Durability::Full`, or
+/// `Unsynced` in a test.
 ///
 /// # Errors
 ///
@@ -150,9 +141,8 @@ pub(in crate::storage) fn publish_git_control_file(
     .with_context(|| format!("publishing {}", target.display()))
 }
 
-/// Remove `target`, a file under one of `paths`' git control directories, and
-/// sync its directory unless `durability` is `Unsynced`; an absent file is
-/// already removed.
+/// Accepts only files under one of `paths`' git control directories. Syncs its
+/// directory unless `durability` is `Unsynced`; an absent file is already removed.
 ///
 /// # Errors
 ///
@@ -270,13 +260,12 @@ pub(in crate::storage) fn list_control_dir(
         .with_context(|| format!("listing {}", dir.display()))
 }
 
-/// Whether `path` names no entry. Only `NotFound` means absent; any other
-/// failure to inspect it is an error, so an unreadable control directory is
-/// never reported as empty.
+/// Whether `path` names no filesystem entry. Only `NotFound` counts as absent,
+/// so an unreadable control directory is never reported as empty.
 ///
 /// # Errors
 ///
-/// The entry cannot be inspected for a reason other than its absence.
+/// Propagates metadata errors other than `NotFound`.
 pub(in crate::storage) fn is_absent(path: &Path) -> Result<bool> {
     match path.symlink_metadata() {
         Ok(_) => Ok(false),
@@ -285,8 +274,6 @@ pub(in crate::storage) fn is_absent(path: &Path) -> Result<bool> {
     }
 }
 
-/// `dir` relative to the data root, when it lies in a store repository's
-/// `control/`.
 fn store_control_relative<'d>(paths: &WorktreePaths, dir: &'d Path) -> Option<&'d Path> {
     (paths.has_store_control_plane() && dir.starts_with(&paths.shared_jit))
         .then(|| dir.strip_prefix(&paths.local_jit).ok())
@@ -395,12 +382,9 @@ pub(in crate::storage) fn write_staged_file_for(
     }
 }
 
-/// Write `content` under `mode` as a new file named `leaf`, unsynced. Every
-/// staged file in storage is created here, whichever publication writes it.
-///
-/// The open creates the file or fails: an occupied name is never opened
-/// through, so no symlink carries the bytes elsewhere and no occupant is
-/// truncated (`@/inv/atomic-writes`).
+/// Create an unsynced stage through the one storage creation path. An exclusive
+/// no-follow open refuses occupied names, so a symlink cannot carry bytes elsewhere
+/// and an occupant is not truncated (`@/inv/atomic-writes`).
 fn create_staged_file(
     parent: &Dir,
     leaf: impl AsRef<Path>,
@@ -466,7 +450,6 @@ mod tests {
     use std::collections::HashSet;
     use tempfile::TempDir;
 
-    /// A stage name a test can occupy, standing in for one drawn at random.
     const OCCUPIED_STAGE: &str = ".jit-stage.occupied.tmp";
 
     fn directory_handle(path: &Path) -> Dir {
@@ -523,7 +506,6 @@ mod tests {
         );
     }
 
-    /// A parent the process may not write into refuses the stage itself.
     #[test]
     fn test_publish_file_failed_stage_write_leaves_the_previous_target_and_no_stage() {
         use std::os::unix::fs::PermissionsExt;
@@ -548,7 +530,6 @@ mod tests {
         assert_eq!(entries(&parent), HashSet::from(["target.json".into()]));
     }
 
-    /// A non-empty directory at the target is one the rename cannot replace.
     #[test]
     fn test_publish_file_failed_rename_leaves_the_previous_target_and_no_stage() {
         let directory = TempDir::new().unwrap();
@@ -643,8 +624,6 @@ mod tests {
         );
     }
 
-    /// A stage is reconstructible from what its publication was given, so the
-    /// sweep is its reclaim path.
     #[test]
     fn test_unique_stage_name_is_reclaimed_by_the_orphan_temp_sweep() {
         let directory = TempDir::new().unwrap();
@@ -771,9 +750,6 @@ mod tests {
         assert!(!leases.exists(), "the publication created its parent");
     }
 
-    /// A store repository's `control/` is reached without following links, so
-    /// claims and identity writes refuse a linked one and write nothing
-    /// through it.
     #[test]
     fn test_control_writes_over_a_store_repository_refuse_a_linked_control_directory() {
         let (directory, paths, coordinator) = store_control_fixture();
@@ -797,10 +773,6 @@ mod tests {
         assert_eq!(crate::test_utils::tree_entries(&elsewhere), before);
     }
 
-    /// Leaves in a store repository's `control/` are opened without following
-    /// links: a linked lock, lock metadata or claim log is refused and its
-    /// target, beside it so that only the no-follow open refuses it, keeps its
-    /// bytes.
     #[test]
     fn test_control_writes_over_a_store_repository_refuse_linked_leaves() {
         let (_directory, paths, coordinator) = store_control_fixture();
@@ -858,8 +830,6 @@ mod tests {
         }
     }
 
-    /// Only absence reads as no leases: an unsearchable control directory
-    /// fails the lease read instead of reporting none.
     #[test]
     fn test_lease_reads_over_a_store_repository_fail_on_an_unsearchable_control_directory() {
         use std::os::unix::fs::PermissionsExt;

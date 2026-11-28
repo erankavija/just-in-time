@@ -11,7 +11,6 @@ use std::sync::{
     Arc, Mutex,
 };
 
-/// Kernel inspection for tests that own executor storage.
 pub trait ExecutorTestAccess<S: IssueStore> {
     fn storage(&self) -> &S;
 }
@@ -111,9 +110,7 @@ impl crate::storage::RepositoryMutationSession for LimitedCaptureSession {
     }
 }
 
-/// What `read` returns when it runs while another thread holds a mutation
-/// session over `store`; panics when it has not finished within a bound, as a
-/// read waiting on that writer would not.
+/// Fails if the read blocks on the held mutation session.
 pub(crate) fn read_beside_held_mutation_session<S, T>(
     store: &S,
     layout: &crate::repository_state::RepositoryLayout,
@@ -145,15 +142,12 @@ where
     })
 }
 
-/// Seed one issue record without invoking a
-/// product mutation path. Lifecycle timestamps are preserved verbatim.
+/// Seed an issue outside the product mutation path; preserve lifecycle timestamps.
 pub(crate) fn seed_issue(storage: &InMemoryStorage, issue: Issue) {
     storage.seed_issue_fixture(&issue);
 }
 
-/// Seed issue `seed` requiring each key, whose passed gate state names its
-/// paired run, with no run record written: a store whose run records stayed on
-/// another machine.
+/// Seed passed gate states that name runs without writing the corresponding records.
 pub(crate) fn seed_issue_naming_absent_runs(
     storage: &InMemoryStorage,
     seed: u128,
@@ -183,7 +177,6 @@ pub(crate) fn seed_issue_naming_absent_runs(
     issue
 }
 
-/// Seed one exact authored gate-registry precondition.
 pub(crate) fn seed_gate_registry(storage: &InMemoryStorage, registry: &GateRegistry) {
     let bytes = crate::declarations::serialize_gate_registry(registry)
         .expect("fixture gate registry serializes");
@@ -194,7 +187,6 @@ pub(crate) fn seed_gate_registry(storage: &InMemoryStorage, registry: &GateRegis
     );
 }
 
-/// The gate registry `storage` declares, read through a captured image.
 pub(crate) fn gate_registry_in(storage: &InMemoryStorage) -> GateRegistry {
     CommandExecutor::new(storage.clone())
         .with_invocation_dir(storage.root())
@@ -266,11 +258,7 @@ impl crate::storage::MutationInterruptionInjector for PublicationCounter {
 
 pub(crate) enum SessionRaceAction {
     Save(Box<crate::domain::Issue>),
-    WriteRepoFile {
-        path: String,
-        content: String,
-    },
-    /// A concurrent operation of its own, run against the raced store.
+    WriteRepoFile { path: String, content: String },
     Run(Box<dyn FnOnce(&InMemoryStorage) + Send>),
 }
 
@@ -357,8 +345,7 @@ pub struct MemoryDeclarations<'a> {
     /// Install the supplied declarations verbatim after initialization, which
     /// then neither validates nor rejects them (such as malformed rules).
     pub after_initialization: bool,
-    /// Declarations removed from the store after
-    /// initialization and installation, for a scenario that needs them absent.
+    /// Paths removed after initialization and declaration installation.
     pub absent: &'a [VirtualPath],
 }
 
@@ -396,8 +383,6 @@ pub fn memory_executor(storage: InMemoryStorage) -> CommandExecutor<InMemoryStor
     memory_executor_declaring(storage, MemoryDeclarations::default())
 }
 
-/// [`memory_executor`] for a scenario that declares repository declarations.
-///
 /// Each supplied declaration replaces what `storage` holds at its repository
 /// path, before initialization unless
 /// [`MemoryDeclarations::after_initialization`] is set; initialization fills
@@ -410,9 +395,7 @@ pub fn memory_executor_declaring(
     memory_executor_wrapping(storage, declarations, std::convert::identity)
 }
 
-/// [`memory_executor_declaring`] over the store `wrap` builds from the
-/// initialized `storage`, such as a failure-injection wrapper; initialization
-/// runs on `storage` itself, so the wrapper observes none of it.
+/// Initialize `storage` before applying `wrap`, so the wrapper observes none of it.
 pub fn memory_executor_wrapping<W: IssueStore>(
     storage: InMemoryStorage,
     declarations: MemoryDeclarations<'_>,
@@ -482,7 +465,7 @@ pub fn setup() -> CommandExecutor<InMemoryStorage> {
     setup_with_enforcement("off")
 }
 
-/// [`setup`] whose configuration declares its gate run records `residence`.
+/// Configure gate-run record residence to `residence`; lease enforcement stays off.
 pub(crate) fn setup_with_gate_run_records(
     residence: crate::config::RecordResidence,
 ) -> CommandExecutor<InMemoryStorage> {
@@ -506,8 +489,8 @@ pub fn setup_coordinated_with_enforcement(mode: &str) -> CommandExecutor<InMemor
     executor.with_worktree_paths(crate::test_utils::primary_checkout_paths(&root))
 }
 
-/// Plant an active lease on `issue_id` held by an agent no test writer runs
-/// as, in `executor`'s lease control plane; answers the holder.
+/// Plant an active lease in the executor's control plane, held by an agent no
+/// test writer acts as.
 pub fn plant_foreign_lease<S: IssueStore>(
     executor: &CommandExecutor<S>,
     issue_id: &crate::domain::identity::IssueId,

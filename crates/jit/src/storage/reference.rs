@@ -32,11 +32,8 @@ pub(crate) mod test_support {
 /// constants it is drawn from.
 const _: () = assert!(SHORT_ID_LENGTH >= IssueIdPrefix::MIN_ID_PREFIX_LENGTH);
 
-/// The fields of a recorded gate run: one variant per [`GateRunResult`] field.
-///
-/// [`GateRunField::as_str`] is the JSON key serde writes for the field.
-/// Conformance tests hold this list against the schema schemars derives from
-/// [`GateRunResult`], so the record and the projection cannot diverge.
+/// Source of the gate-run field list and serde-key mapping, checked against the
+/// schema schemars derives from [`GateRunResult`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GateRunField {
     SchemaVersion,
@@ -351,8 +348,6 @@ fn documented_gate_verdict_path() -> String {
         .replace(digest.as_str(), "<inputs-digest>")
 }
 
-/// Fixed timestamp for the reference's sample records, so the projection is
-/// deterministic.
 fn sample_timestamp() -> DateTime<Utc> {
     DateTime::from_timestamp(1_768_000_000, 0).unwrap_or_default()
 }
@@ -405,11 +400,6 @@ fn sample_gate_run() -> GateRunResult {
     }
 }
 
-/// The same run with every optional field cleared.
-///
-/// Encoding this next to [`sample_gate_run`] is what tells the projection whether
-/// an unset field is written as `null` or left out, so no hand-kept nullability
-/// list exists to drift from the record's serde attributes.
 fn sample_gate_run_minimal() -> GateRunResult {
     GateRunResult {
         commit: None,
@@ -428,11 +418,6 @@ fn sample_gate_run_minimal() -> GateRunResult {
     }
 }
 
-/// Every field paired with its presence, read off the encoding of
-/// [`sample_gate_run_minimal`].
-///
-/// A key the encoder leaves out of the cleared record is omitted when unset; a
-/// key it writes as `null` is nullable; anything else always carries a value.
 fn field_presence() -> Result<Vec<(GateRunField, Presence)>> {
     let cleared = serde_json::to_value(sample_gate_run_minimal())?;
 
@@ -449,9 +434,6 @@ fn field_presence() -> Result<Vec<(GateRunField, Presence)>> {
         .collect())
 }
 
-/// Fails unless the fields a gate-run record needs to load, read off the schema
-/// derived from its serde attributes, are exactly its `always` fields; the page
-/// states that equality.
 fn ensure_load_requires_always_fields(presence: &[(GateRunField, Presence)]) -> Result<()> {
     let schema = serde_json::to_value(schemars::schema_for!(GateRunResult))?;
     let required: BTreeSet<&str> = schema["required"]
@@ -472,8 +454,6 @@ fn ensure_load_requires_always_fields(presence: &[(GateRunField, Presence)]) -> 
     Ok(())
 }
 
-/// The event-log sample block: one encoded record per listed tag.
-///
 /// Each line is [`serialize_event`] of an [`Event`](crate::domain::Event) plus
 /// the terminating newline the finalizer appends — so the block is an encoding
 /// of real records rather than a transcription of one. The three tags span the
@@ -501,8 +481,6 @@ fn cell(text: &str) -> String {
     text.replace('|', "\\|")
 }
 
-/// Render the storage-record reference from canonical paths and encodings.
-///
 /// # Errors
 ///
 /// Propagates a `serde_json` failure while encoding one of the sample records.
