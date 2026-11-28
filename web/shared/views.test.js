@@ -23,6 +23,15 @@ test('test_prepareTimeline_lists_now_cards_when_they_fit_and_counts_per_group_ot
   );
 });
 
+test('test_prepareTimeline_keeps_now_cards_that_overflow_when_no_container_level_is_declared', () => {
+  const flat = { ...many, hierarchy: { types: { leaf: 1 }, strategic_types: [], icons: {} } };
+  const tight = prepareTimeline(flat, completionDays(flat.issues), readParams(''), { width: 1200, height: 5 * NOW_CARD });
+  assert.equal(
+    tight.now.reduce((n, s) => n + s.cards.length, 0),
+    tight.openCount,
+  );
+});
+
 test('test_prepareContainer_draws_short_bars_at_the_minimum_width', () => {
   const s = makeSnapshot([
     { id: 'box', type: 'inner' },

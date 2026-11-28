@@ -90,7 +90,8 @@ export function prepareTimeline(snapshot, days, params, available) {
       key: s.key,
       label: s.label,
       count: s.issues.length,
-      cards: fits ? s.issues : [],
+      // Without a container level there is nothing to group by, so the cards stay.
+      cards: fits || level === null ? s.issues : [],
       groups: fits || level === null ? [] : countByContainer(s.issues, level, snapshot),
     })),
   };

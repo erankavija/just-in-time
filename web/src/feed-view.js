@@ -36,6 +36,8 @@ const WIDE = 1000;
 function useLog(api, depth) {
   const generation = loadGeneration();
   const [, rerender] = useState(0);
+  // Bumped when a head read restarts the log, so the page loop reads it back to the depth.
+  const [restarts, restart] = useState(0);
   const log = cachedLog(api) ?? /** @type {Log} */ ({ events: [], next: undefined, nodes: new Map() });
   // A response that arrives after its effect ended, or after a Refresh, is dropped.
   const save = (/** @type {{live: boolean}} */ run, /** @type {Log} */ next) => {
@@ -60,7 +62,7 @@ function useLog(api, depth) {
     return () => {
       run.live = false;
     };
-  }, [api, generation, depth]);
+  }, [api, generation, depth, restarts]);
   useEffect(() => {
     const run = { live: true };
     // Only the latest head read applies: an earlier one that settles later carries older events.
@@ -78,12 +80,10 @@ function useLog(api, depth) {
       const seen = page.events.findIndex((e) => e.id === current.events[0]?.id);
       // More new events than one head page: start over from the new end.
       const nodes = withNodes(current.nodes, page.nodes);
-      save(
-        run,
-        seen === -1 && current.events.length
-          ? { events: page.events, next: page.next, nodes }
-          : { ...current, nodes, events: [...page.events.slice(0, seen === -1 ? undefined : seen), ...current.events] },
-      );
+      if (seen === -1 && current.events.length) {
+        save(run, { events: page.events, next: page.next, nodes });
+        restart((n) => n + 1);
+      } else save(run, { ...current, nodes, events: [...page.events.slice(0, seen === -1 ? undefined : seen), ...current.events] });
     };
     readHead();
     const source = new EventSource(`${api}/api/events/stream`);

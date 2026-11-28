@@ -68,9 +68,6 @@ function App() {
     observer.observe(el);
     return () => observer.disconnect();
   }, [Boolean(base)]);
-  useEffect(() => {
-    document.body.dataset.renderSeq = String(Number(document.body.dataset.renderSeq ?? 0) + 1);
-  });
 
   /** @param {Partial<Params>} change */
   const update = (change) => {
