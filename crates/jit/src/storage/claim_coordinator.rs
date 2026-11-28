@@ -86,12 +86,10 @@ impl Lease {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "kebab-case")]
 pub enum ClaimOp {
-    /// Acquire a new lease
     Acquire {
         #[serde(flatten)]
         lease: Lease,
     },
-    /// Renew an existing lease
     Renew {
         lease_id: LeaseId,
         new_expires_at: Option<DateTime<Utc>>,
@@ -102,12 +100,10 @@ pub enum ClaimOp {
         lease_id: LeaseId,
         new_last_beat: DateTime<Utc>,
     },
-    /// Release a lease explicitly
     Release {
         lease_id: LeaseId,
         released_at: DateTime<Utc>,
     },
-    /// Automatically evict expired lease
     AutoEvict {
         lease_id: LeaseId,
         evicted_at: DateTime<Utc>,
@@ -243,7 +239,6 @@ pub(crate) trait LeaseInterruptionInjector: Send + Sync {
     fn check(&self, point: &LeasePoint) -> std::io::Result<()>;
 }
 
-/// Production injector: every point proceeds.
 struct NoLeaseInterruptions;
 
 impl LeaseInterruptionInjector for NoLeaseInterruptions {
@@ -483,7 +478,6 @@ fn resolve_change(
     }
 }
 
-/// The lease-not-found failure naming `issue`.
 pub(crate) fn no_active_lease(issue: impl std::fmt::Display) -> anyhow::Error {
     errors::LeaseNotFoundError::new(&errors::no_active_lease(issue)).into()
 }
@@ -833,7 +827,6 @@ impl ClaimCoordinator {
             .try_fold(LapsedLeases::default(), |mut lapsed, listed| {
                 lock.apply(&listed.issue_id, |current, now| {
                     Ok(match current {
-                        // `apply` evicted the listed lease as expired.
                         None => {
                             lapsed.expired += 1;
                             LeaseChange::Keep

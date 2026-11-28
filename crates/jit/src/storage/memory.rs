@@ -35,7 +35,6 @@ pub struct InMemoryStorage {
     /// Outermost lock of every mutating path, shared by every clone. Process-local:
     /// this backend has no files, so there is no other process to exclude.
     repo_lock: Arc<RepoWriteLock>,
-    /// Canonical aggregate repository image used by mutation sessions.
     pub(crate) repository_state: Arc<Mutex<MemoryRepositoryState>>,
     /// Interruption seam for the session's own moments: its open, its
     /// pre-commit check, and the steps of its redo-record application.
@@ -82,8 +81,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// An in-memory store whose synthetic layout is rooted at `root_path`.
-    ///
     /// The aggregate stays in memory; the root only names the layout. A
     /// worktree-relative package location needs that name to reach a real
     /// directory, because a package is read from the location it names.
@@ -124,8 +121,6 @@ impl InMemoryStorage {
         .expect("an in-memory store always has a valid nested synthetic layout")
     }
 
-    /// An in-memory store whose mutation sessions are interrupted at the
-    /// moments `interruptions` selects.
     #[cfg(any(test, feature = "test-support"))]
     #[allow(dead_code)]
     pub(crate) fn with_mutation_interruptions(
@@ -147,19 +142,9 @@ impl InMemoryStorage {
         }
     }
 
-    /// A view sharing this backend's state whose sessions are interrupted at
-    /// the moments `interruptions` selects.
+    /// Share this backend's state with a different session interruption injector.
     ///
-    /// Reachable under `feature = "test-support"` in addition to `cfg(test)`:
-    /// `commands::test_helpers::with_open_race` calls it, and `test_helpers`
-    /// itself is reachable independent of `cfg(test)` when the feature is
-    /// enabled without a test build (e.g. `cargo clippy --features
-    /// test-support`). `with_mutation_interruptions` and
-    /// `without_mutation_interruptions` stay `cfg(test)`-only: every other
-    /// caller lives inside `#[cfg(test)]` test modules, which always compile
-    /// with `test-support` active via the crate's own dev-dependency. Unused
-    /// in the `feature`-on/`cfg(test)`-off configuration itself, since its
-    /// only non-`cfg(test)` caller (`with_open_race`) is unreached there too.
+    /// `with_open_race` uses this under `test-support`, including non-test builds.
     #[cfg(any(test, feature = "test-support"))]
     #[allow(dead_code)]
     pub(crate) fn with_mutation_interruption_view(
@@ -172,10 +157,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// Setter half of the conflict-injection pair below `consume_...`, called
-    /// only from `#[cfg(test)]` test modules (e.g. `bulk_update`'s), so it is
-    /// unused in a `feature`-on/`cfg(test)`-off build such as `jit` linked
-    /// into `crates/server`'s test binary.
     #[cfg(feature = "test-support")]
     #[allow(dead_code)]
     pub(crate) fn inject_repository_state_apply_conflicts(&self, count: usize) {
@@ -243,7 +224,6 @@ impl InMemoryStorage {
         Arc::clone(&self.active_mutation_layout)
     }
 
-    /// Parse and classify an `IssueStore` repository-relative descendant.
     fn repo_file_vpath(
         &self,
         rel_path: &str,
@@ -283,8 +263,6 @@ impl InMemoryStorage {
             });
     }
 
-    /// Store `content` as the captured `File` entry for `rel_path` in the aggregate
-    /// repository image (the single store a mutation session captures and applies).
     fn insert_repo_file(
         &self,
         vpath: VirtualPath,
@@ -296,8 +274,7 @@ impl InMemoryStorage {
         })
     }
 
-    /// Store the entry `entry` builds from `content`'s captured bytes at `vpath`,
-    /// modelling the data root and every ancestor directory.
+    /// Store the constructed entry, marking a data root and modeling missing ancestors.
     fn insert_repo_entry(
         &self,
         vpath: VirtualPath,
@@ -349,14 +326,8 @@ impl InMemoryStorage {
         .expect("add_repository_symlink requires a canonical repository path");
     }
 
-    /// Seed an in-memory data-root file at `relative` with `content`.
-    ///
-    /// Mirrors the issue/gate seeding pattern: a test setter so command and domain
-    /// tests can stage a config-declared file (e.g. a project-scope item source)
-    /// and have [`IssueStore::read_path_bytes`]
-    /// return it, without touching disk. The file lands in the same aggregate image
-    /// a mutation session captures, so seeded state and session-published state
-    /// share one store.
+    /// Seed a data-root file for repository-relative reads without disk I/O. The
+    /// file enters the aggregate image mutation sessions capture.
     pub fn add_data_file(&self, relative: impl AsRef<std::path::Path>, content: &str) {
         let path = VirtualPath::data(relative)
             .expect("add_data_file requires a canonical data-root-relative path");
@@ -364,7 +335,6 @@ impl InMemoryStorage {
             .expect("add_data_file requires a canonical repository path");
     }
 
-    /// Seed an in-memory worktree file at `relative` with `content`.
     pub fn add_worktree_file(&self, relative: impl AsRef<std::path::Path>, content: &str) {
         let path = VirtualPath::worktree(relative)
             .expect("add_worktree_file requires a canonical worktree-relative path");
@@ -413,7 +383,6 @@ impl InMemoryStorage {
         }
     }
 
-    /// Read the exact captured bytes for `vpath` from the aggregate image.
     fn data_entry_bytes(state: &MemoryRepositoryState, vpath: &VirtualPath) -> Option<Vec<u8>> {
         match state.entries.get(vpath) {
             Some(RepositoryEntry::File { content, .. }) => Some(content.bytes().to_vec()),
@@ -447,7 +416,6 @@ impl InMemoryStorage {
         })
     }
 
-    /// Deserialize every captured issue record in the aggregate image.
     fn load_issues(state: &MemoryRepositoryState) -> Result<Vec<Issue>> {
         let directory = VirtualPath::ISSUES;
         let directory = directory.relative().as_str();
@@ -460,7 +428,6 @@ impl InMemoryStorage {
             .collect()
     }
 
-    /// Deserialize one captured issue record, if present.
     fn load_issue_entry(state: &MemoryRepositoryState, id: &IssueId) -> Result<Option<Issue>> {
         let path = VirtualPath::issue_record(id);
         Self::data_entry_bytes(state, &path)
@@ -475,7 +442,6 @@ impl InMemoryStorage {
             .transpose()
     }
 
-    /// Deserialize the captured audit log, oldest event first.
     fn load_events(state: &MemoryRepositoryState) -> Result<Vec<Event>> {
         let Some(bytes) = Self::data_entry_bytes(state, &VirtualPath::EVENTS) else {
             return Ok(Vec::new());
@@ -599,11 +565,8 @@ impl MemoryRedoApplier {
     }
 }
 
-/// Make one directory entry, with every ancestor it needs.
-///
-/// The counterpart of the file backend's [`make_directory`](crate::storage::redo_apply),
-/// refusing the same occupants: a directory already there is the re-application
-/// case, and anything else is the refusal a record that can never apply raises.
+/// Match the file backend's occupant handling: an existing directory is
+/// reapplication; any other occupant refuses the record.
 fn make_directory(
     state: &mut MemoryRepositoryState,
     path: &VirtualPath,
@@ -677,9 +640,8 @@ fn resolve(state: &MemoryRepositoryState, path: &VirtualPath) -> Result<(), Redo
 /// can occupy an ancestor, and the target can be a directory a put would have
 /// to rename over and a delete to unlink.
 ///
-/// Every refusal leaves the operations before it applied and the record
-/// installed, as the file backend does, so the next application meets the same
-/// refusal rather than a repository the record no longer describes.
+/// Earlier operations remain applied and the record remains installed, as in
+/// the file backend; the next pass meets the same refusal (`@/charter/D-17`).
 fn ensure_operable(
     state: &MemoryRepositoryState,
     path: &VirtualPath,
@@ -691,7 +653,6 @@ fn ensure_operable(
     }
 }
 
-/// Replace a put's path with its bytes, modeling the directories it creates.
 fn put_entry(state: &mut MemoryRepositoryState, put: &PutFile) -> Result<(), RedoApplyError> {
     ensure_operable(state, &put.path)?;
     InMemoryStorage::ensure_ancestor_dirs(state, &put.path);
@@ -705,8 +666,6 @@ fn put_entry(state: &mut MemoryRepositoryState, put: &PutFile) -> Result<(), Red
     Ok(())
 }
 
-/// Write the appended bytes at their offset.
-///
 /// The log is truncated to the offset plus their length, so a log a previous
 /// application already extended converges rather than carrying its residue
 /// behind the appended bytes.
@@ -738,8 +697,7 @@ pub(in crate::storage) fn append_events(
     Ok(())
 }
 
-/// The capture identity of an in-memory file entry: a function of its path and
-/// its bytes alone, so two applications of one record leave the same entry.
+/// Stable object name for a path in the in-memory tree.
 pub(crate) fn memory_file_object(path: &VirtualPath) -> String {
     format!("memory-file:{path:?}")
 }
@@ -1134,7 +1092,6 @@ mod record_tests {
         }
     }
 
-    /// An applier whose held injector lets every point proceed.
     fn uninterrupted() -> MemoryRedoApplier {
         MemoryRedoApplier::new(Arc::new(NoRedoInterruptions))
     }
@@ -1405,8 +1362,6 @@ mod record_tests {
         );
     }
 
-    /// The injector belongs to the applier rather than to a call, so a second
-    /// application reaches the same one without being handed it.
     #[test]
     fn test_memory_redo_applier_apply_checks_every_application_through_the_held_injector() {
         let storage = seeded(&[], false);
@@ -1447,8 +1402,6 @@ mod record_tests {
         );
     }
 
-    /// The counterpart of the file backend's absent data capability: a record
-    /// addressing the data root before it exists changes nothing at all.
     #[test]
     fn test_memory_redo_applier_apply_refuses_a_data_path_while_the_data_root_is_absent() {
         let storage = InMemoryStorage::new();
@@ -1565,12 +1518,6 @@ mod record_tests {
         );
     }
 
-    /// A refusal partway through a record's operations leaves the
-    /// operations that already landed in place: redo-only convergence replays a record
-    /// forward or not at all, never partially undoes it (`@/charter/D-17`).
-    /// The earlier put and the refusing put must not overlap — one naming the
-    /// other's path is rejected at construction — so the occupying directory
-    /// is seeded independently of the record, as in the test above.
     #[test]
     fn test_memory_redo_applier_apply_leaves_an_earlier_put_applied_after_a_later_one_is_refused() {
         let storage = seeded(&[], false);

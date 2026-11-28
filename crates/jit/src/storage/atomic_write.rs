@@ -331,11 +331,6 @@ pub(in crate::storage) fn open_control_dir(
     Ok(opened)
 }
 
-/// Create `dir` as [`open_control_dir`] does.
-///
-/// # Errors
-///
-/// As [`open_control_dir`].
 pub(in crate::storage) fn create_control_dir(paths: &WorktreePaths, dir: &Path) -> Result<()> {
     open_control_dir(paths, dir, true).map(drop)
 }
@@ -367,7 +362,6 @@ pub(in crate::storage) fn unique_stage_name() -> String {
     )
 }
 
-/// Whether `name` is one [`unique_stage_name`] draws.
 #[cfg(test)]
 pub(in crate::storage) fn is_stage_name(name: &str) -> bool {
     name.strip_prefix(STAGE_PREFIX)
@@ -375,7 +369,7 @@ pub(in crate::storage) fn is_stage_name(name: &str) -> bool {
         .is_some_and(|id| uuid::Uuid::try_parse(id).is_ok())
 }
 
-/// [`create_staged_file`], returning once the file is durable.
+/// Create and fully sync a staged file.
 pub(in crate::storage) fn write_staged_file(
     parent: &Dir,
     leaf: impl AsRef<Path>,
@@ -422,7 +416,6 @@ fn create_staged_file(
     Ok(file)
 }
 
-/// The permission bits a staged file carries.
 fn permissions(mode: FileMode) -> cap_std::fs::Permissions {
     use cap_std::fs::PermissionsExt;
 
@@ -438,7 +431,6 @@ pub(in crate::storage) fn sync_capability_directory(directory: &Dir) -> std::io:
     directory.try_clone()?.into_std_file().sync_all()
 }
 
-/// [`sync_capability_directory`], skipped for `Unsynced`.
 pub(in crate::storage) fn sync_directory_for(
     directory: &Dir,
     durability: Durability,
@@ -496,7 +488,6 @@ mod tests {
         Dir::from_std_file(std::fs::File::from(descriptor))
     }
 
-    /// Every entry name in `path`.
     fn entries(path: &Path) -> HashSet<String> {
         std::fs::read_dir(path)
             .unwrap()
@@ -893,7 +884,6 @@ mod tests {
         }
     }
 
-    /// A store repository's paths with a coordinator over them.
     fn store_control_fixture() -> (TempDir, WorktreePaths, crate::storage::ClaimCoordinator) {
         let directory = TempDir::new().unwrap();
         let root = directory.path().canonicalize().unwrap();

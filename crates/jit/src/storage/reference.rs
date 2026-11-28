@@ -809,14 +809,12 @@ mod tests {
             .any(|value| value == &serde_json::json!(issue.short_id())));
     }
 
-    /// REQ-03: projection uses the canonical path shared by finalization and readers.
     #[test]
     fn test_render_projects_the_storage_result_path() {
         let page = render_reference_markdown().expect("the reference renders");
         assert!(page.contains(&format!("`{}`", documented_result_path())));
     }
 
-    /// REQ-02: the page links event tags instead of copying them (`@/inv/single-source-prose`).
     #[test]
     fn test_event_section_links_the_catalog_instead_of_copying_it() {
         let page = render_reference_markdown().expect("the reference renders");

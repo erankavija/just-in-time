@@ -67,8 +67,6 @@ impl Contenders {
         Arc::new(Self::default())
     }
 
-    /// Record that the calling thread's wait for the lock expired.
-    ///
     /// Returns whether this is the first refusal this contender has recorded.
     pub(crate) fn record_refusal(&self) -> bool {
         self.locked_refusals().insert(std::thread::current().id())
@@ -78,7 +76,7 @@ impl Contenders {
         self.locked_refusals().len()
     }
 
-    /// Record an admission and whether the thread had first recorded a refusal.
+    /// Count admissions without a prior refusal separately.
     pub(crate) fn record_admission(&self) {
         if !self
             .locked_refusals()
@@ -93,7 +91,6 @@ impl Contenders {
         self.admitted.load(Ordering::SeqCst)
     }
 
-    /// Count admissions by contenders that never recorded a refusal.
     pub(crate) fn admitted_unrefused_count(&self) -> usize {
         self.admitted_unrefused.load(Ordering::SeqCst)
     }
@@ -226,9 +223,6 @@ mod tests {
             .unwrap();
 
         contenders.await_refusals(2);
-        // The expected message is the one this condition renders. The stall
-        // bound renders a different one, so reaching that message instead is
-        // what "waited the bound out" would look like here.
     }
 
     #[test]

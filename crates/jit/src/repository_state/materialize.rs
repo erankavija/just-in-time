@@ -497,7 +497,6 @@ pub(crate) fn compose_default_ruleset(
         });
     }
 
-    // A schema is deletable only when default rules reference it exclusively.
     let origins: std::collections::HashMap<&str, Option<&str>> = identities
         .iter()
         .map(|(name, origin)| (name.as_str(), origin.as_deref()))
@@ -1261,7 +1260,6 @@ kind = "advisory"
             .iter()
             .map(|f| (format!(".jit/schemas/{}", f.name), f.content.clone()))
             .collect();
-        // An unreferenced, jit-named-looking stale schema.
         schema_paths.push((
             ".jit/schemas/default-orphan.json".to_string(),
             "{}".to_string(),
@@ -1365,7 +1363,6 @@ kind = "advisory"
             .iter()
             .map(|f| (format!(".jit/schemas/{}", f.name), f.content.clone()))
             .collect();
-        // The authored custom schema the buggy classifier would have deleted.
         schema_paths.push((
             ".jit/schemas/custom-namespace.json".to_string(),
             "{\"type\":\"object\"}".to_string(),
@@ -1647,8 +1644,6 @@ kind = "advisory"
         }
     }
 
-    /// The scratch-directory entry the composed region carries, spelled as the
-    /// ignore file's own directory addresses it.
     fn scratch_entry() -> String {
         format!("/{RECORD_SCRATCH_DIR}/")
     }
@@ -1784,8 +1779,6 @@ kind = "advisory"
         );
     }
 
-    /// The run-record directory entry, spelled as the ignore file's own
-    /// directory addresses it.
     fn gate_runs_entry() -> String {
         format!("/{}/", VirtualPath::GATE_RUNS.relative().as_str())
     }

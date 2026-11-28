@@ -635,7 +635,6 @@ impl JsonFileStorage {
         Ok(self.path_layout()?.resolve(path)?)
     }
 
-    /// The root `path` is relative to.
     fn class_root(&self, path: &VirtualPath) -> Result<PathBuf> {
         Ok(match path.root_class() {
             RepositoryRootClass::Data => self.root.clone(),
@@ -902,7 +901,6 @@ impl JsonFileStorage {
             return Ok(None); // issue absent from main worktree
         }
 
-        // File exists — read it; any I/O or parse error is a real failure.
         self.read_issue_record(&main_issue_path).map(Some)
     }
 }
@@ -1129,9 +1127,6 @@ impl IssueStore for JsonFileStorage {
             .map_err(PathReadError::Other)?;
 
         if issue_path.exists() {
-            // File exists — delegate to load_issue for source selection and
-            // deserialization; any remaining error is a genuine I/O/parse
-            // failure → PathReadError::Other.
             return self.load_issue(id).map_err(PathReadError::Other);
         }
 
@@ -2891,12 +2886,10 @@ mod tests {
         let jit_dir = repo_root.path().join(".jit");
         fs::create_dir_all(&jit_dir).unwrap();
 
-        // Target file inside the repo.
         let target = repo_root.path().join("target.md");
         let expected = b"hello from target";
         fs::write(&target, expected).unwrap();
 
-        // Symlink inside the repo pointing to another file inside the repo.
         let link = repo_root.path().join("link.md");
         unix_fs::symlink(&target, &link).unwrap();
 
@@ -2918,11 +2911,9 @@ mod tests {
         let jit_dir = repo_root.path().join(".jit");
         fs::create_dir_all(&jit_dir).unwrap();
 
-        // File outside the repo we try to reach via the symlink.
         let outside = tempfile::NamedTempFile::new().unwrap();
         fs::write(outside.path(), b"secret outside repo").unwrap();
 
-        // Symlink inside the repo pointing to the outside file.
         let link = repo_root.path().join("docs").join("escape.txt");
         fs::create_dir_all(link.parent().unwrap()).unwrap();
         unix_fs::symlink(outside.path(), &link).unwrap();
@@ -2989,8 +2980,6 @@ mod tests {
             );
         }
 
-        // REQ-02 (consistency): the aggregated read path (used by list/status) also
-        // surfaces the format error instead of swallowing it.
         #[test]
         fn test_newer_repo_format_refused_on_aggregated_read() {
             let temp_dir = TempDir::new().unwrap();
@@ -3044,8 +3033,6 @@ mod tests {
             }
         }
 
-        // REQ-03: a repository whose version equals the binary's supported
-        // version operates normally.
         #[test]
         fn test_equal_version_operates_normally() {
             let temp_dir = TempDir::new().unwrap();

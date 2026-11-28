@@ -111,8 +111,7 @@ fn resolve_unique_id<'a>(
     }
 }
 
-/// The one id among `ids` that `prefix` names, else the lookup error naming
-/// it; `describe` renders each candidate of an ambiguous match.
+/// `describe` supplies candidate text for ambiguous matches.
 pub(crate) fn resolve_unique_issue_id<'a>(
     prefix: &IssueIdPrefix,
     ids: impl IntoIterator<Item = &'a IssueId>,
