@@ -403,7 +403,6 @@ mod tests {
         drop(inner);
         drop(outer);
 
-        // Fully released: a fresh instance over the same root can take it.
         let other = RepoWriteLock::for_storage_root(temp.path(), Duration::from_millis(200));
         let _guard = other.acquire().unwrap();
     }
@@ -418,7 +417,6 @@ mod tests {
         let inner = lock.acquire().unwrap();
         drop(inner);
 
-        // Inner release must NOT free the file lock for a separate instance.
         assert!(
             other.acquire().is_err(),
             "the file lock must survive an inner guard drop"
@@ -445,8 +443,6 @@ mod tests {
             let contenders = Arc::clone(&contenders);
             let holder_released = Arc::clone(&holder_released);
             std::thread::spawn(move || {
-                // An expired wait says this thread was still queued, so it asks
-                // again; the entry it eventually makes is the lock's answer.
                 let _entered = admitted_when_reached(
                     &contenders,
                     "the repository write lock",
@@ -625,7 +621,6 @@ mod tests {
         };
         assert!(panicking.join().is_err());
 
-        // Unwinding dropped the guard; the lock is usable again.
         let _guard = lock.acquire().unwrap();
     }
 
