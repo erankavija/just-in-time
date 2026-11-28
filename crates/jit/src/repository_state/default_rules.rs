@@ -1,5 +1,5 @@
-//! Build and reconcile default validation rules from repository declarations.
-//! Generated schema files expose those rules to external consumers.
+//! Build and reconcile default rules and their schema projections from repository
+//! declarations; generated output is deterministic and available to external consumers.
 use crate::declarations::rules::{
     Assertion, Rule, RuleConfigError, RuleScope, RuleSet, SchemaSource, Selector, Severity,
     DEFAULT_ORIGIN,
@@ -16,7 +16,6 @@ use std::collections::{HashMap, HashSet};
 /// address value: `@` optionally
 /// followed by a project name, then at least two `/`-delimited path segments
 /// (e.g. `@myproject/gate/cargo-ci`).
-///
 const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*|@(?:[a-z][a-z0-9-]*)?(?:/[a-zA-Z0-9._-]+){2,})$";
 
 /// Build fixed defaults from the namespace registry and declared type hierarchy.
@@ -27,7 +26,7 @@ const CANONICAL_LABEL_REGEX: &str = r"^[a-z][a-z0-9-]*:(?:[a-zA-Z0-9][a-zA-Z0-9.
 /// enforced `namespace-unique-<ns>` (`error`). Non-enforced errors do not block
 /// writes. Names are stable, colon-free, carry `origin = "default"`, and are
 /// serialized as user-editable defaults; with neither declaration, only label
-/// grammar remains. Pure and deterministic.
+/// grammar remains. Pure.
 pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
     let mut rules: Vec<Rule> = Vec::new();
 
@@ -45,7 +44,7 @@ pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
 
     if !namespaces.namespaces.is_empty() {
         let mut registered: Vec<&str> = namespaces.namespaces.keys().map(|s| s.as_str()).collect();
-        registered.sort(); // deterministic alternation order (namespaces is a HashMap)
+        registered.sort();
         rules.push(json_schema_rule(
             "namespace-registry",
             "Every label's namespace must be declared in the namespace \
@@ -73,7 +72,7 @@ pub fn default_ruleset(namespaces: &LabelNamespaces) -> RuleSet {
     }
 
     let mut ns_names: Vec<&String> = namespaces.namespaces.keys().collect();
-    ns_names.sort(); // deterministic rule order
+    ns_names.sort();
     for name in ns_names {
         let ns = &namespaces.namespaces[name];
         if ns.unique {
@@ -214,12 +213,12 @@ pub(crate) fn default_rule_membership_diff_from_identities(
 /// the enum from `[type_hierarchy]` in memory, so this file serves external readers.
 pub const TYPE_HIERARCHY_SCHEMA_FILE: &str = "default-type-hierarchy-known.json";
 
-/// Build the sorted allowed-values schema shared by in-memory evaluation and the
+/// Build the allowed-values schema shared by in-memory evaluation and the
 /// `.jit/schemas/default-type-hierarchy-known.json` projection.
 pub fn type_hierarchy_known_schema(namespaces: &LabelNamespaces) -> serde_json::Value {
     let mut hierarchy_types: Vec<String> =
         namespaces.declared_type_hierarchy().into_keys().collect();
-    hierarchy_types.sort(); // deterministic schema enum order
+    hierarchy_types.sort();
     namespace_values_schema(crate::labels::TYPE_NAMESPACE, &hierarchy_types)
 }
 
@@ -286,10 +285,9 @@ fn raw_labels_pattern_schema(regex: &str) -> serde_json::Value {
 }
 
 fn registered_namespace_schema(registered: &[&str]) -> serde_json::Value {
-    // An empty registry means NOTHING is registered: every namespaced label is
-    // unknown. Express that as a pattern that no `namespace:` prefix can match.
+    // With no namespaces, no namespace prefix is valid.
     let alternation = if registered.is_empty() {
-        // `(?!)` is not portable; use an impossible alternative instead.
+        // `(?!)` is not portable, so use a pattern that matches no strings.
         "\\b\\B".to_string()
     } else {
         registered
