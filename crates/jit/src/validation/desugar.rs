@@ -16,6 +16,10 @@ use crate::validation::engine::SECTION_HEADING_ANNOTATION;
 /// [`SchemaEngine`](crate::validation::engine::SchemaEngine).
 ///
 /// This function is pure: no I/O, deterministic in its input.
+///
+/// Each desugaring constrains exactly the slice of that shape its shorthand
+/// addresses and leaves the rest unconstrained (`type: object`), so unrelated
+/// projection fields never trigger spurious findings.
 pub fn desugar(assertion: &Assertion) -> Option<Value> {
     match assertion {
         Assertion::RequireLabel { label, min, max } => {
