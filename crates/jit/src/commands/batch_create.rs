@@ -1,21 +1,4 @@
-//! Declarative batch issue creation with dependency wiring from a JSON file.
-//!
-//! This module backs `jit issue batch-create --from-json <file>`: one
-//! declarative array of issue definitions that reference each other by symbolic `key`. The whole file is
-//! FULLY pre-validated (duplicate/unknown keys, unknown `depends_on` references,
-//! cycle detection over the symbolic graph, type/label/gate validity)
-//! BEFORE any write, so a malformed batch never leaves partially-created
-//! issues behind.
-//!
-//! ## Atomicity
-//!
-//! - **Pre-validation** is atomic: on ANY validation failure ZERO issues are
-//!   created and a [`BatchValidationError`] enumerating every offending entry is
-//!   returned (mapped to exit code 2, `InvalidArgument`).
-//! - **Publication is atomic.** Each draft carries the id the mutation context
-//!   derived for its entry, its dependencies resolved to those ids, and its
-//!   derived readiness; the finalizer publishes issues and audit events in one
-//!   recoverable repository delta.
+//! Batch creation from symbolic issue definitions, validated before publication.
 
 use super::dependency::{add_candidate_edge, report_edge_writes};
 use super::*;
@@ -274,45 +257,7 @@ impl<S: IssueStore> IssueOps<'_, S> {
     /// implies is left unwritten and reported in
     /// [`skipped`](BatchCreateOutcome::skipped).
     ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use jit::commands::{BatchIssueDef, CommandExecutor};
-    /// use jit::storage::JsonFileStorage;
-    ///
-    /// # fn example(directory: &std::path::Path) -> anyhow::Result<()> {
-    /// let executor = CommandExecutor::new(JsonFileStorage::new(directory.join(".jit"))?);
-    /// let defs = vec![
-    ///     BatchIssueDef {
-    ///         key: "spec".into(),
-    ///         title: "Write the spec".into(),
-    ///         description: String::new(),
-    ///         r#type: Some("story".into()),
-    ///         priority: None,
-    ///         labels: vec![],
-    ///         gates: vec![],
-    ///         depends_on: vec![],
-    ///         slug: None,
-    ///         planning: None,
-    ///     },
-    ///     BatchIssueDef {
-    ///         key: "impl".into(),
-    ///         title: "Implement it".into(),
-    ///         description: String::new(),
-    ///         r#type: Some("task".into()),
-    ///         priority: None,
-    ///         labels: vec![],
-    ///         gates: vec![],
-    ///         depends_on: vec!["spec".into()],
-    ///         slug: None,
-    ///         planning: None,
-    ///     },
-    /// ];
-    /// let outcome = executor.issues().batch_create_from_json(defs).unwrap();
-    /// println!("spec -> {}", outcome.as_map()["spec"]);
-    /// # Ok(())
-    /// # }
-    /// ```
+    /// Dependency publication is covered by `test_batch_create_valid_creates_issues_and_edges`.
     pub fn batch_create_from_json(&self, defs: Vec<BatchIssueDef>) -> Result<BatchCreateOutcome>
     where
         S: crate::storage::RepositoryStateStore,

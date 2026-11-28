@@ -1,7 +1,4 @@
-//! Issue query operations
-//!
-//! This module provides CLI orchestration wrappers around domain query functions.
-//! The wrappers handle storage access and delegate to pure domain functions.
+//! Orchestrates issue queries over the pure domain query functions.
 
 use super::*;
 use crate::domain::list_envelope::{collection_keys, ListEnvelope};
@@ -74,9 +71,6 @@ impl ListEnvelope<ByStateKey, StateCount, RollupTotals> {
             .collect();
 
         let total = issues.len();
-        // Delivery accounting folds by effective terminal state: an issue archived
-        // from Done counts as delivered, one archived from Rejected as rejected,
-        // so a fully-delivered-then-archived container still reports 100%.
         let done = issues
             .iter()
             .filter(|i| i.effective_terminal_state() == Some(State::Done))
@@ -119,7 +113,6 @@ pub struct QueryOps<'a, S: IssueStore> {
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// The query family.
     pub fn queries(&self) -> QueryOps<'_, S> {
         QueryOps { exec: self }
     }

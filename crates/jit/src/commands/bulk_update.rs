@@ -8,24 +8,15 @@ use crate::query_engine::QueryFilter;
 use crate::repository_state::MutationIntent;
 use serde::Serialize;
 
-/// Operations to apply to issues
 #[derive(Debug, Clone, Default)]
 pub struct UpdateOperations {
-    /// New state to set
     pub state: Option<State>,
-    /// Labels to add
     pub add_labels: Vec<String>,
-    /// Labels to remove
     pub remove_labels: Vec<String>,
-    /// New assignee to set
     pub assignee: Option<Assignee>,
-    /// Clear assignee
     pub unassign: bool,
-    /// New priority to set
     pub priority: Option<Priority>,
-    /// Gates to add
     pub add_gates: Vec<GateKey>,
-    /// Gates to remove
     pub remove_gates: Vec<GateKey>,
 }
 
@@ -707,7 +698,6 @@ mod tests {
 
         let storage = InMemoryStorage::new();
 
-        // Create test issue
         let issue = create_test_issue(
             &crate::test_utils::issue_id(0x5a6a_549e_b9fb_2027_b699_f39d_12c9_39a1),
             State::Ready,
@@ -717,7 +707,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Apply bulk update
         let filter = QueryFilter::parse("state:ready").unwrap();
         let ops = UpdateOperations {
             state: Some(State::Done),
@@ -749,7 +738,6 @@ mod tests {
 
         let storage = InMemoryStorage::new();
 
-        // Create test issues
         for issue in [
             create_test_issue(
                 &crate::test_utils::issue_id(0xedeb_5b73_a03a_451e_c76b_0d6a_0370_f495),
@@ -772,7 +760,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Update all ready issues
         let filter = QueryFilter::parse("state:ready").unwrap();
         let ops = UpdateOperations {
             add_labels: vec!["milestone:v1.0".to_string()],
@@ -787,7 +774,6 @@ mod tests {
         assert_eq!(result.summary.total_matched, 2);
         assert_eq!(result.summary.total_modified, 2);
 
-        // Verify labels added
         let issue1 = executor
             .issues()
             .show_issue(&crate::test_utils::issue_id(
@@ -934,7 +920,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Try to set same state
         let filter = QueryFilter::parse("state:done").unwrap();
         let ops = UpdateOperations {
             state: Some(State::Done),
@@ -958,7 +943,6 @@ mod tests {
 
         let storage = InMemoryStorage::new();
 
-        // Create issue with unpassed gates
         let mut issue = create_test_issue(
             &crate::test_utils::issue_id(0xedeb_5b73_a03a_451e_c76b_0d6a_0370_f495),
             State::Gated,
@@ -969,7 +953,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Try to transition to Done without passing gates
         let filter = QueryFilter::parse("state:gated").unwrap();
         let ops = UpdateOperations {
             state: Some(State::Done),
@@ -999,7 +982,6 @@ mod tests {
 
         let storage = InMemoryStorage::new();
 
-        // Create mix of valid and invalid issues
         crate::commands::test_helpers::seed_issue(
             &storage,
             create_test_issue(
@@ -1028,7 +1010,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Try to transition all to Done
         let filter = QueryFilter::parse("state:ready").unwrap();
         let ops = UpdateOperations {
             state: Some(State::Done),
@@ -1040,12 +1021,10 @@ mod tests {
             .apply_bulk_update(&filter, &ops, false)
             .unwrap();
 
-        // Should succeed for 2, fail for 1
         assert_eq!(result.summary.total_matched, 3);
         assert_eq!(result.summary.total_modified, 2);
         assert_eq!(result.summary.total_errors, 1);
 
-        // Verify partial success
         assert!(result.modified.contains(&crate::test_utils::issue_id(
             0xedeb5b73a03a451ec76b0d6a0370f495
         )));
@@ -1075,7 +1054,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Try to add label without colon (invalid format)
         let filter = QueryFilter::parse("state:ready").unwrap();
         let ops = UpdateOperations {
             add_labels: vec!["bad_label_no_colon".to_string()],
@@ -1111,7 +1089,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Valid assignee format should work
         let filter = QueryFilter::parse("state:ready").unwrap();
         let ops = UpdateOperations {
             assignee: Some("agent:copilot".parse().unwrap()),
@@ -1123,12 +1100,10 @@ mod tests {
             .apply_bulk_update(&filter, &ops, false)
             .unwrap();
 
-        // Should succeed
         assert_eq!(result.summary.total_matched, 1);
         assert_eq!(result.summary.total_modified, 1);
         assert_eq!(result.summary.total_errors, 0);
 
-        // Verify assignee set correctly
         let updated = executor
             .issues()
             .show_issue(&crate::test_utils::issue_id(
@@ -1489,7 +1464,6 @@ mod tests {
 
         let executor = crate::commands::test_helpers::memory_executor(storage);
 
-        // Valid labels should work
         let filter = QueryFilter::parse("state:ready").unwrap();
         let ops = UpdateOperations {
             add_labels: vec!["milestone:v1.0".to_string(), "epic:auth".to_string()],
@@ -1501,12 +1475,10 @@ mod tests {
             .apply_bulk_update(&filter, &ops, false)
             .unwrap();
 
-        // Should succeed
         assert_eq!(result.summary.total_matched, 1);
         assert_eq!(result.summary.total_modified, 1);
         assert_eq!(result.summary.total_errors, 0);
 
-        // Verify labels added
         let updated = executor
             .issues()
             .show_issue(&crate::test_utils::issue_id(

@@ -1,22 +1,4 @@
-//! Generic documentation-projection command (`jit project render`).
-//!
-//! One command renders every declared `[projection.<name>]` (or a single named
-//! one) into its configured documentation target. It is a thin boundary: it opens
-//! a [`RepositoryStateStore`](crate::storage::RepositoryStateStore)
-//! session, captures the closed image the render reads from, delegates ALL body
-//! rendering and target composition to the pure
-//! [`repository_state`](crate::repository_state) producers, and owns no CLI
-//! parsing or output formatting (the layer boundary in AGENTS.md "Separation of
-//! Concerns"). The target path, mode, style, and delimiters come ONLY from config.
-//!
-//! The render captures one bounded round (the engine registries, then the
-//! selected projections' sources and targets and the schema files the
-//! effective rules reference) and reads only that image-projected content. Every
-//! typed failure (unknown kind, missing source, missing target, absent markers)
-//! surfaces from the canonical derivation BEFORE the exact delta is applied, so a
-//! failing render leaves every target byte-identical (`@/inv/atomic-writes`) and
-//! keeps the validation exit code. The delta is scoped to the selected projections
-//! (declaration scope), so a single-name render leaves sibling targets untouched.
+//! Config-driven orchestration for rendering repository-declared documentation projections.
 
 use super::*;
 use crate::config::{JitConfig, ProjectionMode, ProjectionStyle};
