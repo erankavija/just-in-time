@@ -10,11 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 collection_keys! {
-    /// Collection key of [`GraphDepsTreeResponse`].
     GraphDepsNodesKey = "nodes" as "GraphDepsTreeResponse";
-    /// Collection key of [`GraphTreeResponse`].
     GraphTreeNodesKey = "nodes" as "GraphTreeResponse";
-    /// Collection key of [`DivergenceResponse`].
     MembershipDivergencesKey = "divergences" as "DivergenceResponse";
 }
 
@@ -49,7 +46,6 @@ pub struct DependencyOccurrence {
 }
 
 impl DependencyOccurrence {
-    /// Create from MinimalIssue
     pub fn from_minimal(issue: &MinimalIssue, level: u32) -> Self {
         Self {
             short_id: issue.short_id(),
@@ -143,8 +139,6 @@ pub struct HierarchyNodeView {
     pub hierarchy: crate::graph::hierarchy::NodeHierarchy,
 }
 
-/// Response for `graph tree` command.
-///
 /// `count` is the number of entries in `nodes`. `root` echoes the optional root
 /// id the view was scoped to (`null` for the whole repository). Each node
 /// carries its DAG-resolved parent, children, cluster, and rank.
@@ -239,21 +233,17 @@ impl DivergenceResponse {
     }
 }
 
-/// Graph and dependency operations of a [`CommandExecutor`].
 pub struct GraphOps<'a, S: IssueStore> {
     pub(super) exec: &'a CommandExecutor<S>,
 }
 
 impl<S: IssueStore> CommandExecutor<S> {
-    /// The graph family.
     pub fn graph(&self) -> GraphOps<'_, S> {
         GraphOps { exec: self }
     }
 }
 
 impl<S: IssueStore> GraphOps<'_, S> {
-    /// Build a dependency tree with specified depth
-    ///
     /// Returns preorder occurrences with parent indices
     /// and marks shared dependencies (diamonds in the DAG).
     ///
@@ -271,7 +261,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
         let graph = DependencyGraph::new(&issue_refs);
 
         let forest = graph.expand(issue_id, Direction::Dependencies, depth);
-        // An issue occurring along several paths is a diamond in the DAG.
         let occurrences = Expansion::occurrences(&forest);
         let mut pending: Vec<_> = forest.iter().rev().map(|node| (node, None)).collect();
         let mut nodes = Vec::new();
@@ -297,9 +286,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
 
     /// Show what depends on an issue with depth control.
     ///
-    /// # Arguments
-    ///
-    /// * `issue_id` - Issue ID to show dependents for
     /// * `depth` - Maximum depth to traverse (1 = immediate, 0 = unlimited)
     pub fn show_rdeps_with_depth(&self, issue_id: &IssueId, depth: u32) -> Result<Vec<Issue>> {
         self.traverse_dependency_edges(issue_id, Direction::Dependents, depth)
@@ -384,9 +370,6 @@ impl<S: IssueStore> GraphOps<'_, S> {
         let issue_refs: Vec<&Issue> = issues.iter().collect();
         let resolution = crate::graph::hierarchy::resolve_hierarchy(&issue_refs, &config)?;
 
-        // When scoped to a root, keep the root plus its transitive dependency
-        // closure (the DAG subtree it contains). Resolution itself stays
-        // repository-wide; only the listed node set is filtered.
         let root_id = root.cloned();
         let scope: Option<std::collections::HashSet<IssueId>> = root_id.as_ref().map(|root_id| {
             let graph = DependencyGraph::new(&issue_refs);
@@ -554,7 +537,6 @@ mod tests {
 
     #[test]
     fn test_compute_dependency_summary_deduplicates_shared_ids() {
-        // Same ID appearing as both a direct and nested dep should count once.
         let mut child = make_node(
             &crate::test_utils::issue_id(0x315a_50d0_9915_3228_5331_aff3_5bd5_5d8a),
             State::Done,
