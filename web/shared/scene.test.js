@@ -31,7 +31,7 @@ test('test_buildScene_draws_one_card_per_open_issue_in_cards_mode_and_groups_in_
   assert.equal(at('cards').nodes.length, work.issues.length);
   const grouped = at('groups');
   assert.equal(grouped.mode, 'groups');
-  assert.ok(grouped.nodes.every((n) => n.kind === 'group' || n.key === fullId('i3')));
+  assert.ok(grouped.nodes.every((n) => n.kind === 'group' || [fullId('i3'), fullId('o1')].includes(n.key)));
   assert.ok(grouped.last.has(UNGROUPED_KEY));
 });
 
@@ -78,6 +78,14 @@ test('test_buildScene_draws_a_container_whose_only_open_member_is_itself_as_a_ca
   const scene = buildScene(openWork(s.graph), s.hierarchy, { level: 2, mode: 'groups', expanded: new Set() });
   assert.ok(scene.nodes.some((n) => n.key === fullId('i3') && n.kind === 'card'));
   assert.ok(scene.nodes.every((n) => n.kind === 'card' || n.group?.members.some((m) => m.id !== n.group?.id)));
+});
+
+test('test_buildScene_draws_an_open_container_above_the_grouping_level_as_a_card_outside_ungrouped', () => {
+  const s = store();
+  const scene = buildScene(openWork(s.graph), s.hierarchy, { level: 2, mode: 'groups', expanded: new Set() });
+  assert.ok(scene.nodes.some((n) => n.key === fullId('o1') && n.kind === 'card' && n.frame === null));
+  const ungrouped = scene.nodes.find((n) => n.key === UNGROUPED_KEY);
+  assert.ok(ungrouped?.group?.members.length && ungrouped.group.members.every((m) => m.type !== 'outer'));
 });
 
 test('test_frameKeys_holds_a_frame_and_every_frame_inside_it', () => {

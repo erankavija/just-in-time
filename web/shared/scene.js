@@ -32,6 +32,8 @@ import { containerLevels, groupAt, groupKey, UNGROUPED_KEY } from './model.js';
  * next declared level, those groups expandable in turn; members with no
  * container at that level, or every member at the deepest level, are cards.
  * A group whose only open member is its container is that container's card.
+ * An open container above `level` is a card beside the groups, so the edges
+ * from the groups it depends on reach it rather than Ungrouped.
  * @param {OpenWork} work
  * @param {Hierarchy} hierarchy
  * @param {{level: number|null, mode: 'cards'|'groups', expanded: Set<string>}} options  `expanded` holds group keys.
@@ -76,7 +78,15 @@ export function buildScene(work, hierarchy, { level, mode: asked, expanded }) {
     }
   };
   if (mode === 'cards') for (const issue of work.issues) card(issue, null);
-  else for (const group of groups) place(group, /** @type {number} */ (level), null);
+  else {
+    const above = new Set(containerLevels(hierarchy).flatMap((l) => (l.level < /** @type {number} */ (level) ? l.types : [])));
+    for (const group of groups) {
+      const isAbove = (/** @type {GraphNode} */ m) => group.id === null && m.type !== null && above.has(m.type);
+      for (const m of group.members.filter(isAbove)) card(m, null);
+      const rest = { ...group, members: group.members.filter((m) => !isAbove(m)) };
+      if (rest.members.length) place(rest, /** @type {number} */ (level), null);
+    }
+  }
   /** @type {Map<string, SceneEdge>} */
   const edges = new Map();
   work.openDeps.forEach((deps, dependent) => {
