@@ -91,8 +91,12 @@ export function foldRows(events) {
 /** The event a row is named for: the completion or claim of a folded pair, else its first. @param {Row} row */
 const lead = (row) => row.events.find((e) => e.type !== 'issue_state_changed') ?? row.events[0];
 
+/** Words for the types whose derived label overflows the Feed's marker column. */
+const SHORT_LABEL = { dependency_reduced: 'deps reduced', files_published: 'published', transition_blocked: 'move blocked' };
+
 /** An event type in words: `issue_state_changed` reads "state changed". @param {string} type */
-export const typeLabel = (type) => type.replace(/^issue_/, '').replaceAll('_', ' ');
+export const typeLabel = (type) =>
+  SHORT_LABEL[/** @type {keyof typeof SHORT_LABEL} */ (type)] ?? type.replace(/^issue_/, '').replaceAll('_', ' ');
 
 /** The tone class of an event type's marker. @param {string} type */
 export const typeTone = (type) =>

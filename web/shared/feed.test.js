@@ -66,6 +66,26 @@ test('test_foldRows_folds_a_completion_or_claim_with_the_state_change_written_wi
   assert.equal(typeLabel('issue_state_changed'), 'state changed');
 });
 
+test('test_typeLabel_fits_every_event_type_in_the_marker_column', () => {
+  const types = [
+    'dependency_reduced',
+    'files_published',
+    'gate_added',
+    'gate_failed',
+    'gate_passed',
+    'gate_removed',
+    'issue_claimed',
+    'issue_completed',
+    'issue_created',
+    'issue_deleted',
+    'issue_state_changed',
+    'issue_updated',
+    'transition_blocked',
+  ];
+  const longest = Math.max(...types.map((t) => typeLabel(t).length));
+  assert.ok(longest <= 'state changed'.length, `a ${longest}-character label overflows`);
+});
+
 test('test_feedSummary_counts_in_the_right_number', () => {
   assert.equal(feedSummary(1, 1000, true), '1 match in the last 1000 events');
   assert.equal(feedSummary(0, 1, true), '0 matches in the last 1 event');
