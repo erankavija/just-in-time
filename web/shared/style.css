@@ -13,12 +13,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .bar select, .bar button { background: var(--card); color: var(--text); border: 1px solid var(--line);
   border-radius: var(--radius-4); padding: var(--space-3) var(--space-8); font: inherit; cursor: pointer; border-color: var(--border); }
 .chip { border: 1px solid var(--border); border-radius: var(--radius-10); padding: var(--space-1) var(--space-8); cursor: pointer; }
-/* The Preact bar is one line: what does not fit scrolls sideways in the strip; low-frequency controls sit in the menu. */
-.bar.one { flex-wrap: nowrap; }
-.bar .strip { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-6) var(--space-12); overflow-x: auto; scrollbar-width: thin; align-self: stretch; }
+/* The Preact bar keeps its menu on the first line. On a wide screen what does not fit wraps to another line;
+   on a narrow one it scrolls sideways in the strip. Low-frequency controls sit in the menu. */
+.bar.one { flex-wrap: nowrap; align-items: flex-start; }
+.bar .strip { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-12); align-self: stretch; }
+@media (max-width: 899.98px) { .bar .strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } }
 .bar .strip > * { flex: none; }
 .bar .strip select { max-width: 16em; }
 .menu { position: relative; flex: none; }
+.bar.one > .menu { margin-top: var(--space-3); }
 .menu > summary { list-style: none; cursor: pointer; border: 1px solid var(--border); border-radius: var(--radius-4); padding: var(--space-3) var(--space-10); }
 @media (pointer: coarse) { .menu > summary { min-height: 36px; display: flex; align-items: center; } }
 .menu-pop { position: absolute; z-index: 6; right: 0; top: calc(100% + 4px); display: grid; gap: var(--space-8); padding: var(--space-10);
