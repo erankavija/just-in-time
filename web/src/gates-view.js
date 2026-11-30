@@ -6,7 +6,7 @@ import htm from 'htm';
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { loadGateRuns } from '../shared/api.js';
-import { gateRows, latestRun } from '../shared/gates.js';
+import { gateRows, gateWhen, latestRun } from '../shared/gates.js';
 import { formatTime } from '../shared/time.js';
 import { failed, useLoad } from './load.js';
 
@@ -47,7 +47,7 @@ export function Gates({ rec, api }) {
       (g) => html`<details key=${g.key} class="gate-row"
       onToggle=${(/** @type {Event} */ e) => /** @type {HTMLDetailsElement} */ (e.currentTarget).open && load()}>
       <summary><span class="mono">${g.key}</span><span class=${`gs gs-${g.status}`}>${g.status}</span>
-        <span class="muted">${g.at ? formatTime(g.at) : '—'}</span></summary>
+        <span class="muted">${gateWhen(g)}</span></summary>
       ${run(g.key)}
     </details>`,
     )}`;

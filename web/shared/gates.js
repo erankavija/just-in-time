@@ -1,7 +1,7 @@
 // Gate rows for the issue detail: every required gate with its recorded
 // status, and the latest run of each from `/api/issues/:id/gate-runs`.
 
-import { formatDuration, ms } from './time.js';
+import { formatDuration, formatTime, ms } from './time.js';
 
 /** @typedef {import('./time.js').IssueRecord} IssueRecord */
 /**
@@ -38,6 +38,13 @@ export function gateRows(rec) {
     })
     .sort((a, b) => (RANK[a.status] ?? 1) - (RANK[b.status] ?? 1));
 }
+
+/**
+ * When a gate row's status was recorded, in words: a verdict's time, or the
+ * time a still-pending gate was reset, read as "since".
+ * @param {{status: string, at: number|null}} row
+ */
+export const gateWhen = (row) => (row.at === null ? '—' : `${row.status === 'pending' ? 'since ' : ''}${formatTime(row.at)}`);
 
 /** @param {GateRun} run */
 const runTime = (run) => ms(run.completed_at) ?? ms(run.started_at) ?? 0;

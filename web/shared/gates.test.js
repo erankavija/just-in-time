@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeSnapshot } from './fixture.js';
-import { gateRows, latestRun, stderrTail, TAIL_LINES } from './gates.js';
+import { gateRows, gateWhen, latestRun, stderrTail, TAIL_LINES } from './gates.js';
 
 /** @param {Parameters<typeof makeSnapshot>[0][number]} spec */
 const record = (spec) => makeSnapshot([spec]).issues[0];
@@ -62,4 +62,11 @@ test('test_stderrTail_shows_for_failed_errored_or_unexplained_runs_with_stderr_o
   assert.equal(stderrTail(run({ findings: { summary: 'fine' } })), null);
   assert.equal(stderrTail(run({ status: 'failed', stderr: ' \n' })), null);
   assert.equal(stderrTail(run({ status: 'failed', stderr: null })), null);
+});
+
+test('test_gateWhen_reads_a_pending_gates_time_as_since_and_a_verdicts_time_plainly', () => {
+  const at = Date.parse('2026-11-15T23:51:00Z');
+  assert.equal(gateWhen({ status: 'pending', at: null }), '—');
+  assert.equal(gateWhen({ status: 'pending', at }), `since ${gateWhen({ status: 'passed', at })}`);
+  assert.ok(!gateWhen({ status: 'passed', at }).startsWith('since'));
 });
