@@ -14,7 +14,8 @@
 .md blockquote { border-left: 3px solid var(--line); padding-left: var(--space-10); color: var(--muted); }
 .mdlink { color: var(--accent); }
 .md .tablewrap { overflow-x: auto; }
-.md table { border-collapse: collapse; font-size: var(--text-sm); }
+/* Cells wrap only between words, so a wide table scrolls in its .tablewrap instead of breaking every word. */
+.md table { border-collapse: collapse; font-size: var(--text-sm); overflow-wrap: normal; }
 .md th, .md td { border: 1px solid var(--line); padding: var(--space-3) var(--space-6); text-align: left; vertical-align: top; }
 @media (pointer: coarse) { .detail summary { min-height: 36px; display: flex; align-items: center; } }
 .gate-row > summary { display: flex; gap: var(--space-8); align-items: baseline; font-size: var(--text-sm); color: var(--text); cursor: pointer; }
