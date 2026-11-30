@@ -22,11 +22,15 @@ const html = htm.bind(h);
 export function GraphView({ view, params, update }) {
   const detail = useIssueDetail(ORIGIN, params.sel);
   const aside = useRef(/** @type {HTMLElement|null} */ (null));
+  const main = useRef(/** @type {HTMLElement|null} */ (null));
+  // The pane narrows the graph's viewport on a wide screen, so keep the picked card in it.
   useEffect(() => {
-    if (detail && innerWidth < NARROW) aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [params.sel]);
+    if (!detail) return;
+    if (innerWidth < NARROW) aside.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else main.current?.querySelector('.picked')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [params.sel, Boolean(detail)]);
   return html`<div class="split" style=${{ '--aside': `${DETAIL_WIDTH}px` }}>
-    <div class="main graph-main">
+    <div class="main graph-main" ref=${main}>
       <${OpenWorkGraph} view=${view} selected=${params.sel}
         onToggle=${(/** @type {string} */ key) => update(cardRoute.group(key, params.expanded))}
         onCollapse=${(/** @type {Set<string>} */ keys) => update(cardRoute.collapse(keys, params.expanded))}

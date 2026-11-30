@@ -1,7 +1,6 @@
 // Everything the open-work graph view renders, as one pure function of the
 // snapshot, the URL parameters, and the available area.
 
-import { DETAIL_WIDTH } from './container.js';
 import { fitColumns, geometryFor } from './layout.js';
 import { chooseLevel, containerLevels, coverage, defaultLevel, hierarchyLevels, openWork, UNGROUPED_KEY } from './model.js';
 import { NARROW } from './params.js';
@@ -77,15 +76,12 @@ export function prepareOpenWork(snapshot, params, available, titlePx) {
 /** @typedef {ReturnType<typeof prepareOpenWork>} OpenWorkView */
 
 /**
- * The graph's drawing area in a canvas of `size`: the detail pane of a
- * selection takes its width on a wide screen and stacks below on a narrow one.
+ * The graph's drawing area in a canvas of `size`, less its padding. A
+ * selection's detail pane narrows the graph's viewport, not its layout, so
+ * opening an issue never moves a card or changes the level.
  * @param {{width: number, height: number}} size
- * @param {boolean} selected
  */
-export const graphArea = (size, selected) => ({
-  width: (selected && size.width >= NARROW ? size.width - DETAIL_WIDTH : size.width) - 32,
-  height: size.height - 32,
-});
+export const graphArea = (size) => ({ width: size.width - 32, height: size.height - 32 });
 
 /** Display name of a level: its declared type names. @param {import('./model.js').Level} level */
 export const levelName = (level) => level.types.join(' / ');
