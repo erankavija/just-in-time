@@ -57,6 +57,17 @@ function companions(a, b) {
 }
 
 /**
+ * The unfolded row among the trailing rows of `e`'s second that pairs with
+ * `e`. The same write can log other issues' state changes between the pair.
+ * @param {Row[]} rows @param {JitEvent} e
+ */
+function mateOf(rows, e) {
+  for (let i = rows.length - 1; i >= 0 && second(rows[i].events[0].timestamp) === second(e.timestamp); i--)
+    if (rows[i].events.length === 1 && companions(rows[i].events[0], e)) return rows[i];
+  return undefined;
+}
+
+/**
  * Rows of `events`: consecutive updates of one issue fold into one row, and
  * a completion or claim folds with the state change written with it.
  * @param {JitEvent[]} events
@@ -67,12 +78,12 @@ export function foldRows(events) {
   const rows = [];
   for (const e of events) {
     const last = rows.at(-1);
+    const mate = mateOf(rows, e);
     if (e.type === 'issue_updated' && last?.events[0].type === 'issue_updated' && last.events[0].issue_id === e.issue_id) {
       last.events.push(e);
       last.fields = [...new Set([...last.fields, ...(e.fields ?? [])])];
-    } else if (last?.events.length === 1 && companions(last.events[0], e)) {
-      last.events.push(e);
-    } else rows.push({ events: [e], fields: e.fields ?? [] });
+    } else if (mate) mate.events.push(e);
+    else rows.push({ events: [e], fields: e.fields ?? [] });
   }
   return rows;
 }
@@ -106,12 +117,12 @@ export function byDay(rows) {
   return days;
 }
 
-/** A row's marker: its label and tone class. @param {Row} row */
+/** A row's marker: its label and tone class. A completion reads as the done state it writes. @param {Row} row */
 export function marker(row) {
   const e = lead(row);
   if (e.type === 'issue_updated' && row.events.length > 1) return { label: `${row.events.length} updates`, tone: 'plain' };
-  if (e.type === 'issue_state_changed')
-    return { label: `→ ${STATE_LABEL[styleOf(e.to)].toLowerCase()}`, tone: `stchip ${styleClass(styleOf(e.to))}`, style: styleOf(e.to) };
+  const to = e.type === 'issue_state_changed' ? e.to : e.type === 'issue_completed' ? COMPANION.issue_completed : null;
+  if (to) return { label: `→ ${STATE_LABEL[styleOf(to)].toLowerCase()}`, tone: `stchip ${styleClass(styleOf(to))}`, style: styleOf(to) };
   return { label: typeLabel(e.type), tone: typeTone(e.type) };
 }
 
