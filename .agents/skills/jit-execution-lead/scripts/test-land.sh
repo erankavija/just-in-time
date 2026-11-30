@@ -158,7 +158,7 @@ git add .jit
 git commit -qm base-issues
 base_lines="$(wc -l < .jit/events.jsonl)"
 git checkout -q side
-git merge -q --no-edit main
+git rebase -q main
 jit issue update "$branch_side" --state "done" > /dev/null
 git add .jit
 git commit -qm side-tracker
@@ -176,7 +176,7 @@ contested="$(issue Contested)"
 git add .jit
 git commit -qm contested-issue
 git checkout -q side
-git merge -q --no-edit main
+git rebase -q main
 jit issue update "$contested" --priority high > /dev/null
 git add .jit
 git commit -qm branch-edit
@@ -281,22 +281,23 @@ land_status side
 assert "split with nothing pending lands" equal "$STATUS" 0
 assert "split with nothing pending makes no store commit" equal "$(git -C .jit rev-parse HEAD)" "$store_prior"
 
-new_split split-conflict
+new_split split-behind
 issue Pending > /dev/null
 echo main > clash.txt
 git add clash.txt
 git commit -qm main-clash
-echo side > "$FIX/split-conflict-wt/clash.txt"
-git -C "$FIX/split-conflict-wt" add clash.txt
-git -C "$FIX/split-conflict-wt" commit -qm side-clash
 store_prior="$(git -C .jit rev-parse HEAD)"
 code_prior="$(git rev-parse HEAD)"
 land_status side
-assert "split conflict exits nonzero" equal "$STATUS" 1
-assert "split conflict names the path" contains "$OUT" clash.txt
-assert "split conflict keeps the store commit" equal "$(git -C .jit rev-parse HEAD^)" "$store_prior"
-assert "split conflict aborts the merge" equal "$(git rev-parse HEAD)" "$code_prior"
-assert "split conflict leaves no merge in progress" empty "$(git status --short)"
+assert "a branch behind HEAD is refused" equal "$STATUS" 1
+assert "the refusal asks for a rebase" contains "$OUT" "rebase it onto the main branch"
+assert "a refused branch makes no store commit" equal "$(git -C .jit rev-parse HEAD)" "$store_prior"
+assert "a refused branch makes no code commit" equal "$(git rev-parse HEAD)" "$code_prior"
+git -C "$FIX/split-behind-wt" rebase -q main
+land_status side
+assert "the rebased branch lands" equal "$STATUS" 0
+assert "the rebased landing merges the branch" equal "$(git rev-parse HEAD^2)" "$(git rev-parse side)"
+assert "the landing tree equals the rebased branch" equal "$(git rev-parse HEAD^{tree})" "$(git rev-parse side^{tree})"
 
 # --- any other store location refuses before any commit
 new_repo elsewhere

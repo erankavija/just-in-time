@@ -38,8 +38,10 @@ restores or moves each. Repeat until it reports none.
 When the project's agent guidance or development index documents a landing
 flow, land by that flow instead of `land.sh`. Otherwise land with `land.sh`.
 
-Land one branch at a time, and run the project's build-and-test gate on the
-clean result before landing the next:
+A branch catches up with the main branch by rebasing onto it, never by
+merging it. Land one branch at a time, rebased onto the current main branch,
+and run the project's build-and-test gate on the clean result before landing
+the next:
 
 ```bash
 scripts/land.sh worktree-agent-<short-id>
@@ -56,8 +58,10 @@ under the repository write lock commits its pending state as one
   store repository, and the code repository gets only the merge.
 - Any other store location is refused before any commit.
 
-On a conflict it aborts the merge, keeps the store commit, and names the paths;
-resolve them by hand. Repair a failing merge before the next one.
+It refuses a branch that does not contain the main branch's tip, before any
+commit; rebase the branch and land again. On a conflict in pending tracker state
+it aborts the merge, keeps the store commit, and names the paths; resolve them
+and land again.
 
 ## 5. Reclaim
 
