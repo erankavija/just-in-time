@@ -4,7 +4,7 @@ import { brushRange, zoomOut } from './brush.js';
 import { cuePlace, defaultTab, MIN_BAR, prepareContainer } from './container.js';
 import { completionDays, fullId, makeSnapshot } from './fixture.js';
 import { readParams } from './params.js';
-import { NOW_CARD, prepareTimeline } from './timeline.js';
+import { axisTicks, NOW_CARD, prepareTimeline } from './timeline.js';
 
 const many = makeSnapshot([
   { id: 'box', type: 'inner' },
@@ -118,4 +118,18 @@ test('test_defaultTab_opens_on_artifacts_when_the_container_or_an_issue_under_it
   assert.equal(tabOf('?id=bare'), 'overview');
   assert.equal(tabOf('?id=bare&tab=time'), 'time');
   assert.equal(tabOf('?id=own&tab=overview'), 'overview');
+});
+
+test('test_axisTicks_hangs_only_the_last_tick_left_and_keeps_no_label_close_enough_to_meet_it', () => {
+  const day = 86_400_000;
+  const start = Date.UTC(2026, 5, 1);
+  // Ends just past a tick, at widths where its neighbour fits beside it and where it does not.
+  for (const width of [560, 700, 1000, 1400])
+    for (const days of [90, 175, 183, 400]) {
+      const ticks = axisTicks({ start, end: start + days * day + day / 10 }, width);
+      ticks.slice(0, -1).forEach((t) => assert.ok(!t.end));
+      const last = /** @type {(typeof ticks)[number]} */ (ticks.at(-1));
+      const prev = ticks.at(-2);
+      if (last.end && prev) assert.ok(((last.pct - prev.pct) / 100) * width >= 96, `${width} px, ${days} days`);
+    }
 });

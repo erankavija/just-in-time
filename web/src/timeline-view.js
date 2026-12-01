@@ -15,8 +15,6 @@ import { StateChip, StateLegend } from './state-view.js';
 
 const html = htm.bind(h);
 
-/** Percent of the axis past which a tick's label hangs left of its line. */
-const END_TICK = 90;
 /** A mark's width, px, as the stylesheet draws it. */
 const MARK = 3;
 /** A mark's left edge at `p` percent of the track, the mark's width kept inside it. @param {number} p */
@@ -124,8 +122,7 @@ export function TimelineView({ view, update }) {
 /** @param {{ticks: TimelineView['rangeTicks']}} props */
 function Axis({ ticks }) {
   return html`<div class="axis">${ticks.map(
-    // A tick near the end hangs its label to the left of its line, inside the axis.
-    (t) => html`<span class=${`tick${t.pct > END_TICK ? ' end' : ''}`} key=${t.at}
-      style=${t.pct > END_TICK ? { right: `${100 - t.pct}%` } : { left: `${t.pct}%` }}>${t.label}</span>`,
+    (t) => html`<span class=${`tick${t.end ? ' end' : ''}`} key=${t.at}
+      style=${t.end ? { right: `${100 - t.pct}%` } : { left: `${t.pct}%` }}>${t.label}</span>`,
   )}</div>`;
 }

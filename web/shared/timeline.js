@@ -18,7 +18,7 @@ export const NOT_STARTED_OPEN = 10;
 const DEFAULT_SPAN = 175 * DAY;
 /** Width of the "Now" column; height of one of its cards and section headers, px. */
 export const NOW_WIDTH = 320;
-/** Lane label column and narrowest lane track, px; a narrow view scrolls the lanes sideways. The track fills the rest; its estimated width spaces the ticks. */
+/** Lane label column, its narrowest form, and the narrowest lane track, px. The label column gives way before the lanes scroll sideways; the track fills the rest, and its estimated width spaces the ticks. */
 const LABEL_WIDTH = 260;
 export const MIN_TRACK = 560;
 const LABEL_WIDTH_NARROW = 150;
@@ -58,10 +58,9 @@ export function prepareTimeline(snapshot, days, params, available) {
   const fits = sections.length * NOW_HEADER + open.length * NOW_CARD <= available.height - 60;
   const narrow = available.width < NARROW;
   const main = (narrow ? available.width : available.width - NOW_WIDTH) - 40;
-  const label = narrow ? LABEL_WIDTH_NARROW : LABEL_WIDTH;
+  const label = narrow ? LABEL_WIDTH_NARROW : Math.max(LABEL_WIDTH_NARROW, Math.min(LABEL_WIDTH, main - MIN_TRACK));
   const track = Math.max(main - label, MIN_TRACK);
-  /** @param {{start: number, end: number}} r @param {number} width */
-  const ticks = (r, width) => timeTicks(r, width, 70).map((t) => ({ ...t, pct: pct(t.at, r) }));
+  const ticks = axisTicks;
   return {
     narrow,
     labelWidth: label,
@@ -115,6 +114,25 @@ function countByContainer(issues, level, snapshot) {
     /** @type {Map<string|null, {container: GraphNode|null, count: number}>} */ (new Map()),
   );
   return [...counts.values()].sort((a, b) => Number(a.container === null) - Number(b.container === null) || b.count - a.count);
+}
+
+/** Room a tick label takes, px; a closer last tick hangs its label left of its line. */
+const TICK_LABEL = 48;
+
+/**
+ * Ticks of an axis `width` px wide over `r`, each at `pct` of it. The last
+ * tick, when its label would overflow the end, hangs left (`end`), and the
+ * tick before it is dropped when the two labels would meet.
+ * @param {{start: number, end: number}} r @param {number} width
+ */
+export function axisTicks(r, width) {
+  const all = timeTicks(r, width, 70).map((t) => ({ ...t, pct: pct(t.at, r), end: false }));
+  const px = (/** @type {number} */ p) => (p / 100) * width;
+  const last = all.at(-1);
+  const prev = all.at(-2);
+  if (!last || px(100 - last.pct) >= TICK_LABEL) return all;
+  const kept = prev && px(last.pct - prev.pct) >= 2 * TICK_LABEL ? all.slice(0, -1) : all.slice(0, -2);
+  return [...kept, { ...last, end: true }];
 }
 
 /**
