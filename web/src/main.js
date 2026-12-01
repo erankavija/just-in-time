@@ -156,8 +156,9 @@ function App() {
 function LevelSelect({ view, update }) {
   const cover = new Map(view.coverage.map((c) => [c.level, c]));
   return html`<label class="muted">Group by
-    <select value=${String(view.level)} onChange=${(/** @type {Event} */ e) =>
-      update({ level: Number(/** @type {HTMLSelectElement} */ (e.target).value), expanded: new Set() })}>
+    <select value=${String(view.level)} title="Each level's share of open issues that sit under a container at that level" onChange=${(
+      /** @type {Event} */ e,
+    ) => update({ level: Number(/** @type {HTMLSelectElement} */ (e.target).value), expanded: new Set() })}>
       ${view.levels.map((l) => {
         const c = cover.get(l.level);
         const pct = c?.total ? Math.round((100 * c.covered) / c.total) : 0;
@@ -168,7 +169,7 @@ function LevelSelect({ view, update }) {
               ? ' · moved up to fit'
               : '';
         return html`<option key=${l.level} value=${String(l.level)}>
-          ${levelName(l)} (${pct}%)${l.level === view.defaultLevel ? ' · default' : ''}${note}</option>`;
+          ${levelName(l)} · ${pct}% grouped${l.level === view.defaultLevel ? ' · default' : ''}${note}</option>`;
       })}
     </select>
   </label>`;

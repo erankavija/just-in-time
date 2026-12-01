@@ -19,7 +19,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .bar .strip { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6) var(--space-12); align-self: stretch; }
 @media (max-width: 899.98px) { .bar .strip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; } }
 .bar .strip > * { flex: none; }
-.bar .strip select { max-width: 16em; }
+.bar .strip select { max-width: 20em; }
 .menu { position: relative; flex: none; }
 .bar.one > .menu { margin-top: var(--space-3); }
 .menu > summary { list-style: none; cursor: pointer; border: 1px solid var(--border); border-radius: var(--radius-4); padding: var(--space-3) var(--space-10); }
