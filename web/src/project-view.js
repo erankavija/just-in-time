@@ -46,7 +46,7 @@ export function ProjectView({ params, update, snapshot }) {
   if (project === null) return html`<div class="message loading">Loading…</div>`;
   if (project === 'error') return html`<div class="message">Could not load the project configuration.</div>`;
   const tabs = [
-    ...kinds.map((k) => /** @type {[string, string]} */ ([k.name, k.name])),
+    ...kinds.map((k) => /** @type {[string, string]} */ ([k.name, k.name.charAt(0).toUpperCase() + k.name.slice(1)])),
     ['hierarchy', 'Hierarchy'],
     ['namespaces', 'Namespaces'],
   ];
