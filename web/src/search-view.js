@@ -18,6 +18,16 @@ const html = htm.bind(h);
 const LIMIT = 20;
 const SETTLE = 200;
 
+/**
+ * Where the list drops, under the box in viewport terms: it is fixed, so the
+ * header strip, which scrolls sideways on a narrow screen, does not clip it.
+ * @param {HTMLElement|null} box
+ */
+const dropAt = (box) => {
+  const r = box?.getBoundingClientRect();
+  return r ? { '--drop-top': `${r.bottom}px`, '--drop-left': `${r.left}px` } : {};
+};
+
 /** @param {{update: (p: Partial<import('../shared/params.js').Params>) => void}} props */
 export function IssueSearch({ update }) {
   const [text, setText] = useState('');
@@ -87,7 +97,8 @@ export function IssueSearch({ update }) {
       onFocus=${() => setOpen(true)} onKeyDown=${key} />
     ${
       active &&
-      html`<div class="isearch-pop" role="listbox" aria-label="Matching issues">
+      html`<div class="isearch-pop" role="listbox" aria-label="Matching issues" style=${dropAt(input.current)}
+        onPointerDown=${(/** @type {PointerEvent} */ e) => e.preventDefault()}>
       ${hits.map(
         (hit, i) => html`<div key=${hit.node.id} role="option" aria-selected=${i === at} class=${i === at ? 'on' : ''}
           onMouseEnter=${() => setAt(i)} onClick=${close}>
