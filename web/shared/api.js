@@ -128,6 +128,21 @@ export async function loadBase(origin, get = getJson) {
   return { graph, hierarchy, project: health.project_name, loadedAt: Date.now() };
 }
 
+/** Every issue's graph node, open or closed: what the header search looks through. @param {string} origin @returns {Promise<GraphData>} */
+export const loadAllNodes = (origin) => getJson(`${origin}/api/graph`);
+
+/**
+ * Ids of the issues whose title, description, or id holds `q`, as the
+ * server's search finds them. Its document matches come first and share the
+ * limit, so a query common in documents can crowd issues out.
+ * @param {string} origin @param {string} q @returns {Promise<Set<string>>}
+ */
+export async function searchIssueIds(origin, q) {
+  /** @type {{results: {issue_id: string|null}[]}} */
+  const found = await getJson(`${origin}/api/search?${new URLSearchParams({ q, limit: '1000' })}`);
+  return new Set(found.results.flatMap((r) => (r.issue_id ? [r.issue_id] : [])));
+}
+
 /** One issue's record, by id or unique prefix. @param {string} origin @param {string} id @returns {Promise<IssueRecord>} */
 export const loadIssue = (origin, id) => getJson(`${origin}/api/issues/${encodeURIComponent(id)}`);
 

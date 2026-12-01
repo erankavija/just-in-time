@@ -167,3 +167,15 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .lane .span { top: 30px; }
   .lane.axisrow { height: 20px; }
 }
+/* The header's issue search: its list drops over the view below. */
+.isearch { position: relative; }
+.isearch input { width: 15em; font: inherit; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-4); padding: var(--space-3) var(--space-8); }
+.isearch-pop { position: absolute; top: calc(100% + var(--space-4)); left: 0; z-index: 20; width: min(40em, 90vw); max-height: 70vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-4); padding: var(--space-4); white-space: normal; }
+.isearch-pop [role="option"].on { background: var(--card); border-radius: var(--radius-3); }
+.isearch-pop .hit { display: flex; align-items: baseline; gap: var(--space-8); padding: var(--space-4) var(--space-6); color: var(--text); text-decoration: none; }
+.isearch-pop .hsid { flex: none; color: var(--muted); }
+.isearch-pop .stchip { flex: none; }
+.isearch-pop .htitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.isearch-pop .where, .isearch-pop .status { flex: none; font-size: var(--text-sm); }
+.isearch-pop .status { padding: var(--space-4) var(--space-6); }

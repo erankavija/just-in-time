@@ -35,6 +35,10 @@ Item addresses in descriptions and documents (`@/<kind>/<self-id>`, as in the
 and labels in a kind's link namespaces link to the item they name. An address
 that names no existing item shows muted, with a tooltip, rather than as a link.
 
+The search box in the top bar (press `/` to reach it) finds issues, open or
+closed, by short ID or title as you type, then by description. Arrow keys and
+Enter, or a click, open the issue.
+
 The **⋯** menu holds the light and dark theme choice, which follows the system
 until you pick one, and **Refresh**, which reloads what the views show.
 

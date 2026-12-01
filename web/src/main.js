@@ -23,6 +23,7 @@ import { ItemView } from './item-view.js';
 import { Legend } from './legend-view.js';
 import { failed, forgetLoads, loaded, useLoad } from './load.js';
 import { ProjectView } from './project-view.js';
+import { IssueSearch } from './search-view.js';
 import { StateLegend } from './state-view.js';
 import { tokenPx, useDark } from './theme-view.js';
 import { TimelineView } from './timeline-view.js';
@@ -130,6 +131,7 @@ function App() {
         <div class="strip">
         <h1>${shell.project}</h1>
         <nav>${tab('timeline', 'Timeline')}${tab('graph', 'Graph')}${tab('feed', 'Feed')}${tab('project', 'Project')}</nav>
+        <${IssueSearch} update=${update} />
         ${graph && html`<span class="muted">${graph.work.issues.length} open · ${graph.scene.mode}</span>`}
         ${grouping && grouping.levels.length > 0 && html`<${LevelSelect} view=${grouping} update=${update} />`}
         ${graph && html`<${Legend} tones=${graph.tones} /><${StateLegend} styles=${graph.styles} />`}

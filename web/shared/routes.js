@@ -11,6 +11,8 @@ export const cardRoute = {
   now: issuePage,
   /** A dependency or dependent in a detail pane opens the issue view. */
   dependency: issuePage,
+  /** A header search result opens the issue view. */
+  search: issuePage,
   /** An issue card in the graph selects the issue beside the graph. @param {IssueRef} issue @returns {Partial<Params>} */
   graphIssue: (issue) => ({ sel: issue.id }),
   /** A group card expands or collapses its group. @param {string} key @param {Set<string>} expanded @returns {Partial<Params>} */
